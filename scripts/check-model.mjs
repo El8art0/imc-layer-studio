@@ -23,28 +23,36 @@ export function checkModel(bytes, stackText, tag) {
   const classes = Array.isArray(info.classes) ? info.classes : []; need(classes.length === model.nOut, `${classes.length} class names for ${model.nOut} classes`);
   if (stackText) { const layers = IMC.parseStack(stackText).layers; need(layers.length === classes.length && layers.every((l, i) => norm(l.name) === norm(classes[i])), 'the layers of the .imcstack file are not the classes of the model'); }
   else need(classes.length === 7 && SAMPLE3.every((c, i) => norm(c) === norm(classes[i])), 'the .imcstack file is missing (only the sample 3 stack is built in)');
-  need(info.status !== 'trial', 'the model is marked as a trial');
   need(+info.px_per_um > 0, 'the scale (px_per_um) is missing'); need(+info.n_train > 0, 'the number of training images (n_train) is missing');
-  need(+info.n_test >= 3, 'fewer than 3 test images (n_test)');
-  const e = info.test_error_um, d = info.detector_error_um, number = x => typeof x === 'number' && isFinite(x);
-  need(number(e) && number(d) && e < d, `the error (${e} µm) is not lower than that of the automatic detection (${d} µm)`);
   return { errors, info, model };
 }
 
-export function card(info, tag, file, sha256, stackFile) {
-  const um = x => x.toFixed(2) + ' µm';
-  return `A U-Net model for [IMC layer studio](https://github.com/El8art0/imc-layer-studio/releases/latest) 0.5.0 or later. This is not a new version of the app.
+const number = x => typeof x === 'number' && isFinite(x);
+// Accuracy never blocks a model: Nicolas decides. Every weak point is written on the card instead.
+export function warnings(info) {
+  const e = info.test_error_um, d = info.detector_error_um, n = +info.n_test || 0, w = [];
+  if (info.status === 'trial') w.push('This is a trial model.');
+  if (!number(e)) w.push('Its error has not been measured on images it has never seen.');
+  else if (!number(d)) w.push('It has not been compared with the automatic detection.');
+  else if (e >= d) w.push(`It is not more accurate than the automatic detection (${e.toFixed(2)} µm against ${d.toFixed(2)} µm).`);
+  if (n < 3) w.push(n ? `It was tested on only ${n} image${n === 1 ? '' : 's'}.` : 'It was not tested on separate images.');
+  return w;
+}
 
+export function card(info, tag, file, sha256, stackFile) {
+  const um = x => number(x) ? x.toFixed(2) + ' µm' : 'not measured', weak = warnings(info);
+  return `A U-Net model for [IMC layer studio](https://github.com/El8art0/imc-layer-studio/releases/latest) 0.5.0 or later. This is not a new version of the app.
+${weak.length ? '\n> [!WARNING]\n' + weak.map(x => '> - ' + x).join('\n') + '\n' : ''}
 | | |
 |---|---|
 | Layers, top to bottom | ${info.classes.join(', ')} |
 | Error on images it has never seen | **${um(info.test_error_um)}** (automatic detection: ${um(info.detector_error_um)}) |
-| Images | ${info.n_train} for training, ${info.n_test} for the test |
+| Images | ${info.n_train} for training, ${+info.n_test || 0} for the test |
 | Scale | ${info.px_per_um} px/µm (the app resizes your image by itself) |${info.network ? `\n| Network | ${info.network} |` : ''}
 
 **Use it**: under **Assets**, download \`${file}\`${stackFile ? ` and \`${stackFile}\` (import it as a layer stack in **1 Set up**)` : ''}. Put the model in the \`models\` folder of your main folder, or load it in **1 Set up** with **Detection method: U-Net model**. See [U-Net detection](https://github.com/El8art0/imc-layer-studio/wiki/U-Net-detection).
 
-Check every line: the error above was measured on a few images, and yours may differ.
+Check every line: your images may give a different error.
 
 SHA-256 of the model: \`${sha256}\`
 `;

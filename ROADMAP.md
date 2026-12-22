@@ -5,7 +5,8 @@
 - A U-Net with a MicroNet encoder (pre-trained on microscopy images). It is added only if its error in µm is lower than that of
   the current detection, on images it has never seen. Otherwise the current detection stays the default.
 - Models released on their own, without a new version of the app: a `model-<stack>-vN` release with the `.onnx` file and a short
-  card (layers, error in µm, number of images). The procedure is ready; the first model comes when it passes the test above.
+  card (layers, error in µm, number of images). The procedure is ready; the first model comes when Nicolas finds it good enough. The card warns
+  if it is not better than the current detection.
 - More sample images: new versions of the sample pack (`samples-vN`), released apart from the app.
 
 New ideas start with an issue.

@@ -81,8 +81,10 @@ A trained U-Net can be released on its own, without a new version of the app. It
 `model-sample3-v1`. The images used for training are never published.
 
 1. **Prepare**: a folder with one `.onnx` file, and the `.imcstack` file of its layers unless it uses the built-in sample 3 stack.
-2. **Check**: `node scripts/check-model.mjs <folder> <tag>`. The model must open in the app, beat the automatic detection on at
-   least 3 images it has never seen, and carry no image name, sample name or folder. The command prints the card.
+2. **Check**: `node scripts/check-model.mjs <folder> <tag>`. The model must open in the app and carry no image name
+   or folder; anything else in its description is refused. Accuracy does not block it, because Nicolas decides when a model is
+   good enough. If it is not better than the automatic detection, or was tested on fewer than 3 images it has never seen, the
+   card shows a warning. The command prints the card.
 3. **Upload**: from `main`, create the branch `model-upload/<tag>` with the files in `model/`. GitHub Actions checks them again.
    Never merge this branch: the model would stay in the git history.
 4. **Publish**: only when Nicolas agrees. The release has the same tag, `main` as target, the card as text, and the label
