@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   test:
-    name: Syntaxe, version hors ligne, tests
+    name: Syntax, offline version, tests
     runs-on: ubuntu-latest
     timeout-minutes: 5
     steps:

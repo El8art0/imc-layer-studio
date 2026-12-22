@@ -1,37 +1,36 @@
-# Comment on travaille
+# How we work
 
-Projet perso de Nicolas, mené comme un petit projet d'équipe : chaque fil de travail (humain ou Claude)
-joue un des rôles ci-dessous. Le but est que chaque changement soit petit, relu, testé et réversible.
+A personal project run like a small team project: each piece of work, by a person or by Claude, takes one of the roles below.
+The aim is for every change to be small, reviewed, tested and reversible.
 
-## Rôles
+## Roles
 
-| Rôle | Fait | Ne fait pas |
+| Role | Does | Does not |
 |---|---|---|
-| **Lead / archi** | Tient `ROADMAP.md`, découpe le travail en issues, écrit les ADR (`docs/adr/`). | Pas de code sans issue. |
-| **Dev** | Une issue → une branche → une PR, petite et testée. | Jamais de commit direct sur `main`. |
-| **Revue / QA** | Relit chaque PR, vérifie la CI et compare les mesures sur de vraies images si la détection change. | Ne fusionne pas : c'est Nicolas qui décide. |
+| **Lead / architect** | Keeps `ROADMAP.md`, splits the work into issues, writes the ADRs (`docs/adr/`). | Code without an issue. |
+| **Developer** | One issue → one branch → one small, tested PR. | Commit directly to `main`. |
+| **Review / QA** | Reviews each PR, checks the CI, and compares measurements on real images if the detection changes. | Merge: that is Nicolas's decision. |
 
-## Flux
+## Workflow
 
-1. **Issue** : modèle « Bug » ou « Idée », avec un critère « c'est fini quand… ».
-2. **Branche** depuis `main` : `<numéro>-<sujet-court>`, ex. `1-calque-annotations`.
-3. **PR** vers `main`, qui remplit le modèle : `Ferme #<numéro>`, vérification, retour arrière,
-   `CHANGELOG.md` (section « Non publié ») et `README.md` à jour.
-4. **Revue** : CI verte + relecture. Les remarques se traitent dans la même PR.
-5. **Fusion** : par Nicolas uniquement (squash).
+1. **Issue**: use the "Bug" or "Idea" template, with a "done when…" criterion.
+2. **Branch** from `main`: `<number>-<short-topic>`, for example `12-tiff-import`.
+3. **PR** to `main`, with the template filled in: `Closes #<number>`, checks, rollback,
+   and `CHANGELOG.md` ("Unreleased" section) and `README.md` up to date.
+4. **Review**: green CI and a read-through. Comments are handled in the same PR.
+5. **Merge**: by Nicolas only (squash).
 
-## Règles du code
+## Code rules
 
-- **Aucune nouvelle donnée réelle sans l'accord de Nicolas** : ni micrographie, ni mesure, ni rapport. Le dépôt est public ;
-  seules les images de `samples/` y sont publiées. Les tests utilisent
-  des images de synthèse (`tests/synthetic.mjs`).
-- Les images ne sont jamais envoyées hors du navigateur (voir [ADR 0001](docs/adr/0001-calcul-dans-le-navigateur.md)).
-- `core.js` est le portage du panneau Fiji (IMC Layer Panel 1.7) et doit donner les mêmes nombres.
-  Un changement qui modifie une épaisseur le dit dans la PR et dans le `CHANGELOG.md`.
-- `dist/` se régénère avec `npm run build`, dans le même commit que la modification de `app/`.
-- Les anciens fichiers `.imcstack` et les réglages enregistrés doivent rester lisibles.
+- **No new real data without Nicolas's agreement**: no micrographs, measurements or reports. The repository is public;
+  only the images in `samples/` are published. Tests use synthetic images (`tests/synthetic.mjs`).
+- Images are never sent out of the browser (see [ADR 0001](docs/adr/0001-calculation-in-the-browser.md)).
+- `core.js` is a port of the Fiji panel (IMC Layer Panel 1.7) and must give the same numbers.
+  A change that alters a thickness says so in the PR and in `CHANGELOG.md`.
+- Rebuild `dist/` with `npm run build`, in the same commit as the change in `app/`.
+- Older `.imcstack` files and saved settings must stay readable.
 
-## Vérifier avant d'ouvrir une PR
+## Before opening a PR
 
 ```bash
 npm test
@@ -39,10 +38,15 @@ npm run build
 npm run check
 ```
 
-La CI GitHub Actions lance les tests et `check` sur chaque PR.
+GitHub Actions runs the tests and `check` on every PR.
+
+## Wiki
+
+The user guide is written in `docs/wiki/`. Edit it there, not on the wiki itself:
+`.github/workflows/wiki.yml` copies it to the wiki after each change on `main`.
 
 ## Versions
 
-`CHANGELOG.md` suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Une version = un tag `vX.Y.Z`
-posé sur `main` quand Nicolas le décide, après avoir mis le même numéro dans `package.json` et `CHANGELOG.md`.
-Nicolas publie la release sur GitHub ; `.github/workflows/release.yml` y ajoute alors `IMC_layer_studio.zip`.
+`CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A version is a `vX.Y.Z` tag on `main`,
+made when Nicolas decides, once `package.json` and `CHANGELOG.md` have the same number.
+Nicolas publishes the release on GitHub; `.github/workflows/release.yml` then adds `IMC_layer_studio.zip` to it.

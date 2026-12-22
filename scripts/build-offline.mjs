@@ -1,6 +1,6 @@
-// Assemble app/ en un seul fichier HTML qui marche sans internet : dist/IMC_layer_studio_offline.html
-// Usage : node scripts/build-offline.mjs          (écrit le fichier)
-//         node scripts/build-offline.mjs --check  (échoue si le fichier n'est pas à jour)
+// Combines app/ into one HTML file that works without internet: dist/IMC_layer_studio_offline.html
+// Usage: node scripts/build-offline.mjs          (writes the file)
+//        node scripts/build-offline.mjs --check  (fails if the file is out of date)
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { dirname, join } from 'node:path';
@@ -10,14 +10,14 @@ const read = p => readFileSync(join(root, p), 'utf8');
 const out = join(root, 'dist', 'IMC_layer_studio_offline.html');
 
 function replaceOnce(text, from, to) {
-  if (text.split(from).length !== 2) throw new Error(`Attendu exactement une fois dans index.html : ${from}`);
+  if (text.split(from).length !== 2) throw new Error(`Expected exactly once in the source: ${from}`);
   return text.replace(from, () => to);
 }
 
 const core = read('app/core.js'), app = read('app/app.js'), jszip = read('vendor/jszip-3.10.1.min.js');
 const worker = replaceOnce(read('app/worker.js'), "importScripts('core.js');", '');
 for (const [name, src] of Object.entries({ core, app, worker, jszip }))
-  if (/<\/script/i.test(src)) throw new Error(`${name} contient </script : impossible de l'intégrer tel quel`);
+  if (/<\/script/i.test(src)) throw new Error(`${name} contains </script: it cannot be inlined as is`);
 
 let html = read('app/index.html');
 html = replaceOnce(html, '<title>IMC layer studio</title>', '<title>IMC layer studio (offline)</title>');
@@ -28,12 +28,12 @@ html = replaceOnce(html, '<script src="app.js"></script>', `<script>${app}</scri
 
 if (process.argv.includes('--check')) {
   if (!existsSync(out) || readFileSync(out, 'utf8') !== html) {
-    console.error('dist/ n\'est pas à jour : lancer « npm run build » et ajouter le résultat au commit.');
+    console.error('dist/ is out of date: run "npm run build" and commit the result.');
     process.exit(1);
   }
-  console.log('dist/ est à jour.');
+  console.log('dist/ is up to date.');
 } else {
   mkdirSync(dirname(out), { recursive: true });
   writeFileSync(out, html);
-  console.log(`${out} (${Math.round(html.length / 1024)} Ko)`);
+  console.log(`${out} (${Math.round(html.length / 1024)} KB)`);
 }

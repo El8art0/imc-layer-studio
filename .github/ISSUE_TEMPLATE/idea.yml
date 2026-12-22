@@ -1,0 +1,20 @@
+name: Idea / improvement
+description: A new feature or an improvement
+labels: [enhancement]
+body:
+  - type: textarea
+    id: need
+    attributes:
+      label: The need
+      description: What you want to be able to do, and why.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: Possible solution
+  - type: textarea
+    id: done
+    attributes:
+      label: Done when…
+      description: Acceptance criteria that can be checked.

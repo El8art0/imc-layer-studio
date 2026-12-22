@@ -1,22 +1,22 @@
-## Quoi et pourquoi
+## What and why
 
-Ferme #
+Closes #
 
-## Vérification
+## Checks
 
-- [ ] CI verte (syntaxe, version hors ligne à jour, tests)
-- [ ] Tests ajoutés ou mis à jour si `core.js` change
-- [ ] Vérifié dans un navigateur (lequel et comment) :
-- [ ] Épaisseurs mesurées : inchangées / changées (dire lesquelles)
+- [ ] Green CI (syntax, offline version up to date, tests)
+- [ ] Tests added or updated if `core.js` changes
+- [ ] Checked in a browser (which one and how):
+- [ ] Measured thicknesses: unchanged / changed (say which)
 
-## Mise à jour et retour arrière
+## Upgrade and rollback
 
-- [ ] Les anciens fichiers `.imcstack` et réglages restent lisibles
-- [ ] Aucune nouvelle micrographie, mesure ou rapport réel sans l'accord de Nicolas
-- Retour arrière :
+- [ ] Older `.imcstack` files and settings stay readable
+- [ ] No new real micrograph, measurement or report without Nicolas's agreement
+- Rollback:
 
 ## Documentation
 
-- [ ] `CHANGELOG.md` (section « Non publié »)
-- [ ] `README.md` si l'usage change
-- [ ] ADR dans `docs/adr/` si la PR prend une décision d'architecture
+- [ ] `CHANGELOG.md` ("Unreleased" section)
+- [ ] `README.md` and `docs/wiki/` if the usage changes
+- [ ] ADR in `docs/adr/` if the PR makes an architecture decision

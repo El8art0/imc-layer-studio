@@ -1,5 +1,5 @@
-// Micrographie de synthèse : les tests ne dépendent d'aucune image réelle.
-// Brasure / IMC / Ni / Cu avec des épaisseurs connues et une barre d'échelle verte en T.
+// Synthetic micrograph: the tests do not depend on any real image.
+// Solder / IMC / Ni / Cu with known thicknesses and a green scale bar.
 export const PX = 30;            // px/µm
 export const BAR_UM = 7.5;
 export const TRUE_UM = { imc: 3, ni: 4 };

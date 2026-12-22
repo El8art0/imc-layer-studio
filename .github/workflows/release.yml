@@ -1,6 +1,6 @@
 name: Release
 
-# Quand une release vX.Y.Z est publiée sur GitHub, construit le zip et l'ajoute à la release.
+# When a vX.Y.Z release is published on GitHub, builds the zip and adds it to the release.
 on:
   release:
     types: [published]
@@ -10,7 +10,7 @@ permissions:
 
 jobs:
   zip:
-    name: Zip de la release
+    name: Release zip
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -20,7 +20,7 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
-      - name: Le tag correspond à package.json
+      - name: The tag matches package.json
         run: test "$TAG" = "v$(node -p "require('./package.json').version")"
       - run: npm run check
       - run: npm test
@@ -28,7 +28,7 @@ jobs:
         run: |
           node scripts/package-release.mjs
           cd build && zip -qr IMC_layer_studio.zip IMC_layer_studio
-      - name: Ajout à la release
+      - name: Add to the release
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh release upload "$TAG" build/IMC_layer_studio.zip --clobber

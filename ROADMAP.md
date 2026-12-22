@@ -1,12 +1,10 @@
-# Feuille de route
+# Roadmap
 
-L'ordre = la priorité. Quand une issue existe, le détail et les critères « c'est fini quand… » y sont.
+## Now
 
-## Maintenant
+Nothing in progress. New ideas start with an issue.
 
-Rien en cours. Les prochaines idées passent par une issue.
+## Done
 
-## Fait
-
-- v0.2.0 : calque d'annotations modifiable, images d'exemple, release en un seul zip.
-- v0.1.0 : application web (détection, corrections, résultats, exports) et version hors ligne en un seul fichier.
+- v0.2.0: editable annotation layer, sample images, release as a single zip.
+- v0.1.0: web app (detection, corrections, results, exports) and offline version in one file.

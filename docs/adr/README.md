@@ -1,9 +1,9 @@
-# Décisions d'architecture (ADR)
+# Architecture decision records (ADR)
 
-Une décision qui engage la suite (structure, dépendance, format de données, sécurité) = un fichier
-`NNNN-titre-court.md` : contexte, décision, conséquences. Une décision remplacée n'est pas effacée :
-son statut devient « remplacée par NNNN ».
+A decision that shapes later work (structure, dependency, data format, security) gets one file,
+`NNNN-short-title.md`: context, decision, consequences. A replaced decision is not deleted:
+its status becomes "replaced by NNNN".
 
-| N° | Décision | Statut |
+| No. | Decision | Status |
 |---|---|---|
-| [0001](0001-calcul-dans-le-navigateur.md) | Calcul dans le navigateur, sans serveur | en place |
+| [0001](0001-calculation-in-the-browser.md) | Calculate in the browser, without a server | in place |

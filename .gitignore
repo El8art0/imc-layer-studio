@@ -3,7 +3,7 @@ build/
 .DS_Store
 Thumbs.db
 
-# Données de travail : jamais dans le dépôt, sauf les images d'exemple de samples/
+# Work data: never in the repository, except samples/ and the screenshots in docs/images/
 *.png
 *.jpg
 *.jpeg
@@ -14,3 +14,4 @@ Thumbs.db
 *.zip
 !samples/*.png
 !samples/*.jpg
+!docs/images/*.jpg

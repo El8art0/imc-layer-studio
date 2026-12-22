@@ -1,0 +1,18 @@
+**[IMC layer studio](Home)**
+
+- [Installation](Installation)
+- [Quick start](Quick-start)
+
+**The four steps**
+- [1 Set up](Set-up)
+- [2 View](View)
+- [3 Fix lines](Fix-lines)
+- [4 Results and exports](Results-and-exports)
+
+**More**
+- [Annotations](Annotations)
+- [Layer stacks](Layer-stacks)
+- [How the measurement works](How-the-measurement-works)
+- [FAQ](FAQ)
+
+[⬇ Download](https://github.com/El8art0/imc-layer-studio/releases/latest/download/IMC_layer_studio.zip)

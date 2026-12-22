@@ -1,28 +1,28 @@
 name: Bug
-description: Quelque chose ne marche pas (détection, interface, export)
+description: Something does not work (detection, interface, export)
 labels: [bug]
 body:
   - type: dropdown
-    id: partie
+    id: part
     attributes:
-      label: Partie concernée
-      options: [Set up / échelle, View, Fix lines, Results / exports, Piles de couches, Version hors ligne, Autre]
+      label: Which part?
+      options: [Set up / scale, View, Fix lines, Results / exports, Annotate, Layer stacks, Offline version, Other]
     validations:
       required: true
   - type: textarea
-    id: quoi
+    id: what
     attributes:
-      label: Ce qui se passe
-      description: Ce que tu as fait, ce que tu attendais, ce qui s'est passé. Ne pas joindre de micrographie confidentielle.
+      label: What happens
+      description: What you did, what you expected and what happened. This page is public, so do not attach a confidential micrograph.
     validations:
       required: true
   - type: textarea
-    id: reglages
+    id: settings
     attributes:
-      label: Réglages
-      description: Pile de couches, px/µm, rotation.
+      label: Settings
+      description: Layer stack, px/µm, rotation.
   - type: input
     id: version
     attributes:
       label: Version
-      description: Version (CHANGELOG), en ligne ou hors ligne, et navigateur.
+      description: Version (see the changelog), online or offline, and browser.

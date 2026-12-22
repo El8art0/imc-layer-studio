@@ -1,0 +1,22 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-label="IMC layer studio: measure intermetallic layers in the browser">
+  <defs><clipPath id="r"><rect width="1200" height="320" rx="18"/></clipPath></defs>
+  <g clip-path="url(#r)" font-family="Archivo, 'Segoe UI', Helvetica, Arial, sans-serif">
+    <rect width="1200" height="320" fill="#141518"/>
+    <g transform="translate(700 0)">
+      <rect width="500" height="320" fill="#2a1f2e"/>
+      <path d="M0 74 C80 68 150 80 240 73 S400 68 500 76 V320 H0Z" fill="#3aa9e8"/>
+      <path d="M0 104 C70 98 140 112 230 103 S400 98 500 108 V320 H0Z" fill="#b14ad6"/>
+      <path d="M0 122 C60 114 130 130 220 119 S390 114 500 126 V320 H0Z" fill="#d8d8d8"/>
+      <path d="M0 216 C30 200 60 222 100 208 S170 194 210 212 S290 226 330 204 S420 196 500 214 V320 H0Z" fill="#f0c419"/>
+      <path d="M0 250 C60 242 110 256 180 247 S330 256 400 246 S470 250 500 248 V320 H0Z" fill="#2c9a4a"/>
+      <path d="M0 270 C90 266 200 274 300 268 S440 272 500 269 V320 H0Z" fill="#a85a2a"/>
+      <g fill="none" stroke="#fff" stroke-width="2.5"><path d="M0 216 C30 200 60 222 100 208 S170 194 210 212 S290 226 330 204 S420 196 500 214"/><path d="M0 270 C90 266 200 274 300 268 S440 272 500 269"/></g>
+      <g stroke="#141518" stroke-width="3"><path d="M400 201 V268"/><path d="M390 201 H410 M390 268 H410"/></g>
+      <text x="418" y="242" font-size="22" font-weight="700" fill="#141518">µm</text>
+    </g>
+    <text x="56" y="142" font-size="66" font-weight="800" fill="#fff">IMC layer <tspan fill="#e07a4f">studio</tspan></text>
+    <text x="58" y="194" font-size="25" fill="#d5d7db">Measure intermetallic layer thickness</text>
+    <text x="58" y="228" font-size="25" fill="#d5d7db">on micrographs, right in your browser.</text>
+    <rect x="58" y="254" width="72" height="6" rx="3" fill="#c8542a"/>
+  </g>
+</svg>

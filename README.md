@@ -1,74 +1,78 @@
-# imc-layer-studio
+<p align="center">
+  <img src="docs/images/banner.svg" alt="IMC layer studio" width="100%">
+</p>
 
-Mesure des couches intermétalliques (IMC) et métalliques sur des micrographies de coupes : Ni, IMC, Cu₆Sn₅, Cu₃Sn…
-On ouvre les images, les lignes entre couches sont détectées, on les corrige à la main si besoin,
-puis on lit et on exporte les épaisseurs.
+<p align="center">
+  <a href="https://github.com/El8art0/imc-layer-studio/releases/latest"><img src="https://img.shields.io/github/v/release/El8art0/imc-layer-studio?color=c8542a&label=release" alt="Latest release"></a>
+  <a href="https://github.com/El8art0/imc-layer-studio/actions/workflows/ci.yml"><img src="https://github.com/El8art0/imc-layer-studio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3aa9e8" alt="MIT license"></a>
+</p>
 
-Tout le calcul se fait dans le navigateur : **les images ne quittent pas le PC**. Ni Fiji ni Java ne sont nécessaires.
+<p align="center">
+  <b><a href="https://github.com/El8art0/imc-layer-studio/releases/latest/download/IMC_layer_studio.zip">⬇ Download (zip, 67 MB)</a></b>
+  &nbsp;·&nbsp; <a href="https://github.com/El8art0/imc-layer-studio/wiki">User guide</a>
+  &nbsp;·&nbsp; <a href="samples/README.md">Sample images</a>
+  &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a>
+</p>
 
-## Utilisation
+IMC layer studio measures metal and intermetallic (IMC) layers on optical cross-sections: Ni, Cu₆Sn₅, Cu₃Sn and others.
+Open a micrograph, and it finds the lines between the layers. Correct them where needed, then read and export the thicknesses.
 
-**Hors ligne** : [télécharger `IMC_layer_studio.zip`](https://github.com/El8art0/imc-layer-studio/releases/latest/download/IMC_layer_studio.zip)
-(67 Mo), le décompresser, puis double-cliquer sur `IMC_layer_studio_offline.html`. Il s'ouvre dans Chrome ou Edge, sans internet.
+![Aged sample with the detected layer lines and measured thicknesses](docs/images/overview.jpg)
 
-```text
-IMC_layer_studio/
-├── IMC_layer_studio_offline.html   l'application
-├── LISEZ-MOI.txt
-├── samples/                        9 images d'exemple et leurs valeurs attendues
-└── exports/                        pour ranger ce que l'application exporte
-    ├── results/  series/  training/
-    ├── stacks/                     piles de couches, avec deux exemples
-    └── annotations_settings/
-```
+## Why use it
 
-**En ligne** : [page IMC layer studio](https://claude.ai/artifact/9cXMZ23EzmyyqsxzTWCZce) sur claude.ai,
-réservée aux personnes avec qui elle est partagée.
+- **Your images stay on your PC.** Everything is calculated in the browser. Nothing is uploaded.
+- **Nothing to install.** One HTML file, which also works without internet.
+- **You keep control.** Every line can be redrawn, by snapping to the edge or exactly as you drew it.
+- **Your own layer stacks.** Describe the layers you expect and how to find each line, then share the stack as a file.
+- **From one image to a series.** Compare several micrographs in one table and export to CSV, PNG or zip.
 
-| Étape | Ce qu'on y fait |
+## Get started
+
+1. [Download `IMC_layer_studio.zip`](https://github.com/El8art0/imc-layer-studio/releases/latest/download/IMC_layer_studio.zip) and unzip it.
+2. Double-click `IMC_layer_studio_offline.html`. It opens in Chrome or Edge.
+3. Click **Open micrographs** and choose an image from `samples`.
+
+The [user guide](https://github.com/El8art0/imc-layer-studio/wiki) explains each step.
+
+## Tour
+
+| | |
 |---|---|
-| **1 Set up** | Choisir la pile de couches, vérifier l'échelle (lue sur la barre verte en T, ou px/µm saisis), redresser l'image. |
-| **2 View** | Image, phases, fausses couleurs, mélange ou contours ; lignes affichées ; luminosité (affichage seulement). |
-| **3 Fix lines** | Dessiner par-dessus une ligne, puis l'accrocher au contour ou la garder telle quelle ; mesure manuelle de contrôle. |
-| **4 Results** | Profil, dispersion, tableau de série, exports (zip, CSV, PNG, données d'entraînement). |
+| ![Phase map](docs/images/phases.jpg) **Phases**: each layer in its own colour | ![False colour](docs/images/false_colour.jpg) **False colour**: small grey differences made visible |
+| ![Correcting a line](docs/images/fix_lines.jpg) **Fix lines**: draw over a line, then snap it to the edge | ![Results](docs/images/results.jpg) **Results**: profile, spread and series table |
+| ![Annotations](docs/images/annotate.jpg) **Annotate**: text, arrows, shapes and scale bar on a separate layer | ![Layer stack editor](docs/images/stack_editor.jpg) **Layer stacks**: your layers and detection methods |
 
-**Annotate** ajoute du texte, des flèches, des formes et une barre d'échelle sur un calque séparé, modifiable et exporté avec l'image.
+> **The scale matters.** Every thickness depends on it. It is read from the green scale bar, or you can type it in px/µm.
+> To compare with a report, use the same px/µm as the report.
 
-Les piles de couches s'exportent en fichiers `.imcstack`, au même format que le panneau Fiji.
+## For developers
 
-**Échelle** : toutes les épaisseurs en dépendent. Pour comparer avec un rapport, saisir le même px/µm que lui.
-
-## Contenu
-
-| Dossier | Rôle |
-|---|---|
-| `app/` | L'application : `index.html`, `app.js` (interface), `core.js` (détection), `worker.js` (calcul en arrière-plan). |
-| `dist/` | Version hors ligne en un seul fichier, **générée** : ne pas la modifier à la main. |
-| `samples/` | [9 micrographies d'exemple](samples/README.md), avec les valeurs attendues. |
-| `scripts/` | `build-offline.mjs` génère `dist/` ; `package-release.mjs` prépare le zip de release. |
-| `release/` | Texte d'accueil du zip. |
-| `tests/` | Tests de la détection sur des micrographies de synthèse. |
-| `vendor/` | JSZip 3.10.1, intégré à la version hors ligne. |
-| `docs/adr/` | Décisions d'architecture. |
-
-À part les images de `samples/`, publiées exprès, les micrographies, mesures et rapports réels **ne doivent pas être ajoutés** à ce dépôt.
-
-## Développement
-
-Node 22 ou plus récent, aucune dépendance à installer.
+Node 22 or later, with no dependencies to install.
 
 ```bash
-npm test         # tests de la détection
-npm run build    # régénère dist/ après toute modification de app/
-npm run check    # syntaxe, et dist/ à jour
+npm test         # detection tests, on synthetic micrographs
+npm run build    # rebuild dist/ after any change in app/
+npm run check    # syntax, and dist/ up to date
 ```
 
-Pour essayer une modification, lancer `npm run build` puis ouvrir le fichier de `dist/`.
+To try a change, run `npm run build` and open the file in `dist/`.
 
-Voir [CONTRIBUTING.md](CONTRIBUTING.md), [ROADMAP.md](ROADMAP.md) et [CHANGELOG.md](CHANGELOG.md).
+| Folder | Contents |
+|---|---|
+| `app/` | The app: `index.html`, `app.js` (interface), `core.js` (detection), `worker.js` (background calculation) |
+| `dist/` | Offline version in one file. **Generated**: do not edit it by hand |
+| `samples/` | [9 sample micrographs](samples/README.md) with their expected values |
+| `docs/` | Screenshots, [wiki pages](docs/wiki) and [design decisions](docs/adr/README.md) |
+| `scripts/`, `release/` | Offline build and release zip |
+| `tests/` | Detection tests |
+| `vendor/` | JSZip 3.10.1 |
 
-## Licence
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [ROADMAP.md](ROADMAP.md). Except for the images in `samples/`, published on purpose,
+real micrographs, measurements and reports **must not be added** to this repository.
 
-Le code et les images de `samples/` sont sous [licence MIT](LICENSE) : on peut les réutiliser et les redistribuer
-en gardant la mention de copyright.
-JSZip garde sa propre licence ([`vendor/jszip-LICENSE.md`](vendor/jszip-LICENSE.md)).
+## License
+
+The code and the images in `samples/` are under the [MIT license](LICENSE): you can reuse and share them if you keep the copyright notice.
+JSZip keeps its own license ([`vendor/jszip-LICENSE.md`](vendor/jszip-LICENSE.md)).
