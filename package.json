@@ -2,6 +2,7 @@
   "name": "imc-layer-studio",
   "version": "0.1.0",
   "private": true,
+  "license": "MIT",
   "description": "Mesure des couches intermétalliques (IMC) sur micrographies, dans le navigateur",
   "engines": { "node": ">=22" },
   "scripts": {

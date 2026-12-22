@@ -56,3 +56,9 @@ npm run check    # syntaxe, et dist/ à jour
 Pour essayer une modification, lancer `npm run build` puis ouvrir le fichier de `dist/`.
 
 Voir [CONTRIBUTING.md](CONTRIBUTING.md), [ROADMAP.md](ROADMAP.md) et [CHANGELOG.md](CHANGELOG.md).
+
+## Licence
+
+Le code est sous [licence MIT](LICENSE). **Elle ne couvre pas les images de `samples/`** : elles servent à essayer
+l'application, leur réutilisation demande l'accord de l'auteur du dépôt.
+JSZip garde sa propre licence ([`vendor/jszip-LICENSE.md`](vendor/jszip-LICENSE.md)).

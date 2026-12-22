@@ -25,3 +25,7 @@ La choisir dans **1 Set up** avant d'ouvrir les images. Échelle : 30,40 px/µm.
 | `reflow_04.png` | 4 | 2,36 | 4,19 |
 | `reflow_07.png` | 7 | 2,60 | 4,43 |
 | `reflow_10.png` | 10 | 3,01 | 4,11 |
+
+## Droits
+
+Ces images ne sont pas couvertes par la licence MIT du code.
