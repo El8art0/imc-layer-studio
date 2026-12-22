@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 774" role="img" aria-label="Map of IMC layer studio 0.5.0: from image to series report, and version history">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 774" role="img" aria-label="Map of IMC layer studio 0.5.1: from image to series report, and version history">
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#8b9099"/></marker></defs>
 <g font-family="Archivo, 'Segoe UI', Helvetica, Arial, sans-serif">
 <rect x="0" y="0" width="1200" height="774" rx="18" fill="#141518"/>
@@ -31,8 +31,8 @@
 <path d="M468 288 H496" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
 <rect x="735" y="236" width="200" height="104" rx="10" fill="#1d1f24" stroke="#4cc26e" stroke-width="2"/>
 <text x="751" y="270" font-size="21" fill="#ffffff" font-weight="700">3  Fix lines</text>
-<text x="751" y="298" font-size="16.5" fill="#c9ccd2">redraw a line,</text>
-<text x="751" y="320" font-size="16.5" fill="#c9ccd2">check by hand</text>
+<text x="751" y="298" font-size="16.5" fill="#c9ccd2">redraw or shape a</text>
+<text x="751" y="320" font-size="16.5" fill="#c9ccd2">line, check by hand</text>
 <path d="M703 288 H731" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
 <rect x="970" y="236" width="200" height="104" rx="10" fill="#1d1f24" stroke="#4cc26e" stroke-width="2"/>
 <text x="986" y="270" font-size="21" fill="#ffffff" font-weight="700">4  Save</text>
@@ -66,35 +66,41 @@
 <text x="30" y="695" font-size="17" fill="#4cc26e" font-weight="700">v1.1 to v1.7</text>
 <text x="30" y="721" font-size="16.5" fill="#c9ccd2">the original ImageJ</text>
 <text x="30" y="743" font-size="16.5" fill="#c9ccd2">plugin</text>
-<path d="M54 626 H225" stroke="#4cc26e" stroke-width="4"/>
-<circle cx="237" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
-<text x="225" y="670" font-size="21" fill="#ffffff" font-weight="700">Web app</text>
-<text x="225" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.1.0</text>
-<text x="225" y="721" font-size="16.5" fill="#c9ccd2">same detection,</text>
-<text x="225" y="743" font-size="16.5" fill="#c9ccd2">in the browser</text>
-<path d="M249 626 H420" stroke="#4cc26e" stroke-width="4"/>
-<circle cx="432" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
-<text x="420" y="670" font-size="21" fill="#ffffff" font-weight="700">Annotations</text>
-<text x="420" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.2.0</text>
-<text x="420" y="721" font-size="16.5" fill="#c9ccd2">sample images,</text>
-<text x="420" y="743" font-size="16.5" fill="#c9ccd2">first release zip</text>
-<path d="M444 626 H615" stroke="#4cc26e" stroke-width="4"/>
-<circle cx="627" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
-<text x="615" y="670" font-size="21" fill="#ffffff" font-weight="700">Library</text>
-<text x="615" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.3.0</text>
-<text x="615" y="721" font-size="16.5" fill="#c9ccd2">saved work, one</text>
-<text x="615" y="743" font-size="16.5" fill="#c9ccd2">folder per image</text>
-<path d="M639 626 H810" stroke="#4cc26e" stroke-width="4"/>
-<circle cx="822" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
-<text x="810" y="670" font-size="21" fill="#ffffff" font-weight="700">Compile mode</text>
-<text x="810" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.4.0</text>
-<text x="810" y="721" font-size="16.5" fill="#c9ccd2">a report from</text>
-<text x="810" y="743" font-size="16.5" fill="#c9ccd2">several images</text>
-<path d="M834 626 H1005" stroke="#4cc26e" stroke-width="4"/>
-<circle cx="1017" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
-<text x="1005" y="670" font-size="21" fill="#ffffff" font-weight="700">U-Net detection</text>
-<text x="1005" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.5.0</text>
-<text x="1005" y="721" font-size="16.5" fill="#c9ccd2">your own model,</text>
-<text x="1005" y="743" font-size="16.5" fill="#c9ccd2">validated images</text>
+<path d="M54 626 H197.14285714285714" stroke="#4cc26e" stroke-width="4"/>
+<circle cx="209.14285714285714" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
+<text x="197.14285714285714" y="670" font-size="21" fill="#ffffff" font-weight="700">Web app</text>
+<text x="197.14285714285714" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.1.0</text>
+<text x="197.14285714285714" y="721" font-size="16.5" fill="#c9ccd2">same detection,</text>
+<text x="197.14285714285714" y="743" font-size="16.5" fill="#c9ccd2">in the browser</text>
+<path d="M221.14285714285714 626 H364.2857142857143" stroke="#4cc26e" stroke-width="4"/>
+<circle cx="376.2857142857143" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
+<text x="364.2857142857143" y="670" font-size="21" fill="#ffffff" font-weight="700">Annotations</text>
+<text x="364.2857142857143" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.2.0</text>
+<text x="364.2857142857143" y="721" font-size="16.5" fill="#c9ccd2">sample images,</text>
+<text x="364.2857142857143" y="743" font-size="16.5" fill="#c9ccd2">first release zip</text>
+<path d="M388.2857142857143 626 H531.4285714285714" stroke="#4cc26e" stroke-width="4"/>
+<circle cx="543.4285714285714" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
+<text x="531.4285714285714" y="670" font-size="21" fill="#ffffff" font-weight="700">Library</text>
+<text x="531.4285714285714" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.3.0</text>
+<text x="531.4285714285714" y="721" font-size="16.5" fill="#c9ccd2">saved work, one</text>
+<text x="531.4285714285714" y="743" font-size="16.5" fill="#c9ccd2">folder per image</text>
+<path d="M555.4285714285714 626 H698.5714285714286" stroke="#4cc26e" stroke-width="4"/>
+<circle cx="710.5714285714286" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
+<text x="698.5714285714286" y="670" font-size="21" fill="#ffffff" font-weight="700">Compile mode</text>
+<text x="698.5714285714286" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.4.0</text>
+<text x="698.5714285714286" y="721" font-size="16.5" fill="#c9ccd2">a report from</text>
+<text x="698.5714285714286" y="743" font-size="16.5" fill="#c9ccd2">several images</text>
+<path d="M722.5714285714286 626 H865.7142857142857" stroke="#4cc26e" stroke-width="4"/>
+<circle cx="877.7142857142857" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
+<text x="865.7142857142857" y="670" font-size="21" fill="#ffffff" font-weight="700">U-Net</text>
+<text x="865.7142857142857" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.5.0</text>
+<text x="865.7142857142857" y="721" font-size="16.5" fill="#c9ccd2">your own model,</text>
+<text x="865.7142857142857" y="743" font-size="16.5" fill="#c9ccd2">validated images</text>
+<path d="M889.7142857142857 626 H1032.857142857143" stroke="#4cc26e" stroke-width="4"/>
+<circle cx="1044.857142857143" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
+<text x="1032.857142857143" y="670" font-size="21" fill="#ffffff" font-weight="700">Shape tool</text>
+<text x="1032.857142857143" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.5.1</text>
+<text x="1032.857142857143" y="721" font-size="16.5" fill="#c9ccd2">pull or smooth</text>
+<text x="1032.857142857143" y="743" font-size="16.5" fill="#c9ccd2">a line by hand</text>
 </g>
 </svg>

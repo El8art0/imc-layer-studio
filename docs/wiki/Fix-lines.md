@@ -13,6 +13,18 @@
 
 The thicknesses update at once. **Undo** removes the last correction, and **Clear all** removes them all.
 
+## Shape a small detail
+
+Use **Shape** when a line is almost right.
+
+1. In **3 Fix**, choose the line, then choose **Shape** in the toolbar.
+2. Drag on the line. In **Pull** mode it follows your pointer, for example up to the tip of a scallop. In **Smooth** mode, or with Shift held down, it loses its zigzags without moving.
+3. Set the **Brush width** from 0.2 to 6 µm. Zoom in for small details.
+
+Each stroke is one correction, so **Undo** removes it. Smoothing also removes real roughness: use it only where the zigzag is an error of the detection.
+
+![Shape tool](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/shape.jpg)
+
 ## When the edge is hard to see
 
 Click **Around the selected line** under **Hard to see the edge?** It colours a narrow grey range around that line. **Adjust the colour window** refines it.

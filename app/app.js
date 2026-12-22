@@ -257,6 +257,24 @@ function drawDraft(o) {
   d.pts.forEach((p, i) => { const X = p[0] * st.z + st.ox, Y = p[1] * st.z + st.oy; i ? o.lineTo(X, Y) : o.moveTo(X, Y); }); if (d.hover && !d.done) o.lineTo(d.hover[0] * st.z + st.ox, d.hover[1] * st.z + st.oy); o.stroke(); o.setLineDash([]);
   if (d.kind === 'poly') { o.fillStyle = '#00e5ff'; d.pts.forEach(p => { o.fillRect(p[0] * st.z + st.ox - 3, p[1] * st.z + st.oy - 3, 6, 6); }); }
 }
+// Shape brush: pull the chosen line towards the pointer (cosine falloff) or smooth it locally; one stroke = one as-drawn correction.
+let BR = null;
+function brushStart(im, p, shift) { const r = im && im.res; if (!r || !r.b[st.pick]) { toast('Choose the line to shape in 3 Fix first'); return false; }
+  const f = r.f, yb = r.b[st.pick], n = r.W, xs = new Float64Array(n), ys = new Float64Array(n); for (let i = 0; i < n; i++) { xs[i] = (i + 0.5) * f; ys[i] = (yb[i] + 0.5) * f; }
+  const um = r.pxumOrig || 1, R = Math.max(1.5, (+$('brushR').value || 1) * um), mode = shift || (document.querySelector('input[name=brushMode]:checked') || {}).value === 'smooth' ? 'smooth' : 'pull';
+  BR = { k: st.pick, xs, ys, R, mode, f, lo: Infinity, hi: -Infinity }; st.draft = { kind: 'brush', pts: [] }; return true; }
+function brushMove(im, p) { if (!BR) return; const { xs, ys, R, f } = BR, n = xs.length, i0 = Math.max(0, Math.floor((p[0] - R) / f)), i1 = Math.min(n - 1, Math.ceil((p[0] + R) / f));
+  if (BR.mode === 'pull') { for (let i = i0; i <= i1; i++) { const d = Math.abs(xs[i] - p[0]); if (d >= R) continue; const w = 0.5 * (1 + Math.cos(Math.PI * d / R)); ys[i] += (p[1] - ys[i]) * Math.min(1, w * 1.2); } }
+  else { const h = Math.max(1, Math.round(R / 3 / f)), src = ys.slice(Math.max(0, i0 - h), Math.min(n, i1 + h + 1)), o = Math.max(0, i0 - h);
+    for (let i = i0; i <= i1; i++) { const d = Math.abs(xs[i] - p[0]); if (d >= R) continue; let sm = 0, c = 0; for (let j = Math.max(0, i - h); j <= Math.min(n - 1, i + h); j++) { sm += src[j - o]; c++; } const w = 0.5 * (1 + Math.cos(Math.PI * d / R)); ys[i] += (sm / c - ys[i]) * w * 0.6; } }
+  BR.lo = Math.min(BR.lo, i0); BR.hi = Math.max(BR.hi, i1);
+  const a = Math.max(0, BR.lo - 1), b = Math.min(n - 1, BR.hi + 1), pts = []; for (let i = a; i <= b; i++) pts.push([xs[i], ys[i]]); st.draft.pts = pts; }
+function brushTo(im, p) { // small steps from the last position, so that a fast drag leaves no gap
+  if (!BR) return; const q = BR.last || p, n = Math.max(1, Math.ceil(Math.abs(p[0] - q[0]) / (BR.R / 4))); for (let i = 1; i <= n; i++) brushMove(im, [q[0] + (p[0] - q[0]) * i / n, q[1] + (p[1] - q[1]) * i / n]); BR.last = p; }
+function brushEnd(im) { if (!BR || !im) { BR = null; return; } const { xs, ys, k } = BR, n = xs.length;
+  if (BR.hi >= BR.lo) { const a = Math.max(0, BR.lo - 1), b = Math.min(n - 1, BR.hi + 1), cx = [], cy = []; for (let i = a; i <= b; i++) { cx.push(+xs[i].toFixed(2)); cy.push(+ys[i].toFixed(2)); }
+    if (cx.length > 1) { im.corr.push({ boundary: k, xs: cx, ys: cy, guided: false, brush: BR.mode }); renderCorr(); analyse(im); } }
+  BR = null; st.draft = null; }
 function line(o, x1, y1, x2, y2, c, dash) { o.strokeStyle = c; o.lineWidth = 1.5; o.setLineDash(dash || []); o.beginPath(); o.moveTo(x1 * st.z + st.ox, y1 * st.z + st.oy); o.lineTo(x2 * st.z + st.ox, y2 * st.z + st.oy); o.stroke(); o.setLineDash([]); }
 
 // ------------------------------------------------------------------ pointer
@@ -269,6 +287,7 @@ ov.addEventListener('pointerdown', e => {
   if (st.tool === 'poly') { if (!st.draft || st.draft.done || st.draft.kind !== 'poly') st.draft = { kind: 'poly', pts: [] }; st.draft.pts.push(p); draftChanged(); }
   else if (st.tool === 'free') { st.draft = { kind: 'free', pts: [p] }; drag = { free: true }; }
   else if (st.tool === 'measure') { st.draft = { kind: 'measure', pts: [p, p] }; drag = { meas: true }; }
+  else if (st.tool === 'brush') { if (brushStart(im, p, e.shiftKey)) { drag = { brush: true }; brushTo(im, p); } }
   draw();
 });
 ov.addEventListener('pointermove', e => {
@@ -277,12 +296,14 @@ ov.addEventListener('pointermove', e => {
   if (drag && drag.pan) { st.ox = drag.ox + e.clientX - drag.x; st.oy = drag.oy + e.clientY - drag.y; draw(); }
   else if (drag && drag.free) { const l = st.draft.pts[st.draft.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) * st.z > 3) { st.draft.pts.push(p); draw(); } }
   else if (drag && drag.meas) { st.draft.pts[1] = p; draw(); }
+  else if (drag && drag.brush) { brushTo(im, p); draw(); }
   else if (st.draft && st.draft.kind === 'poly' && !st.draft.done) { st.draft.hover = p; draw(); }
 });
 ov.addEventListener('pointerup', () => {
   if (ann.drag) { annUp(cur()); }
   if (drag && drag.free) { st.draft.done = st.draft.pts.length > 1; draftChanged(); }
   if (drag && drag.meas) { addMeasure(st.draft.pts); st.draft = null; }
+  if (drag && drag.brush) brushEnd(cur());
   drag = null; draw();
 });
 ov.addEventListener('dblclick', e => { if (st.tool === 'a-select') { const im = cur(), h = im && annHit(im, toImg(e)); if (h && annList(im)[h.i].t === 'text') { ann.drag = null; annEdit(im, h.i); } return; } if (st.draft && st.draft.kind === 'poly') { finishPoly(); e.preventDefault(); } });
@@ -345,7 +366,7 @@ const short = n => { const i = n.indexOf(':'); const s = i > 0 ? n.slice(0, i) :
 function renderCorr() { const im = cur(), L = lineNames(), c = im ? im.corr : [];
   $('corrCount').textContent = c.length ? c.length + ' correction' + (c.length > 1 ? 's' : '') : 'No corrections';
   const px = im && im.res ? im.res.pxumOrig : 1;
-  $('corrList').innerHTML = c.map(k => `<li>${esc((L[k.boundary] || {}).n || '?')} · ${k.guided ? 'snapped' : 'as drawn'} · x ${(Math.min(...k.xs) / px).toFixed(1)}–${(Math.max(...k.xs) / px).toFixed(1)} µm</li>`).join(''); }
+  $('corrList').innerHTML = c.map(k => `<li>${esc((L[k.boundary] || {}).n || '?')} · ${k.guided ? 'snapped' : k.brush === 'pull' ? 'shaped' : k.brush === 'smooth' ? 'smoothed' : 'as drawn'} · x ${(Math.min(...k.xs) / px).toFixed(1)}–${(Math.max(...k.xs) / px).toFixed(1)} µm</li>`).join(''); }
 function drawCharts() {
   const im = cur(), rows = resultRows(im).filter(x => !/total/i.test(x.name) && x.st[2] < 15), svg = $('prof'), w = svg.clientWidth || 340, h = 190;
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
@@ -509,6 +530,7 @@ $('advReset').onclick = () => { st.params = IMC.defaultParams(); saveParams(); r
 $('runAll').onclick = () => { for (const im of st.imgs) analyse(im); };
 $('showLines').onchange = e => { const k = e.target.dataset.k; if (k != null) { st.view.show[k] = e.target.checked; saveView(); draw(); } };
 $('pickLines').onchange = e => { const k = e.target.dataset.k; if (k != null) st.pick = +k; };
+bindRange('brushR', v => { $('brushR').nextElementSibling.textContent = v; });
 bindRange('lineW', v => { st.view.lineW = v; saveView(); draw(); }); $('nums').onchange = e => { st.view.nums = e.target.checked; saveView(); draw(); };
 for (const [id, k] of [['vB', 'B'], ['vC', 'C'], ['vS', 'S']]) bindRange(id, v => { st.view[k] = v; saveView(); draw(); });
 $('vReset').onclick = () => { for (const [id, k] of [['vB', 'B'], ['vC', 'C'], ['vS', 'S']]) { st.view[k] = 100; $(id).value = 100; $(id).nextElementSibling.textContent = 100; } saveView(); draw(); };
@@ -748,6 +770,11 @@ async function folderSave(im, rec, heavy) {
     if (im.res) for (const f of await resultFiles(im, heavy)) await writeFile(d, f.path, f.data);
     return true; } catch (e) { toast('Folder not written: ' + (e.message || e)); return false; }
 }
+// Stable entry point (kept from 0.5.1 on): another page script can give the app a main folder, e.g. one served by a home server.
+// handle needs: name, entries(), getDirectoryHandle(n,{create}), getFileHandle(n,{create}), keys() on subfolders,
+// queryPermission(), requestPermission(); file handles: getFile(), createWritable() → write(), close(). Not stored in the browser.
+window.imcUseFolder = async (handle, name) => { LIB.canFolder = true; LIB.dir = handle; LIB.dirName = name || handle.name || 'main folder'; LIB.external = true;
+  for (const im of st.imgs) if (im.res && im.sha1) await folderSave(im, wkRecord(im), false); renderLibrary(); if (typeof unetUi === 'function') unetUi(); return true; };
 async function chooseFolder() {
   if (!LIB.canFolder) { toast('This view cannot write to a folder: use the offline file in Chrome or Edge'); return; }
   try { LIB.dir = await window.showDirectoryPicker({ id: 'imc-studio', mode: 'readwrite' }); } catch (e) { if (e && e.name !== 'AbortError') toast('Folder access refused here: use the offline file in Chrome or Edge'); return; }
@@ -793,7 +820,7 @@ $('libSearch').oninput = () => renderLibrary();
 $('libChoose').onclick = chooseFolder;
 $('libReconnect').onclick = async () => { if (await dirOk(true)) { toast('Folder connected'); for (const im of st.imgs) if (im.res && im.sha1) await folderSave(im, wkRecord(im), false); } renderLibrary(); };
 $('libExportAll').onclick = () => wkExport(true); $('libImport').onclick = () => $('wkIn').click();
-metaGet('dir').then(d => { if (d && d.kind === 'directory') { LIB.dir = d; LIB.dirName = d.name; } renderLibrary(); });
+metaGet('dir').then(d => { if (d && d.kind === 'directory' && !LIB.external) { LIB.dir = d; LIB.dirName = d.name; } renderLibrary(); });
 
 // ------------------------------------------------------------------ compile mode: a series report across processed images (one slice per image)
 const CP = Object.assign({ title: 'IMC growth series', xName: 'Number of reflows', xUnit: '', layer: '', summary: '', discussion: '', conclusion: '' }, LS.get('imc.compile', {}));

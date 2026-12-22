@@ -44,7 +44,7 @@ The [user guide](https://github.com/El8art0/imc-layer-studio/wiki) explains each
 | | |
 |---|---|
 | ![Phase map](docs/images/phases.jpg) **Phases**: each layer in its own colour | ![False colour](docs/images/false_colour.jpg) **False colour**: small grey differences made visible |
-| ![Correcting a line](docs/images/fix_lines.jpg) **Fix lines**: draw over a line, then snap it to the edge | ![Results](docs/images/results.jpg) **Results**: profile, spread and series table |
+| ![Correcting a line](docs/images/fix_lines.jpg) **Fix lines**: draw over a line and snap it to the edge, or pull it into shape | ![Results](docs/images/results.jpg) **Results**: profile, spread and series table |
 | ![Library](docs/images/library.jpg) **Library**: every processed image, ready to reopen | ![Example stacks](docs/images/stack_examples.jpg) **Example stacks**: start from a common joint |
 | ![Compile](docs/images/compile.jpg) **Compile**: choose the images of a series and see the trend | ![Report](docs/images/report.jpg) **Report**: a Word file with figures, tables and room for your text |
 | ![U-Net detection](docs/images/unet.jpg) **U-Net**: detection with your own model, corrected like the others | ![Validated images](docs/images/training.jpg) **Training data**: validated images, ready to train a model |

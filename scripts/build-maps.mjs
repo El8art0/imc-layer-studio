@@ -14,7 +14,7 @@ const STEPS = {
   image: ['Image', ['PNG or JPG, stays', 'on your PC'], 'done'],
   setup: ['1  Set up', ['layer stack, scale,', 'levelling, U-Net model'], 'done'],
   view: ['2  View', ['phases, false colour,', 'edges'], 'done'],
-  fix: ['3  Fix lines', ['redraw a line,', 'check by hand'], 'done'],
+  fix: ['3  Fix lines', ['redraw or shape a', 'line, check by hand'], 'done'],
   save: ['4  Save', ['thicknesses, series', 'table, CSV, PNG, zip'], 'done'],
   stacks: ['Stack editor', ['your layers, or an', 'example to start from'], 'done'],
   notes: ['Annotations', ['text, arrows, shapes,', 'scale bar'], 'done'],
@@ -29,7 +29,8 @@ const HISTORY = [
   ['Annotations', 'v0.2.0', ['sample images,', 'first release zip'], 'done'],
   ['Library', 'v0.3.0', ['saved work, one', 'folder per image'], 'done'],
   ['Compile mode', 'v0.4.0', ['a report from', 'several images'], 'done'],
-  ['U-Net detection', 'v0.5.0', ['your own model,', 'validated images'], 'done']
+  ['U-Net', 'v0.5.0', ['your own model,', 'validated images'], 'done'],
+  ['Shape tool', 'v0.5.1', ['pull or smooth', 'a line by hand'], 'done']
 ];
 const latest = HISTORY.filter(h => h[3] === 'done').at(-1)[1];
 if (latest !== 'v' + version) throw new Error(`HISTORY ends at ${latest} but package.json says ${version}: update scripts/build-maps.mjs`);

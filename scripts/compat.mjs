@@ -89,6 +89,7 @@ async function makeWork(p, dir) {
   await tab(p, 'fix'); await p.locator('#pickLines input').first().check(); await p.click('#toolSeg [data-t=poly]');
   for (const x of [.3, .4, .5]) { await p.mouse.click(...at(x, .6)); await p.waitForTimeout(350); }
   await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.click('#asDrawnBtn'); await p.waitForTimeout(500); await measured(p);
+  if (await p.locator('#brushR').count()) { await p.locator('#brushR').fill('3'); await p.click('#toolSeg [data-t=brush]'); await p.mouse.move(...at(.6, .6)); await p.mouse.down(); await p.mouse.move(...at(.7, .6), { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(500); await measured(p); }
   await p.click('#annBtn'); await p.click('#annSeg [data-t=a-bar]'); await p.mouse.click(...at(.7, .8));
   if (has.condition) { await tab(p, 'setup'); await p.selectOption('#tcType', 'reflow'); await p.fill('[data-k=n]', '10'); await p.fill('[data-k=peak]', '260'); await p.locator('[data-k=peak]').blur(); await tab(p, 'save'); await p.fill('#sample', 'sample A'); await p.locator('#sample').blur(); }
   await tab(p, 'save'); await p.fill('#cond', CONDITION); await p.locator('#cond').blur(); await p.check('#reviewed');

@@ -4,8 +4,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-22
+
 ### Added
+- **Shape** tool in 3 Fix: drag on a line to pull it into place, or smooth its zigzags. Each stroke is one correction, with Undo.
 - Procedure and checks to release a U-Net model on its own, without a new version of the app.
+
+### Fixed
+- In 2 View and 3 Fix, the buttons and boxes to choose a line were cut off from the line names (since 0.5.0).
 
 ## [0.5.0] - 2026-12-22
 
