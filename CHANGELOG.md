@@ -9,7 +9,7 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `v
   et des lignes mesurées, modifiable après coup, enregistrable en JSON, repris dans le PNG annoté et le zip.
   Aucune épaisseur mesurée ne change.
 - `samples/` : 9 micrographies d'exemple avec les valeurs attendues.
-- Licence MIT pour le code (les images de `samples/` n'en font pas partie).
+- Licence MIT pour le code et les images de `samples/`.
 - Organisation du projet : `ROADMAP.md`, `CONTRIBUTING.md`, ADR 0001, modèles d'issues et de PR.
 - CI GitHub Actions : syntaxe, version hors ligne à jour, tests.
 - Tests de la détection sur des micrographies de synthèse.

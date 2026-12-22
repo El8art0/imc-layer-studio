@@ -28,4 +28,4 @@ La choisir dans **1 Set up** avant d'ouvrir les images. Échelle : 30,40 px/µm.
 
 ## Droits
 
-Ces images ne sont pas couvertes par la licence MIT du code.
+Ces images sont sous [licence MIT](../LICENSE), comme le code : on peut les réutiliser et les redistribuer.

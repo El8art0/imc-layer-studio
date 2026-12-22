@@ -59,6 +59,6 @@ Voir [CONTRIBUTING.md](CONTRIBUTING.md), [ROADMAP.md](ROADMAP.md) et [CHANGELOG.
 
 ## Licence
 
-Le code est sous [licence MIT](LICENSE). **Elle ne couvre pas les images de `samples/`** : elles servent à essayer
-l'application, leur réutilisation demande l'accord de l'auteur du dépôt.
+Le code et les images de `samples/` sont sous [licence MIT](LICENSE) : on peut les réutiliser et les redistribuer
+en gardant la mention de copyright.
 JSZip garde sa propre licence ([`vendor/jszip-LICENSE.md`](vendor/jszip-LICENSE.md)).
