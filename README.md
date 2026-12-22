@@ -50,6 +50,12 @@ The [user guide](https://github.com/El8art0/imc-layer-studio/wiki) explains each
 > **The scale matters.** Every thickness depends on it. It is read from the green scale bar, or you can type it in px/µm.
 > To compare with a report, use the same px/µm as the report.
 
+## Where it stands
+
+![Map of the app: image, set up, view, fix lines, save and library are available; compile and report are in development](docs/images/app_map.svg)
+
+The next step is a compile mode: choose several images, give the condition of each, and get a report across the series.
+
 ## For developers
 
 Node 22 or later, with no dependencies to install.
@@ -57,8 +63,11 @@ Node 22 or later, with no dependencies to install.
 ```bash
 npm test         # detection tests, on synthetic micrographs
 npm run build    # rebuild dist/ after any change in app/
-npm run check    # syntax, and dist/ up to date
+npm run maps     # redraw the maps of the app and the code
+npm run check    # syntax, dist/ and maps up to date
 ```
+
+[How the code works](https://github.com/El8art0/imc-layer-studio/wiki/How-the-code-works) shows the files and how data moves between them.
 
 To try a change, run `npm run build` and open the file in `dist/`.
 
@@ -68,7 +77,7 @@ To try a change, run `npm run build` and open the file in `dist/`.
 | `dist/` | The app built into one file, as in the release zip. **Generated**: do not edit it by hand |
 | `samples/` | [9 sample micrographs](samples/README.md) with their expected values |
 | `docs/` | Screenshots, [wiki pages](docs/wiki) and [design decisions](docs/adr/README.md) |
-| `scripts/`, `release/` | Offline build and release zip |
+| `scripts/`, `release/` | Offline build, maps and release zip |
 | `tests/` | Detection tests |
 | `vendor/` | JSZip 3.10.1 |
 

@@ -1,0 +1,91 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 774" role="img" aria-label="Map of IMC layer studio 0.3.0: from image to library, compile mode in development, and version history">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#8b9099"/></marker></defs>
+<g font-family="Archivo, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect x="0" y="0" width="1200" height="774" rx="18" fill="#141518"/>
+<text x="30" y="48" font-size="27" fill="#ffffff" font-weight="700">The app</text>
+<rect x="265" y="84" width="200" height="104" rx="10" fill="#1d1f24" stroke="#4cc26e" stroke-width="2"/>
+<text x="281" y="118" font-size="21" fill="#ffffff" font-weight="700">Stack editor</text>
+<text x="281" y="146" font-size="16.5" fill="#c9ccd2">your layers, or an</text>
+<text x="281" y="168" font-size="16.5" fill="#c9ccd2">example to start from</text>
+<rect x="500" y="84" width="200" height="104" rx="10" fill="#1d1f24" stroke="#4cc26e" stroke-width="2"/>
+<text x="516" y="118" font-size="21" fill="#ffffff" font-weight="700">Annotations</text>
+<text x="516" y="146" font-size="16.5" fill="#c9ccd2">text, arrows, shapes,</text>
+<text x="516" y="168" font-size="16.5" fill="#c9ccd2">scale bar</text>
+<rect x="30" y="236" width="200" height="104" rx="10" fill="#1d1f24" stroke="#4cc26e" stroke-width="2"/>
+<text x="46" y="270" font-size="21" fill="#ffffff" font-weight="700">Image</text>
+<text x="46" y="298" font-size="16.5" fill="#c9ccd2">PNG or JPG, stays</text>
+<text x="46" y="320" font-size="16.5" fill="#c9ccd2">on your PC</text>
+<rect x="265" y="236" width="200" height="104" rx="10" fill="#1d1f24" stroke="#4cc26e" stroke-width="2"/>
+<text x="281" y="270" font-size="21" fill="#ffffff" font-weight="700">1  Set up</text>
+<text x="281" y="298" font-size="16.5" fill="#c9ccd2">layer stack, scale,</text>
+<text x="281" y="320" font-size="16.5" fill="#c9ccd2">levelling</text>
+<path d="M233 288 H261" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="500" y="236" width="200" height="104" rx="10" fill="#1d1f24" stroke="#4cc26e" stroke-width="2"/>
+<text x="516" y="270" font-size="21" fill="#ffffff" font-weight="700">2  View</text>
+<text x="516" y="298" font-size="16.5" fill="#c9ccd2">phases, false colour,</text>
+<text x="516" y="320" font-size="16.5" fill="#c9ccd2">edges</text>
+<path d="M468 288 H496" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="735" y="236" width="200" height="104" rx="10" fill="#1d1f24" stroke="#4cc26e" stroke-width="2"/>
+<text x="751" y="270" font-size="21" fill="#ffffff" font-weight="700">3  Fix lines</text>
+<text x="751" y="298" font-size="16.5" fill="#c9ccd2">redraw a line,</text>
+<text x="751" y="320" font-size="16.5" fill="#c9ccd2">check by hand</text>
+<path d="M703 288 H731" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="970" y="236" width="200" height="104" rx="10" fill="#1d1f24" stroke="#4cc26e" stroke-width="2"/>
+<text x="986" y="270" font-size="21" fill="#ffffff" font-weight="700">4  Save</text>
+<text x="986" y="298" font-size="16.5" fill="#c9ccd2">thicknesses, series</text>
+<text x="986" y="320" font-size="16.5" fill="#c9ccd2">table, CSV, PNG, zip</text>
+<path d="M938 288 H966" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="970" y="388" width="200" height="104" rx="10" fill="#1d1f24" stroke="#4cc26e" stroke-width="2"/>
+<text x="986" y="422" font-size="21" fill="#ffffff" font-weight="700">Library</text>
+<text x="986" y="450" font-size="16.5" fill="#c9ccd2">one folder per image,</text>
+<text x="986" y="472" font-size="16.5" fill="#c9ccd2">reopen with its work</text>
+<rect x="735" y="388" width="200" height="104" rx="10" fill="#1d1f24" stroke="#f0c419" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="751" y="422" font-size="21" fill="#ffffff" font-weight="700">Compile</text>
+<text x="751" y="450" font-size="16.5" fill="#c9ccd2">several images, with</text>
+<text x="751" y="472" font-size="16.5" fill="#c9ccd2">the condition of each</text>
+<rect x="500" y="388" width="200" height="104" rx="10" fill="#1d1f24" stroke="#f0c419" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="516" y="422" font-size="21" fill="#ffffff" font-weight="700">Report</text>
+<text x="516" y="450" font-size="16.5" fill="#c9ccd2">charts and growth</text>
+<text x="516" y="472" font-size="16.5" fill="#c9ccd2">across the series</text>
+<path d="M365 191 V232" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M600 191 V232" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M1070 343 V384" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M967 440 H939" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M732 440 H704" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="32" y="408" width="34" height="22" rx="5" fill="#1d1f24" stroke="#4cc26e" stroke-width="2"/>
+<text x="80" y="425" font-size="18" fill="#ffffff">Available</text>
+<rect x="32" y="446" width="34" height="22" rx="5" fill="#1d1f24" stroke="#f0c419" stroke-width="2" stroke-dasharray="8 6"/>
+<text x="80" y="463" font-size="18" fill="#ffffff">In development</text>
+<path d="M30 530 H1170" stroke="#34373e" stroke-width="2"/>
+<text x="30" y="578" font-size="27" fill="#ffffff" font-weight="700">Its development</text>
+<circle cx="42" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
+<text x="30" y="670" font-size="21" fill="#ffffff" font-weight="700">Fiji panel</text>
+<text x="30" y="695" font-size="17" fill="#4cc26e" font-weight="700">v1.1 to v1.7</text>
+<text x="30" y="721" font-size="16.5" fill="#c9ccd2">the original ImageJ</text>
+<text x="30" y="743" font-size="16.5" fill="#c9ccd2">plugin</text>
+<path d="M54 626 H265" stroke="#4cc26e" stroke-width="4"/>
+<circle cx="277" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
+<text x="265" y="670" font-size="21" fill="#ffffff" font-weight="700">Web app</text>
+<text x="265" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.1.0</text>
+<text x="265" y="721" font-size="16.5" fill="#c9ccd2">same detection,</text>
+<text x="265" y="743" font-size="16.5" fill="#c9ccd2">in the browser</text>
+<path d="M289 626 H500" stroke="#4cc26e" stroke-width="4"/>
+<circle cx="512" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
+<text x="500" y="670" font-size="21" fill="#ffffff" font-weight="700">Annotations</text>
+<text x="500" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.2.0</text>
+<text x="500" y="721" font-size="16.5" fill="#c9ccd2">sample images,</text>
+<text x="500" y="743" font-size="16.5" fill="#c9ccd2">first release zip</text>
+<path d="M524 626 H735" stroke="#4cc26e" stroke-width="4"/>
+<circle cx="747" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
+<text x="735" y="670" font-size="21" fill="#ffffff" font-weight="700">Library</text>
+<text x="735" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.3.0</text>
+<text x="735" y="721" font-size="16.5" fill="#c9ccd2">saved work, one</text>
+<text x="735" y="743" font-size="16.5" fill="#c9ccd2">folder per image</text>
+<path d="M759 626 H970" stroke="#f0c419" stroke-width="4" stroke-dasharray="8 6"/>
+<circle cx="982" cy="626" r="11" fill="#141518" stroke="#f0c419" stroke-width="4"/>
+<text x="970" y="670" font-size="21" fill="#ffffff" font-weight="700">Compile mode</text>
+<text x="970" y="695" font-size="17" fill="#f0c419" font-weight="700">next</text>
+<text x="970" y="721" font-size="16.5" fill="#c9ccd2">a report from</text>
+<text x="970" y="743" font-size="16.5" fill="#c9ccd2">several images</text>
+</g>
+</svg>

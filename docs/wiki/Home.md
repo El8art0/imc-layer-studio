@@ -20,4 +20,11 @@ IMC layer studio measures metal and intermetallic (IMC) layers on optical cross-
 | [Annotations](Annotations) | Text, arrows, shapes and scale bar |
 | [Layer stacks](Layer-stacks) | Describe your own layers |
 | [How the measurement works](How-the-measurement-works) | Method and limits |
+| [How the code works](How-the-code-works) | Files and data flow, for developers |
 | [FAQ](FAQ) | Common problems |
+
+## Where it stands
+
+![Map of the app and its development](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/app_map.svg)
+
+Compile and Report are in development and are not in the download yet.

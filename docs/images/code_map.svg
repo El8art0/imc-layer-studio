@@ -1,0 +1,105 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 1002" role="img" aria-label="Map of the code of IMC layer studio 0.3.0: page, worker, storage and build">
+<defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#8b9099"/></marker></defs>
+<g font-family="Archivo, 'Segoe UI', Helvetica, Arial, sans-serif">
+<rect x="0" y="0" width="1200" height="1002" rx="18" fill="#141518"/>
+<text x="30" y="48" font-size="27" fill="#ffffff" font-weight="700">The code</text>
+<text x="1170" y="48" font-size="18" fill="#c9ccd2" text-anchor="end">v0.3.0, files in app/</text>
+<rect x="30" y="74" width="590" height="526" rx="14" fill="#141518" stroke="#3aa9e8" stroke-width="2"/>
+<text x="48" y="106" font-size="20" fill="#3aa9e8" font-weight="700">The page: what you see and click</text>
+<rect x="48" y="122" width="554" height="66" rx="10" fill="#1d1f24"/>
+<text x="62" y="150" font-size="18" fill="#ffffff" font-weight="700" font-family="Consolas, 'SF Mono', Menlo, monospace">index.html</text>
+<text x="62" y="174" font-size="16" fill="#c9ccd2">tabs, buttons and styles</text>
+<rect x="48" y="202" width="554" height="382" rx="10" fill="#1d1f24"/>
+<text x="62" y="230" font-size="18" fill="#ffffff" font-weight="700" font-family="Consolas, 'SF Mono', Menlo, monospace">app.js</text>
+<text x="136" y="230" font-size="16" fill="#c9ccd2">the interface</text>
+<rect x="62" y="246" width="258" height="66" rx="7" fill="#2a2d34"/>
+<text x="74" y="273" font-size="17" fill="#ffffff" font-weight="700">Images</text>
+<text x="74" y="296" font-size="15.5" fill="#c9ccd2">open, decode, SHA-1</text>
+<rect x="330" y="246" width="258" height="66" rx="7" fill="#2a2d34"/>
+<text x="342" y="273" font-size="17" fill="#ffffff" font-weight="700">Layer stacks</text>
+<text x="342" y="296" font-size="15.5" fill="#c9ccd2">choose, edit, import</text>
+<rect x="62" y="328" width="258" height="66" rx="7" fill="#2a2d34"/>
+<text x="74" y="355" font-size="17" fill="#ffffff" font-weight="700">Detection</text>
+<text x="74" y="378" font-size="15.5" fill="#c9ccd2">ask the worker, keep the lines</text>
+<rect x="330" y="328" width="258" height="66" rx="7" fill="#2a2d34"/>
+<text x="342" y="355" font-size="17" fill="#ffffff" font-weight="700">Fix lines</text>
+<text x="342" y="378" font-size="15.5" fill="#c9ccd2">corrections, spot checks</text>
+<rect x="62" y="410" width="258" height="66" rx="7" fill="#2a2d34"/>
+<text x="74" y="437" font-size="17" fill="#ffffff" font-weight="700">Views and drawing</text>
+<text x="74" y="460" font-size="15.5" fill="#c9ccd2">image, maps, lines, zoom</text>
+<rect x="330" y="410" width="258" height="66" rx="7" fill="#2a2d34"/>
+<text x="342" y="437" font-size="17" fill="#ffffff" font-weight="700">Annotations</text>
+<text x="342" y="460" font-size="15.5" fill="#c9ccd2">a separate layer</text>
+<rect x="62" y="492" width="258" height="66" rx="7" fill="#2a2d34"/>
+<text x="74" y="519" font-size="17" fill="#ffffff" font-weight="700">Results and exports</text>
+<text x="74" y="542" font-size="15.5" fill="#c9ccd2">tables, CSV, PNG, zip</text>
+<rect x="330" y="492" width="258" height="66" rx="7" fill="#2a2d34"/>
+<text x="342" y="519" font-size="17" fill="#ffffff" font-weight="700">Saved work and library</text>
+<text x="342" y="542" font-size="15.5" fill="#c9ccd2">save, recognise, reopen</text>
+<rect x="810" y="74" width="360" height="526" rx="14" fill="#141518" stroke="#b67be0" stroke-width="2"/>
+<text x="828" y="106" font-size="20" fill="#b67be0" font-weight="700">The worker: calculates</text>
+<rect x="828" y="122" width="324" height="88" rx="10" fill="#1d1f24"/>
+<text x="842" y="150" font-size="18" fill="#ffffff" font-weight="700" font-family="Consolas, 'SF Mono', Menlo, monospace">worker.js</text>
+<text x="842" y="174" font-size="16" fill="#c9ccd2">receives requests, keeps the</text>
+<text x="842" y="195" font-size="16" fill="#c9ccd2">pixels and the last result</text>
+<path d="M990 213 V228" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="828" y="232" width="324" height="352" rx="10" fill="#1d1f24"/>
+<text x="842" y="260" font-size="18" fill="#ffffff" font-weight="700" font-family="Consolas, 'SF Mono', Menlo, monospace">core.js</text>
+<text x="926" y="260" font-size="16" fill="#c9ccd2">the measurement</text>
+<rect x="842" y="274" width="296" height="66" rx="7" fill="#2a2d34"/>
+<text x="854" y="301" font-size="17" fill="#ffffff" font-weight="700">Image preparation</text>
+<text x="854" y="324" font-size="15.5" fill="#c9ccd2">scale bar, levelling, smoothing</text>
+<rect x="842" y="350" width="296" height="66" rx="7" fill="#2a2d34"/>
+<text x="854" y="377" font-size="17" fill="#ffffff" font-weight="700">Built-in detector</text>
+<text x="854" y="400" font-size="15.5" fill="#c9ccd2">analyse(): sample 3 stack</text>
+<rect x="842" y="426" width="296" height="66" rx="7" fill="#2a2d34"/>
+<text x="854" y="453" font-size="17" fill="#ffffff" font-weight="700">General detector</text>
+<text x="854" y="476" font-size="15.5" fill="#c9ccd2">analyseStack(): your stacks</text>
+<rect x="842" y="502" width="296" height="66" rx="7" fill="#2a2d34"/>
+<text x="854" y="529" font-size="17" fill="#ffffff" font-weight="700">Map images</text>
+<text x="854" y="552" font-size="15.5" fill="#c9ccd2">phases, false colour, edges</text>
+<text x="715" y="268" font-size="17" fill="#c9ccd2" text-anchor="middle">pixels, stack,</text>
+<text x="715" y="290" font-size="17" fill="#c9ccd2" text-anchor="middle">scale, corrections</text>
+<path d="M624 308 H805" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+<path d="M806 372 H625" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+<text x="715" y="400" font-size="17" fill="#c9ccd2" text-anchor="middle">lines, thicknesses,</text>
+<text x="715" y="422" font-size="17" fill="#c9ccd2" text-anchor="middle">map images</text>
+<path d="M325 604 V646" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)" marker-start="url(#a)"/>
+<text x="342" y="631" font-size="17" fill="#c9ccd2">save and restore</text>
+<rect x="30" y="650" width="1140" height="162" rx="14" fill="#141518" stroke="#e07a4f" stroke-width="2"/>
+<text x="48" y="682" font-size="20" fill="#e07a4f" font-weight="700">Where the data stays: in your browser and on your PC</text>
+<rect x="48" y="698" width="267" height="98" rx="10" fill="#1d1f24"/>
+<text x="62" y="726" font-size="18" fill="#ffffff" font-weight="700">localStorage</text>
+<text x="62" y="751" font-size="16" fill="#c9ccd2">your stacks, display</text>
+<text x="62" y="772" font-size="16" fill="#c9ccd2">and detection settings</text>
+<rect x="327" y="698" width="267" height="98" rx="10" fill="#1d1f24"/>
+<text x="341" y="726" font-size="18" fill="#ffffff" font-weight="700">IndexedDB</text>
+<text x="341" y="751" font-size="16" fill="#c9ccd2">saved work and a copy of</text>
+<text x="341" y="772" font-size="16" fill="#c9ccd2">each image, by SHA-1</text>
+<rect x="606" y="698" width="267" height="98" rx="10" fill="#1d1f24"/>
+<text x="620" y="726" font-size="18" fill="#ffffff" font-weight="700">Main folder</text>
+<text x="620" y="751" font-size="16" fill="#c9ccd2">one folder per image</text>
+<text x="620" y="772" font-size="16" fill="#c9ccd2">(Chrome and Edge)</text>
+<rect x="885" y="698" width="267" height="98" rx="10" fill="#1d1f24"/>
+<text x="899" y="726" font-size="18" fill="#ffffff" font-weight="700">Downloads</text>
+<text x="899" y="751" font-size="16" fill="#c9ccd2">zip, CSV, PNG,</text>
+<text x="899" y="772" font-size="16" fill="#c9ccd2">.imcstack, .imcwork</text>
+<rect x="30" y="836" width="1140" height="142" rx="14" fill="#141518" stroke="#8b9099" stroke-width="2"/>
+<text x="48" y="868" font-size="20" fill="#8b9099" font-weight="700">From the source to the download</text>
+<rect x="48" y="884" width="246" height="74" rx="10" fill="#1d1f24"/>
+<text x="62" y="912" font-size="18" fill="#ffffff" font-weight="700" font-family="Consolas, 'SF Mono', Menlo, monospace">app/ + vendor/</text>
+<text x="62" y="936" font-size="16" fill="#c9ccd2">source files and JSZip</text>
+<rect x="330" y="884" width="246" height="74" rx="10" fill="#1d1f24"/>
+<text x="344" y="912" font-size="18" fill="#ffffff" font-weight="700" font-family="Consolas, 'SF Mono', Menlo, monospace">build-offline.mjs</text>
+<text x="344" y="936" font-size="16" fill="#c9ccd2">puts all in one file</text>
+<path d="M297 921 H326" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="612" y="884" width="246" height="74" rx="10" fill="#1d1f24"/>
+<text x="626" y="912" font-size="18" fill="#ffffff" font-weight="700" font-family="Consolas, 'SF Mono', Menlo, monospace">dist/</text>
+<text x="626" y="936" font-size="16" fill="#c9ccd2">one offline HTML file</text>
+<path d="M579 921 H608" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+<rect x="894" y="884" width="258" height="74" rx="10" fill="#1d1f24"/>
+<text x="908" y="912" font-size="18" fill="#ffffff" font-weight="700" font-family="Consolas, 'SF Mono', Menlo, monospace">package-release.mjs</text>
+<text x="908" y="936" font-size="16" fill="#c9ccd2">adds samples and folders</text>
+<path d="M861 921 H890" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
+</g>
+</svg>

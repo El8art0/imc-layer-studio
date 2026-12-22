@@ -4,6 +4,10 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
+### Added
+- Map of the app and its development, on the front page and the wiki.
+- Wiki page "How the code works", with a diagram of the source files.
+
 ## [0.3.0] - 2026-12-22
 
 ### Added

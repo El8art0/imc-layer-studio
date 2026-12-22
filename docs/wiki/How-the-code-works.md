@@ -1,0 +1,51 @@
+# How the code works
+
+This page is for anyone who wants to read or change the code. To understand the method itself, see [How the measurement works](How-the-measurement-works).
+
+![Map of the code](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/code_map.svg)
+
+The app is plain JavaScript, with no framework. The interface runs in the page. The calculation runs in a Web Worker, a background thread of the browser, so the page stays responsive.
+
+## The files
+
+| File | What it does |
+|---|---|
+| `app/index.html` | The page: tabs, buttons and styles |
+| `app/app.js` | The interface: opens images, draws the view and the lines, handles corrections, annotations, stacks, exports, saved work and the library |
+| `app/worker.js` | Receives the requests from the page, keeps the pixels and last result of each image, and calls `core.js` |
+| `app/core.js` | The measurement: scale bar, levelling, the two detectors, the map images and the `.imcstack` format |
+| `vendor/jszip-3.10.1.min.js` | Makes the zip files |
+
+`core.js` is also loaded in the page, for the parts that need no image: reading and writing stacks, default settings and statistics.
+
+## What happens to an image
+
+1. **Open.** `openFiles()` decodes the file, sends its pixels to the worker and calculates the SHA-1 of the file. If that SHA-1 is already known, `wkApply()` restores the saved work.
+2. **Detect.** `analyse()` in `app.js` sends the stack, scale, rotation and corrections. The worker levels the image if needed and reads the scale bar, unless you typed the scale. It then calls `analyse()` in `core.js` for the built-in sample 3 stack, or `analyseStack()` for any other stack.
+3. **Show.** The lines and thicknesses come back to the page, which draws the lines and fills in the results.
+4. **Correct.** Each correction is added to the image's list, and the detection runs again with it.
+5. **Save.** Shortly after each change, the work goes to IndexedDB. If a main folder is connected, the image, its saved work and its tables are written there too. **Save everything** adds the pictures, or makes a zip if there is no main folder.
+
+## Messages to the worker
+
+| Request | Sent | Returned |
+|---|---|---|
+| `load` | The pixels of an image | Confirmation |
+| `analyse` | Stack, settings, scale, rotation, corrections | Lines, thicknesses, and the levelled image if it changed |
+| `render` | Which view, and its settings | A map image: phases, false colour or edges |
+| `window` | Which line | The grey range that suits that line in the edges view |
+| `labels` | Nothing more | The layer number of every pixel, for training data |
+
+## Where the data is kept
+
+| Place | Contents |
+|---|---|
+| localStorage | Your stacks, the chosen stack, display and detection settings |
+| IndexedDB, `work` | The saved work of each image, by SHA-1 |
+| IndexedDB, `img` | A copy of each image, so the library can reopen it |
+| IndexedDB, `meta` | The link to the main folder |
+| Main folder | One folder per image, in Chrome and Edge |
+
+## From the source to the download
+
+`npm run build` puts the files of `app/` and JSZip into one HTML file, in `dist/`. For a release, `scripts/package-release.mjs` adds the samples and the `exports` folders, and GitHub attaches the zip. The two maps are drawn by `npm run maps`.

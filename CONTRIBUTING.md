@@ -28,6 +28,7 @@ The aim is for every change to be small, reviewed, tested and reversible.
 - `core.js` is a port of the Fiji panel (IMC Layer Panel 1.7) and must give the same numbers.
   A change that alters a thickness says so in the PR and in `CHANGELOG.md`.
 - Rebuild `dist/` with `npm run build`, in the same commit as the change in `app/`.
+- If a change adds, moves or removes a part of the app, update `scripts/build-maps.mjs` and run `npm run maps`.
 - Older `.imcstack` files and saved settings must stay readable.
 
 ## Before opening a PR
@@ -48,5 +49,6 @@ The user guide is written in `docs/wiki/`. Edit it there, not on the wiki itself
 ## Versions
 
 `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A version is a `vX.Y.Z` tag on `main`,
-made when Nicolas decides, once `package.json` and `CHANGELOG.md` have the same number.
+made when Nicolas decides, once `package.json` and `CHANGELOG.md` have the same number
+and the version is added to `HISTORY` in `scripts/build-maps.mjs` (`npm run check` fails otherwise).
 Nicolas publishes the release on GitHub; `.github/workflows/release.yml` then adds `IMC_layer_studio.zip` to it.

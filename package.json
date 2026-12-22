@@ -7,7 +7,8 @@
   "engines": { "node": ">=22" },
   "scripts": {
     "build": "node scripts/build-offline.mjs",
-    "check": "node --check app/app.js && node --check app/core.js && node --check app/worker.js && node scripts/build-offline.mjs --check",
+    "maps": "node scripts/build-maps.mjs",
+    "check": "node --check app/app.js && node --check app/core.js && node --check app/worker.js && node scripts/build-offline.mjs --check && node scripts/build-maps.mjs --check",
     "test": "node --test tests/*.test.mjs"
   }
 }

@@ -2,7 +2,7 @@
 
 ## Now
 
-Nothing in progress. New ideas start with an issue.
+- Compile mode: choose several processed images, give the condition of each, and get a report across the series.
 
 ## Done
 
