@@ -41,7 +41,10 @@ header .grow{flex:1}
 .seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0}
 #stage{position:relative;overflow:hidden;touch-action:none}
 #stage canvas{position:absolute;inset:0;width:100%;height:100%}
-#stage.pan{cursor:grab}#stage.draw{cursor:crosshair}
+#stage.pan{cursor:grab}#stage.draw{cursor:crosshair}#stage.sel{cursor:default}
+#annBar{display:none;flex-basis:100%;flex-wrap:wrap;gap:6px;align-items:center;padding-top:6px;border-top:1px solid #2c2e33}#annBar.on{display:flex}
+#tools .al{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#cfd2d6}#tools .al select,#tools .al input[type=number]{background:#24262a;border:1px solid #34373c;color:#eee;border-radius:8px;min-height:34px;padding:0 6px}#tools .al input[type=number]{width:64px}#tools input[type=color]{width:38px;height:34px;padding:2px;border:1px solid #34373c;border-radius:8px;background:#24262a}
+#annText{position:absolute;display:none;z-index:5;background:rgba(0,0,0,.35);border:1px dashed #00e5ff;padding:0 4px;min-width:160px;outline:none}
 #empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#c9c9c9}
 #empty .big{font-size:clamp(28px,3.4vw,46px);font-weight:800;font-stretch:112%;line-height:1.05;color:#fff;margin:0 0 10px}
 #empty svg{max-width:420px;width:100%;margin:10px auto 16px;display:block}
@@ -128,6 +131,18 @@ svg text{fill:var(--mute);font-size:11px}
       <button data-t="pan" class="on" title="Drag to move, wheel to zoom">Move</button><button data-t="poly" title="Click points, double-click to finish">Draw line</button><button data-t="free" title="Drag to draw">Freehand</button><button data-t="measure" title="Drag a straight line across a layer">Measure</button>
     </div>
     <button id="fitBtn">Fit</button><button id="oneBtn">1:1</button>
+    <button id="annBtn" title="Text, arrows and shapes on a separate layer">Annotate</button>
+    <div id="annBar">
+      <div class="seg" id="annSeg"><button data-t="a-select" title="Select, move, resize">Select</button><button data-t="a-text">Text</button><button data-t="a-arrow">Arrow</button><button data-t="a-line">Line</button><button data-t="a-rect">Rectangle</button><button data-t="a-ellipse">Circle</button><button data-t="a-bar">Scale bar</button></div>
+      <label class="al" title="Colour"><input type="color" id="annCol" value="#ffeb3b"></label>
+      <label class="al">Thickness <select id="annW"><option>1</option><option>2</option><option>3</option><option>5</option><option>8</option><option>12</option></select></label>
+      <label class="al">Text <select id="annSize"><option>16</option><option>24</option><option>32</option><option>48</option><option>64</option><option>96</option></select></label>
+      <label class="al">Bar <input type="number" id="annBarUm" min="0.1" step="0.5" value="10"> µm</label>
+      <button id="annDel">Delete</button><button id="annUndo">Undo</button><button id="annClear">Clear all</button>
+      <label class="al"><input type="checkbox" id="annShow" checked> Show</label>
+      <button id="annSave">Save layer</button><button id="annLoad">Load layer…</button><input type="file" id="annIn" accept=".json,application/json" hidden>
+      <span class="al" id="annCount"></span>
+    </div>
   </div>
   <div id="stage" class="pan">
     <canvas id="base"></canvas><canvas id="ov"></canvas>
@@ -147,6 +162,7 @@ svg text{fill:var(--mute);font-size:11px}
       <p class="hint" style="color:#aaa">Or drop them anywhere. Several images make a series.</p>
     </div></div>
     <div id="hint"></div>
+    <input type="text" id="annText" aria-label="Annotation text" autocomplete="off">
   </div>
   <div id="status"><span id="stZoom">–</span><span id="stPos">–</span><span id="stState">Ready</span></div>
 </main>
@@ -276,6 +292,7 @@ svg text{fill:var(--mute);font-size:11px}
   <h2 id="hTitle">How it works</h2>
   <p><b>Open</b> one or more RGB micrographs (ceramic or solder at the top, copper at the bottom). The scale is read from the green T-shaped bar; type px/µm if there is none. Detection starts at once and runs in your browser; the images are never uploaded.</p>
   <p><b>1 Set up</b> · choose the layer stack, check the scale, and click <i>Level automatically</i> if the layers are tilted.<br><b>2 View</b> · Image, Phases, False colour, Blend or Edges in the dark toolbar; which lines are shown; brightness (view only).<br><b>3 Fix lines</b> · pick a line, draw over it (Draw line or Freehand), then <i>Snap to the edge</i> or <i>Use my line as drawn</i>. <i>Measure</i> compares a hand measurement with the automatic thickness.<br><b>4 Results</b> · profile, spread, series table across all open images, and exports (zip, CSV, PNG, training data).</p>
+  <p><b>Annotate</b> · a separate layer above the image and the lines: text, arrows, lines, rectangles, circles and a scale bar. Use <i>Select</i> to move, resize (square handles), recolour or delete an item; double-click a text to change it. The layer can be hidden, saved and loaded again, and it is drawn on <i>Image with lines</i> and in the zip. It never changes the measurements.</p>
   <p><b>Layer stacks</b> · the sample-3 stack uses the tuned detector of the Fiji panel and gives the same numbers. Other stacks use general methods per line (copper colour, change of grey, sharp edge, thin dark line, colour edge, grey range of the layer already found) or <i>Trace by hand</i>. Stacks are kept for you on claude.ai when available, otherwise in this browser; export them as .imcstack files, the same format as the Fiji panel.</p>
   <p><b>Mouse</b> · wheel to zoom, drag to move (or hold Space), Esc cancels a drawing, Enter finishes it.</p>
   <div class="row" style="justify-content:flex-end"><button class="pri" id="helpClose">Close</button></div>

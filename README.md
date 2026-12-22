@@ -21,6 +21,8 @@ réservée aux personnes avec qui elle est partagée.
 | **3 Fix lines** | Dessiner par-dessus une ligne, puis l'accrocher au contour ou la garder telle quelle ; mesure manuelle de contrôle. |
 | **4 Results** | Profil, dispersion, tableau de série, exports (zip, CSV, PNG, données d'entraînement). |
 
+**Annotate** ajoute du texte, des flèches, des formes et une barre d'échelle sur un calque séparé, modifiable et exporté avec l'image.
+
 Les piles de couches s'exportent en fichiers `.imcstack`, au même format que le panneau Fiji.
 
 **Échelle** : toutes les épaisseurs en dépendent. Pour comparer avec un rapport, saisir le même px/µm que lui.

@@ -133,7 +133,7 @@ async function openFiles(files) {
     st.imgs.push(im); renderThumbs(); select(st.imgs.length - 1); analyse(im);
   }
 }
-function select(i) { st.cur = i; const im = cur(); st.draft = null; st.viewKey = ''; st.viewCanvas = null; $('empty').style.display = im ? 'none' : '';
+function select(i) { if (typeof annCommit === 'function') { annCommit(); ann.sel = -1; } st.cur = i; const im = cur(); st.draft = null; st.viewKey = ''; st.viewCanvas = null; $('empty').style.display = im ? 'none' : '';
   if (im && im.stackId !== st.stackId && st.stacks.some(s => s.id === im.stackId)) { st.stackId = im.stackId; $('stackSel').value = st.stackId; stackChanged(false); }
   $('rot').value = im ? im.rot : 0; $('rotOut').textContent = (im ? im.rot : 0).toFixed(2) + '°';
   fit(); renderThumbs(); refreshView(); updateAll(); }
@@ -192,6 +192,7 @@ function draw() {
   if (st.viewCanvas && m !== 'image' && m !== 'blend') b.drawImage(st.viewCanvas, 0, 0, iw, ih);
   else { b.drawImage(im.work, 0, 0); if (m === 'blend' && st.viewCanvas) { b.globalAlpha = 0.5; b.drawImage(st.viewCanvas, 0, 0, iw, ih); b.globalAlpha = 1; } }
   o.setTransform(dpr, 0, 0, dpr, 0, 0); drawLines(o, im, st.z, st.ox, st.oy, st.view.lineW <= 0 ? 1 : st.view.lineW, true);
+  drawAnn(o, im, st.z, st.ox, st.oy); drawAnnSel(o, im);
   drawDraft(o);
 }
 function drawLines(o, im, z, ox, oy, lw, screen) {
@@ -204,7 +205,7 @@ function drawLines(o, im, z, ox, oy, lw, screen) {
       for (let i = x; i <= Math.min(W - 1, x2); i += step) { const X = (i + 0.5) * f * z + ox, Y = (yb[i] + 0.5) * f * z + oy; i === x ? o.moveTo(X, Y) : o.lineTo(X, Y); }
       o.stroke(); x = x2; } }
   o.setLineDash([]);
-  if (st.view.nums) { const x = Math.floor(W * 0.93), fs = screen ? 14 : Math.max(14, Math.round(r.PX * f * 0.8)); o.font = `700 ${fs}px Archivo, sans-serif`; o.fillStyle = '#ffeb3b'; o.strokeStyle = 'rgba(0,0,0,.6)'; o.lineWidth = 3;
+  if (st.view.nums) { const x = Math.floor(W * 0.93), fs = screen ? 14 : Math.max(24, Math.round(im.work.width / 70)); o.font = `700 ${fs}px Archivo, sans-serif`; o.fillStyle = '#ffeb3b'; o.strokeStyle = 'rgba(0,0,0,.6)'; o.lineWidth = 3;
     const ys = layerMids(r, x); ys.forEach(([y, lab], i) => { const X = (x + 0.5) * f * z + ox + (i % 2) * fs, Y = y * f * z + oy + fs / 3; o.strokeText(lab, X, Y); o.fillText(lab, X, Y); }); }
 }
 function layerMids(r, x) {
@@ -227,6 +228,7 @@ const toImg = e => { const r = ov.getBoundingClientRect(); return [(e.clientX - 
 ov.addEventListener('pointerdown', e => {
   const im = cur(); if (!im) return; ov.setPointerCapture(e.pointerId); const p = toImg(e);
   if (st.tool === 'pan' || space || e.button === 1) { drag = { pan: true, x: e.clientX, y: e.clientY, ox: st.ox, oy: st.oy }; return; }
+  if (isAnnTool()) { annDown(im, p); return; }
   if (st.tool === 'poly') { if (!st.draft || st.draft.done || st.draft.kind !== 'poly') st.draft = { kind: 'poly', pts: [] }; st.draft.pts.push(p); draftChanged(); }
   else if (st.tool === 'free') { st.draft = { kind: 'free', pts: [p] }; drag = { free: true }; }
   else if (st.tool === 'measure') { st.draft = { kind: 'measure', pts: [p, p] }; drag = { meas: true }; }
@@ -234,17 +236,19 @@ ov.addEventListener('pointerdown', e => {
 });
 ov.addEventListener('pointermove', e => {
   const im = cur(); if (!im) return; const p = toImg(e); $('stPos').textContent = im.res ? `x ${(p[0] / (im.res.pxumOrig || 1)).toFixed(1)} µm · y ${(p[1] / (im.res.pxumOrig || 1)).toFixed(1)} µm` : `x ${Math.round(p[0])} · y ${Math.round(p[1])} px`;
+  if (!drag && ann.drag && annMoveTo(im, p)) return;
   if (drag && drag.pan) { st.ox = drag.ox + e.clientX - drag.x; st.oy = drag.oy + e.clientY - drag.y; draw(); }
   else if (drag && drag.free) { const l = st.draft.pts[st.draft.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) * st.z > 3) { st.draft.pts.push(p); draw(); } }
   else if (drag && drag.meas) { st.draft.pts[1] = p; draw(); }
   else if (st.draft && st.draft.kind === 'poly' && !st.draft.done) { st.draft.hover = p; draw(); }
 });
 ov.addEventListener('pointerup', () => {
+  if (ann.drag) { annUp(cur()); }
   if (drag && drag.free) { st.draft.done = st.draft.pts.length > 1; draftChanged(); }
   if (drag && drag.meas) { addMeasure(st.draft.pts); st.draft = null; }
   drag = null; draw();
 });
-ov.addEventListener('dblclick', e => { if (st.draft && st.draft.kind === 'poly') { finishPoly(); e.preventDefault(); } });
+ov.addEventListener('dblclick', e => { if (st.tool === 'a-select') { const im = cur(), h = im && annHit(im, toImg(e)); if (h && annList(im)[h.i].t === 'text') { ann.drag = null; annEdit(im, h.i); } return; } if (st.draft && st.draft.kind === 'poly') { finishPoly(); e.preventDefault(); } });
 ov.addEventListener('wheel', e => { e.preventDefault(); const r = ov.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, k = Math.exp(-e.deltaY * 0.0015), z = Math.max(0.03, Math.min(16, st.z * k));
   st.ox = mx - (mx - st.ox) * z / st.z; st.oy = my - (my - st.oy) * z / st.z; st.z = z; draw(); }, { passive: false });
 function finishPoly() { const d = st.draft; if (!d) return; const pts = d.pts.filter((p, i) => i === 0 || Math.hypot(p[0] - d.pts[i - 1][0], p[1] - d.pts[i - 1][1]) > 0.5); d.pts = pts; d.done = pts.length > 1; d.hover = null; draftChanged(); draw(); }
@@ -254,11 +258,13 @@ function showHint(t) { $('hint').textContent = t; $('hint').style.display = t ? 
 function useDraft(guided) { const im = cur(), d = st.draft; if (!im || !d || !d.done) return;
   im.corr.push({ boundary: st.pick, xs: d.pts.map(p => p[0]), ys: d.pts.map(p => p[1]), guided }); st.draft = null; draftChanged(); renderCorr(); analyse(im); }
 window.addEventListener('keydown', e => {
-  if (e.target.closest && e.target.closest('input,select,textarea')) return;
+  if (e.target.closest && e.target.closest('textarea,input[type=text],input[type=number],input:not([type])')) return;
+  const ctl = e.target.closest && e.target.closest('input,select,button');
   if (e.key === 'Escape') { if ($('edModal').classList.contains('on')) { $('edModal').classList.remove('on'); return; } if ($('helpModal').classList.contains('on')) { $('helpModal').classList.remove('on'); return; } st.draft = null; draftChanged(); draw(); }
   if (e.key === 'Enter' && st.draft && st.draft.kind === 'poly') finishPoly();
-  if (e.key === ' ') { space = true; stage.className = 'pan'; e.preventDefault(); }
-  if ((e.ctrlKey || e.metaKey) && e.key === 'z') { $('undoBtn').click(); e.preventDefault(); }
+  if (e.key === ' ' && !ctl) { space = true; stage.className = 'pan'; e.preventDefault(); }
+  if ((e.ctrlKey || e.metaKey) && e.key === 'z') { if (isAnnTool()) annUndoFn(); else $('undoBtn').click(); e.preventDefault(); }
+  if ((e.key === 'Delete' || e.key === 'Backspace') && isAnnTool() && ann.sel >= 0) { annDelete(); e.preventDefault(); }
 });
 window.addEventListener('keyup', e => { if (e.key === ' ') { space = false; stage.className = st.tool === 'pan' ? 'pan' : 'draw'; } });
 const ro = new ResizeObserver(() => draw()); ro.observe(stage);
@@ -342,14 +348,14 @@ function summaryText(im) { const r = im.res, rows = resultRows(im); let s = `IMC
   s += 'Layer\tmean\tSD\tmedian\tP10\tP90\n'; rows.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}${x.est ? ' (estimate: hand line not drawn everywhere)' : ''}\t${f2(x.st[0])}\t${f2(x.st[1])}\t${f2(x.st[2])}\t${f2(x.st[3])}\t${f2(x.st[4])}\n`);
   s += `Corrections: ${im.corr.length}\n`; return s; }
 async function annotatedBlob(im) { const c = document.createElement('canvas'); c.width = im.work.width; c.height = im.work.height; const o = c.getContext('2d'); o.drawImage(im.work, 0, 0);
-  drawLines(o, im, 1, 0, 0, Math.max(2, Math.round(im.res.PX * im.res.f / 10)), false); return new Promise(r => c.toBlob(r, 'image/png')); }
+  drawLines(o, im, 1, 0, 0, Math.max(2, Math.round(im.res.PX * im.res.f / 10)), false); const sel = ann.sel; ann.sel = -1; drawAnn(o, im, 1, 0, 0); ann.sel = sel; return new Promise(r => c.toBlob(r, 'image/png')); }
 async function viewBlob(im, view) { const o = await call({ op: 'render', key: im.key, view, lo: st.view.eLo, hi: st.view.eHi, bands: st.view.eBands, sigma: st.view.eSig, fc: st.view.fc });
   const c = toCanvas(o.w, o.h, new Int32Array(o.buf)); let out = c; if (o.w !== im.work.width) { out = document.createElement('canvas'); out.width = im.work.width; out.height = im.work.height; const x = out.getContext('2d'); x.imageSmoothingEnabled = false; x.drawImage(c, 0, 0, out.width, out.height); }
   return new Promise(r => out.toBlob(r, 'image/png')); }
 function settingsObj() { return { app: 'IMC layer studio', stack: stack().name, params: st.params, view: st.view, barUm: st.barUm, pxTyped: st.pxTyped, removeGreen: st.removeGreen, rotation: cur() ? cur().rot : 0 }; }
 async function saveAll() { const im = cur(); if (!im || !im.res) return; if (!window.JSZip) { toast('Zip library not loaded'); return; } setState('Preparing zip…', true);
   const z = new JSZip(), b = baseName(im); z.file(b + '_thickness.csv', thicknessCsv(im)); z.file(b + '_summary.txt', summaryText(im)); z.file(b + '_annotated.png', await annotatedBlob(im)); z.file(b + '_phase_map.png', await viewBlob(im, 'phase'));
-  if (im.res.kind === 'builtin') z.file(b + '_false_colour.png', await viewBlob(im, 'false')); z.file(b + '_stack.imcstack', IMC.stackToText(im.stackSnap)); z.file(b + '_settings.json', JSON.stringify(settingsObj(), null, 1));
+  if (im.res.kind === 'builtin') z.file(b + '_false_colour.png', await viewBlob(im, 'false')); z.file(b + '_stack.imcstack', IMC.stackToText(im.stackSnap)); z.file(b + '_settings.json', JSON.stringify(settingsObj(), null, 1)); if (annList(im).length) z.file(b + '_annotations.json', JSON.stringify({ image: im.name, annotations: annList(im) }, null, 1));
   if (im.corr.length) z.file(b + '_corrections.json', JSON.stringify(im.corr)); if (im.measures.length) z.file(b + '_spot_check.csv', 'layer,manual_um,auto_um,diff_um\n' + im.measures.map(m => [m.auto ? m.auto.layer : 'outside', m.len.toFixed(3), m.auto ? m.auto.um.toFixed(3) : '', m.auto ? (m.auto.um - m.len).toFixed(3) : ''].join(',')).join('\n') + '\n');
   const blob = await z.generateAsync({ type: 'blob' }); setState('Done'); await saveFile(b + '_IMC_results.zip', blob); }
 // 8-bit greyscale PNG for label maps (the U-Net scripts read one channel)
@@ -413,7 +419,7 @@ $('seriesTable').onclick = e => { const r = e.target.closest('tr[data-i]'); if (
 $('helpBtn').onclick = () => $('helpModal').classList.add('on'); $('helpClose').onclick = () => $('helpModal').classList.remove('on');
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab)); if (b.dataset.tab === 'save') { drawCharts(); updateSeries(); } };
 $('viewSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.view.mode = b.dataset.v; refreshView(); };
-$('toolSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.tool = b.dataset.t; document.querySelectorAll('#toolSeg button').forEach(x => x.classList.toggle('on', x === b)); stage.className = st.tool === 'pan' ? 'pan' : 'draw';
+$('toolSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; annCommit(); ann.sel = -1; document.querySelectorAll('#annSeg button').forEach(x => x.classList.remove('on')); st.tool = b.dataset.t; document.querySelectorAll('#toolSeg button').forEach(x => x.classList.toggle('on', x === b)); stage.className = st.tool === 'pan' ? 'pan' : 'draw';
   if (st.tool !== 'pan' && st.tool !== 'measure') { document.querySelector('#tabs [data-tab=fix]').click(); } st.draft = null; draftChanged(); draw(); };
 $('fitBtn').onclick = () => { fit(); draw(); }; $('oneBtn').onclick = () => { const w = stage.clientWidth, h = stage.clientHeight, im = cur(); if (!im) return; const cx = (w / 2 - st.ox) / st.z, cy = (h / 2 - st.oy) / st.z; st.z = 1; st.ox = w / 2 - cx; st.oy = h / 2 - cy; draw(); };
 $('stackSel').onchange = e => { st.stackId = e.target.value; stackChanged(true); };
@@ -479,6 +485,118 @@ $('setIn').onchange = async e => { const f = e.target.files[0]; e.target.value =
 $('seriesCsv').onclick = () => saveFile('IMC_series.csv', new Blob([seriesCsv()], { type: 'text/csv' })); $('seriesCopy').onclick = () => copyText(seriesCsv());
 $('trainBtn').onclick = trainingZip;
 window.addEventListener('claude:export', e => { try { const rows = resultRows(cur()).map(x => ({ Layer: x.name, 'Mean (µm)': f2(x.st[0]), 'SD (µm)': f2(x.st[1]), Median: f2(x.st[2]) })); e.detail.setRows('#rt', rows); } catch (err) { } });
+
+// ------------------------------------------------------------------ annotation layer (text, shapes, scale bar) – separate from the measured lines
+const ann = { sel: -1, drag: null, editing: -1, show: true, col: LS.get('imc.annCol', '#ffeb3b'), w: LS.get('imc.annW', 3), size: LS.get('imc.annSize', 32), barUm: LS.get('imc.annBarUm', 10) };
+const annList = im => im.ann || (im.ann = []);
+const annScale = im => Math.max(1, im.work.width / 1000);
+const isAnnTool = () => st.tool.startsWith('a-');
+function annPush(im) { (im.annHist || (im.annHist = [])).push(JSON.stringify(annList(im))); if (im.annHist.length > 100) im.annHist.shift(); }
+function annPxum(im) { return im.res ? im.res.pxumOrig : 0; }
+function annBox(a, o) {
+  if (a.t === 'text') { o.font = `700 ${a.size}px Archivo, sans-serif`; const w = o.measureText(a.text || ' ').width; return [a.x1, a.y1, a.x1 + w, a.y1 + a.size * 1.15]; }
+  if (a.t === 'bar') { const L = a.um * a.pxum; return [a.x1, a.y1 - a.size * 1.3, a.x1 + L, a.y1 + a.w]; }
+  return [Math.min(a.x1, a.x2), Math.min(a.y1, a.y2), Math.max(a.x1, a.x2), Math.max(a.y1, a.y2)];
+}
+function drawAnn(o, im, z, ox, oy) {
+  const list = annList(im); if (!ann.show || !list.length) return;
+  o.save();
+  list.forEach((a, i) => {
+    const X = x => x * z + ox, Y = y => y * z + oy, lw = Math.max(1, a.w * z);
+    o.strokeStyle = a.col; o.fillStyle = a.col; o.lineWidth = lw; o.lineCap = 'round'; o.lineJoin = 'round'; o.setLineDash([]);
+    if (a.t === 'line' || a.t === 'arrow') { o.beginPath(); o.moveTo(X(a.x1), Y(a.y1)); o.lineTo(X(a.x2), Y(a.y2)); o.stroke();
+      if (a.t === 'arrow') { const ang = Math.atan2(a.y2 - a.y1, a.x2 - a.x1), hl = Math.max(10, a.w * 4.5) * z; o.beginPath(); o.moveTo(X(a.x2), Y(a.y2));
+        o.lineTo(X(a.x2) - hl * Math.cos(ang - 0.45), Y(a.y2) - hl * Math.sin(ang - 0.45)); o.lineTo(X(a.x2) - hl * Math.cos(ang + 0.45), Y(a.y2) - hl * Math.sin(ang + 0.45)); o.closePath(); o.fill(); } }
+    else if (a.t === 'rect') { const [x1, y1, x2, y2] = annBox(a); o.strokeRect(X(x1), Y(y1), (x2 - x1) * z, (y2 - y1) * z); }
+    else if (a.t === 'ellipse') { const [x1, y1, x2, y2] = annBox(a); o.beginPath(); o.ellipse(X((x1 + x2) / 2), Y((y1 + y2) / 2), Math.max(0.5, (x2 - x1) / 2 * z), Math.max(0.5, (y2 - y1) / 2 * z), 0, 0, 2 * Math.PI); o.stroke(); }
+    else if (a.t === 'text' && i !== ann.editing) { o.font = `700 ${a.size * z}px Archivo, sans-serif`; o.textBaseline = 'top'; o.lineWidth = Math.max(1, a.size * z / 7); o.strokeStyle = 'rgba(0,0,0,.55)'; o.strokeText(a.text, X(a.x1), Y(a.y1)); o.fillText(a.text, X(a.x1), Y(a.y1)); o.textBaseline = 'alphabetic'; }
+    else if (a.t === 'bar') { const L = a.um * a.pxum; o.fillRect(X(a.x1), Y(a.y1), L * z, Math.max(1, a.w * z)); o.font = `700 ${a.size * z}px Archivo, sans-serif`; o.textAlign = 'center'; o.textBaseline = 'bottom';
+      const lab = `${a.um} µm`; o.lineWidth = Math.max(1, a.size * z / 7); o.strokeStyle = 'rgba(0,0,0,.55)'; o.strokeText(lab, X(a.x1 + L / 2), Y(a.y1) - 4 * z); o.fillText(lab, X(a.x1 + L / 2), Y(a.y1) - 4 * z); o.textAlign = 'start'; o.textBaseline = 'alphabetic'; }
+  });
+  o.restore();
+}
+function drawAnnSel(o, im) {
+  const a = annList(im)[ann.sel]; if (!a || !ann.show) return; const [x1, y1, x2, y2] = annBox(a, o), X = x => x * st.z + st.ox, Y = y => y * st.z + st.oy;
+  o.save(); o.strokeStyle = '#00e5ff'; o.lineWidth = 1; o.setLineDash([4, 3]); o.strokeRect(X(x1) - 4, Y(y1) - 4, (x2 - x1) * st.z + 8, (y2 - y1) * st.z + 8); o.setLineDash([]);
+  o.fillStyle = '#00e5ff'; for (const [hx, hy] of annHandles(a)) o.fillRect(X(hx) - 5, Y(hy) - 5, 10, 10); o.restore();
+}
+function annHandles(a) { if (a.t === 'text') return []; if (a.t === 'bar') return [[a.x1 + a.um * a.pxum, a.y1 + a.w / 2]]; return [[a.x1, a.y1], [a.x2, a.y2]]; }
+function annHit(im, p) {
+  const list = annList(im), tol = 7 / st.z, o = ov.getContext('2d');
+  const a0 = list[ann.sel]; if (a0) { const h = annHandles(a0); for (let k = 0; k < h.length; k++) if (Math.hypot(p[0] - h[k][0], p[1] - h[k][1]) < tol * 1.4) return { i: ann.sel, h: k }; }
+  for (let i = list.length - 1; i >= 0; i--) { const a = list[i];
+    if (a.t === 'line' || a.t === 'arrow') { const dx = a.x2 - a.x1, dy = a.y2 - a.y1, L = dx * dx + dy * dy || 1, t = Math.max(0, Math.min(1, ((p[0] - a.x1) * dx + (p[1] - a.y1) * dy) / L));
+      if (Math.hypot(p[0] - a.x1 - t * dx, p[1] - a.y1 - t * dy) < tol + a.w / 2) return { i, h: -1 }; continue; }
+    const [x1, y1, x2, y2] = annBox(a, o); if (p[0] >= x1 - tol && p[0] <= x2 + tol && p[1] >= y1 - tol && p[1] <= y2 + tol) return { i, h: -1 }; }
+  return null;
+}
+function annDown(im, p) {
+  const t = st.tool.slice(2);
+  if (t === 'select') { const h = annHit(im, p); ann.sel = h ? h.i : -1; if (h) { annPush(im); ann.drag = { i: h.i, h: h.h, p0: p, a0: JSON.parse(JSON.stringify(annList(im)[h.i])), moved: false }; } annUi(); draw(); return; }
+  if (t === 'text') { const h = annHit(im, p); if (h && annList(im)[h.i].t === 'text') { ann.sel = h.i; annEdit(im, h.i); return; } annEditNew(im, p); return; }
+  const s = annScale(im);
+  if (t === 'bar') { const px = annPxum(im); if (!px) { toast('The scale is needed: wait for the detection to finish'); return; } annPush(im);
+    annList(im).push({ t: 'bar', x1: p[0], y1: p[1], um: ann.barUm, pxum: px, w: ann.w * s * 1.5, size: ann.size * s * 0.7, col: ann.col }); ann.sel = annList(im).length - 1; annUi(); draw(); return; }
+  annPush(im); annList(im).push({ t, x1: p[0], y1: p[1], x2: p[0], y2: p[1], w: ann.w * s, col: ann.col }); ann.sel = annList(im).length - 1; ann.drag = { i: ann.sel, h: 1, p0: p, create: true };
+}
+function annMoveTo(im, p) {
+  const d = ann.drag; if (!d) return false; const a = annList(im)[d.i]; if (!a) return false;
+  if (d.h === -1) { const dx = p[0] - d.p0[0], dy = p[1] - d.p0[1]; a.x1 = d.a0.x1 + dx; a.y1 = d.a0.y1 + dy; if (a.x2 != null) { a.x2 = d.a0.x2 + dx; a.y2 = d.a0.y2 + dy; } }
+  else if (a.t === 'bar') { a.um = Math.max(0.1, +((p[0] - a.x1) / a.pxum).toFixed(p[0] - a.x1 > 20 * a.pxum ? 0 : 1)); }
+  else if (d.h === 0) { a.x1 = p[0]; a.y1 = p[1]; } else { a.x2 = p[0]; a.y2 = p[1]; }
+  d.moved = true; draw(); return true;
+}
+function annUp(im) {
+  const d = ann.drag; ann.drag = null; if (!d) return; const list = annList(im), a = list[d.i];
+  if (d.create && a && Math.hypot(a.x2 - a.x1, a.y2 - a.y1) * st.z < 4) { list.splice(d.i, 1); im.annHist.pop(); ann.sel = -1; }
+  else if (!d.create && !d.moved) im.annHist.pop();
+  annUi(); draw();
+}
+const annInput = () => $('annText');
+function annEditNew(im, p) { annPush(im); annList(im).push({ t: 'text', x1: p[0], y1: p[1], text: '', size: ann.size * annScale(im), col: ann.col }); annEdit(im, annList(im).length - 1, true); }
+function annEdit(im, i, isNew) {
+  const a = annList(im)[i], e = annInput(); if (!isNew) annPush(im); ann.editing = i; ann.sel = i; ann.editNew = !!isNew;
+  e.value = a.text; e.style.display = 'block'; e.style.left = (a.x1 * st.z + st.ox) + 'px'; e.style.top = (a.y1 * st.z + st.oy) + 'px';
+  e.style.font = `700 ${Math.max(12, a.size * st.z)}px Archivo, sans-serif`; e.style.color = a.col; draw(); setTimeout(() => e.focus(), 0);
+}
+function annCommit(cancel) {
+  const im = cur(), e = annInput(); if (ann.editing < 0 || !im) { e.style.display = 'none'; return; } const i = ann.editing, a = annList(im)[i]; ann.editing = -1; e.style.display = 'none';
+  if (a) { if (cancel && ann.editNew) { annList(im).splice(i, 1); im.annHist.pop(); ann.sel = -1; } else if (!cancel) { a.text = e.value.trim(); if (!a.text) { annList(im).splice(i, 1); ann.sel = -1; } } }
+  annUi(); draw();
+}
+function annUi() {
+  const im = cur(), a = im ? annList(im)[ann.sel] : null; $('annDel').disabled = !a; $('annUndo').disabled = !(im && im.annHist && im.annHist.length); $('annClear').disabled = !(im && annList(im).length);
+  $('annCount').textContent = im && annList(im).length ? annList(im).length + ' item' + (annList(im).length > 1 ? 's' : '') : '';
+  if (a) { $('annCol').value = a.col; const s = annScale(im); if (a.w != null) $('annW').value = String(Math.round(a.t === 'bar' ? a.w / s / 1.5 : a.w / s)); if (a.size != null) $('annSize').value = String(Math.round(a.size / s / (a.t === 'bar' ? 0.7 : 1))); if (a.t === 'bar') $('annBarUm').value = a.um; }
+}
+function annSetProp(k, v) {
+  ann[k] = v; LS.set('imc.ann' + k[0].toUpperCase() + k.slice(1), v); const im = cur(); if (!im) return; const a = annList(im)[ann.sel]; if (!a) return; annPush(im); const s = annScale(im);
+  if (k === 'col') a.col = v; else if (k === 'w' && a.w != null) a.w = v * s * (a.t === 'bar' ? 1.5 : 1); else if (k === 'size' && a.size != null) a.size = v * s * (a.t === 'bar' ? 0.7 : 1); else if (k === 'barUm' && a.t === 'bar') a.um = v; else im.annHist.pop();
+  if (ann.editing === ann.sel) { annInput().style.color = a.col; }
+  annUi(); draw();
+}
+function annDelete() { const im = cur(); if (!im || ann.sel < 0) return; annPush(im); annList(im).splice(ann.sel, 1); ann.sel = -1; annUi(); draw(); }
+function annUndoFn() { const im = cur(); if (!im || !im.annHist || !im.annHist.length) return; annCommit(true); im.ann = JSON.parse(im.annHist.pop()); ann.sel = -1; annUi(); draw(); }
+function setAnnTool(t) {
+  annCommit(); st.tool = t; document.querySelectorAll('#annSeg button').forEach(x => x.classList.toggle('on', x.dataset.t === t)); document.querySelectorAll('#toolSeg button').forEach(x => x.classList.remove('on'));
+  stage.className = t === 'a-select' ? 'sel' : 'draw'; st.draft = null; draftChanged();
+  showHint({ 'a-select': 'Click an item to select it, drag to move, drag a square handle to resize · Delete removes it · double-click a text to edit', 'a-text': 'Click where the text goes, type, then Enter', 'a-bar': 'Click where the scale bar starts (its length is set in the bar)' }[t] || 'Drag on the image to draw'); setTimeout(() => showHint(''), 4000);
+}
+$('annBtn').onclick = () => { const on = $('annBar').classList.toggle('on'); $('annBtn').classList.toggle('on', on); if (on) setAnnTool('a-select'); else { annCommit(); $('toolSeg').querySelector('[data-t=pan]').click(); } };
+$('annSeg').onclick = e => { const b = e.target.closest('button'); if (b) setAnnTool(b.dataset.t); };
+$('annCol').value = ann.col; $('annW').value = String(ann.w); $('annSize').value = String(ann.size); $('annBarUm').value = ann.barUm; $('annShow').checked = true;
+$('annCol').oninput = e => annSetProp('col', e.target.value);
+$('annW').onchange = e => annSetProp('w', +e.target.value); $('annSize').onchange = e => annSetProp('size', +e.target.value);
+$('annBarUm').onchange = e => { const v = +e.target.value; if (v > 0) annSetProp('barUm', v); };
+$('annDel').onclick = annDelete; $('annUndo').onclick = annUndoFn;
+$('annClear').onclick = () => { const im = cur(); if (!im || !annList(im).length) return; if ($('annClear').dataset.arm !== '1') { $('annClear').dataset.arm = '1'; $('annClear').textContent = 'Click again'; setTimeout(() => { $('annClear').dataset.arm = ''; $('annClear').textContent = 'Clear all'; }, 3000); return; }
+  $('annClear').dataset.arm = ''; $('annClear').textContent = 'Clear all'; annPush(im); im.ann = []; ann.sel = -1; annUi(); draw(); };
+$('annShow').onchange = e => { ann.show = e.target.checked; draw(); };
+annInput().addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); annCommit(); } else if (e.key === 'Escape') { e.preventDefault(); annCommit(true); } e.stopPropagation(); });
+annInput().addEventListener('blur', () => annCommit());
+async function annImport(file) { const im = cur(); if (!im) return; try { const o = JSON.parse(await file.text()); const list = Array.isArray(o) ? o : o.annotations; if (!Array.isArray(list)) throw 0; annPush(im); im.ann = list.filter(a => a && a.t); annUi(); draw(); toast(im.ann.length + ' annotations loaded'); } catch (e) { toast('Cannot read this annotation file'); } }
+$('annLoad').onclick = () => $('annIn').click(); $('annIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) annImport(f); };
+$('annSave').onclick = () => { const im = cur(); if (im) saveFile(baseName(im) + '_annotations.json', new Blob([JSON.stringify({ image: im.name, annotations: annList(im) }, null, 1)], { type: 'application/json' })); };
 
 // ------------------------------------------------------------------ start
 for (const [id, k] of [['vB', 'B'], ['vC', 'C'], ['vS', 'S']]) { $(id).value = st.view[k]; $(id).nextElementSibling.textContent = st.view[k]; }
