@@ -17,6 +17,8 @@ jobs:
       TAG: ${{ github.event.release.tag_name }}
     steps:
       - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
@@ -24,6 +26,7 @@ jobs:
         run: test "$TAG" = "v$(node -p "require('./package.json').version")"
       - run: npm run check
       - run: npm test
+      - run: npm ci && npm run compat
       - name: Zip
         run: |
           node scripts/package-release.mjs

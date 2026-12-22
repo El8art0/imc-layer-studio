@@ -29,7 +29,21 @@ The aim is for every change to be small, reviewed, tested and reversible.
   A change that alters a thickness says so in the PR and in `CHANGELOG.md`.
 - Rebuild `dist/` with `npm run build`, in the same commit as the change in `app/`.
 - If a change adds, moves or removes a part of the app, update `scripts/build-maps.mjs` and run `npm run maps`.
-- Older `.imcstack` files and saved settings must stay readable.
+- **A new version never breaks older work**: see below.
+
+## Older work always opens
+
+Everything made by a published version must open in every later one, with the same thicknesses: saved work in the browser,
+the main folder, `training/` and other subfolders, and every exported file (`.imcwork`, `.imcstack`, settings, annotations,
+training data, compilations).
+
+- Add fields, do not rename or remove them. A field that is missing from an older file gets a default value.
+- Keep folder and file names. If a new layout is needed, the app still reads the old one.
+- Never delete or overwrite an older file to convert it.
+- The IndexedDB name, its stores and the `imc.…` keys of localStorage stay the same, or are migrated on opening.
+
+`npm run compat` checks this. It runs each published version from its git tag, makes real work with it, then opens that work with
+the new app. When a version adds something that is saved or exported, add it to `scripts/compat.mjs` in the same change.
 
 ## Before opening a PR
 
@@ -37,9 +51,10 @@ The aim is for every change to be small, reviewed, tested and reversible.
 npm test
 npm run build
 npm run check
+npm ci && npm run compat   # needs Chrome, about 2 minutes
 ```
 
-GitHub Actions runs the tests and `check` on every PR.
+GitHub Actions runs all of these on every PR, and again before the zip is added to a release.
 
 ## Wiki
 

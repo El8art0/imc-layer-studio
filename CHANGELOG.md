@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
+### Added
+- Compatibility rule and automatic check: work saved or exported by every version from 0.2.0 must open in the new one.
+
 ### Changed
 - The release zip has the version in its name, for example `IMC_layer_studio_v0.5.0.zip`.
 

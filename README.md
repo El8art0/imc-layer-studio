@@ -57,13 +57,14 @@ The [user guide](https://github.com/El8art0/imc-layer-studio/wiki) explains each
 
 ## For developers
 
-Node 22 or later, with no dependencies to install.
+Node 22 or later. The app and its tests need no other package.
 
 ```bash
 npm test         # detection tests, on synthetic micrographs
 npm run build    # rebuild dist/ after any change in app/
 npm run maps     # redraw the maps of the app and the code
 npm run check    # syntax, dist/ and maps up to date
+npm run compat   # work made by older versions still opens (needs "npm ci" and Chrome)
 ```
 
 [How the code works](https://github.com/El8art0/imc-layer-studio/wiki/How-the-code-works) shows the files and how data moves between them.

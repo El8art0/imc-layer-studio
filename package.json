@@ -4,11 +4,17 @@
   "private": true,
   "license": "MIT",
   "description": "Measure intermetallic (IMC) layers on micrographs, in the browser",
-  "engines": { "node": ">=22" },
+  "engines": {
+    "node": ">=22"
+  },
   "scripts": {
     "build": "node scripts/build-offline.mjs",
     "maps": "node scripts/build-maps.mjs",
     "check": "node --check app/app.js && node --check app/core.js && node --check app/worker.js && node scripts/build-offline.mjs --check && node scripts/build-maps.mjs --check",
+    "compat": "node scripts/compat.mjs",
     "test": "node --test tests/*.test.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "1.66.1"
   }
 }

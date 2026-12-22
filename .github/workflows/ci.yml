@@ -24,3 +24,17 @@ jobs:
           node-version: "22"
       - run: npm run check
       - run: npm test
+
+  compat:
+    name: Older work still opens
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          fetch-depth: 0
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - run: npm ci
+      - run: npm run compat
