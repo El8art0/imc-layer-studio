@@ -11,6 +11,8 @@ Tout le calcul se fait dans le navigateur : **les images ne quittent pas le PC**
 **Hors ligne** : télécharger [`dist/IMC_layer_studio_offline.html`](dist/IMC_layer_studio_offline.html)
 (bouton « Download raw file »), puis double-cliquer dessus. Il s'ouvre dans Chrome ou Edge, sans internet.
 
+**Pour essayer** : ouvrir une des [images d'exemple](samples/README.md).
+
 **En ligne** : [page IMC layer studio](https://claude.ai/artifact/9cXMZ23EzmyyqsxzTWCZce) sur claude.ai,
 réservée aux personnes avec qui elle est partagée.
 
@@ -33,12 +35,13 @@ Les piles de couches s'exportent en fichiers `.imcstack`, au même format que le
 |---|---|
 | `app/` | L'application : `index.html`, `app.js` (interface), `core.js` (détection), `worker.js` (calcul en arrière-plan). |
 | `dist/` | Version hors ligne en un seul fichier, **générée** : ne pas la modifier à la main. |
+| `samples/` | [9 micrographies d'exemple](samples/README.md), avec les valeurs attendues. |
 | `scripts/` | `build-offline.mjs`, qui génère `dist/`. |
 | `tests/` | Tests de la détection sur des micrographies de synthèse. |
 | `vendor/` | JSZip 3.10.1, intégré à la version hors ligne. |
 | `docs/adr/` | Décisions d'architecture. |
 
-Les micrographies, mesures et rapports réels **ne sont pas dans ce dépôt** et ne doivent pas y être ajoutés.
+À part les images de `samples/`, publiées exprès, les micrographies, mesures et rapports réels **ne doivent pas être ajoutés** à ce dépôt.
 
 ## Développement
 

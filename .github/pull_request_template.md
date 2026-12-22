@@ -12,7 +12,7 @@ Ferme #
 ## Mise à jour et retour arrière
 
 - [ ] Les anciens fichiers `.imcstack` et réglages restent lisibles
-- [ ] Aucune micrographie, mesure ou rapport réel dans la PR
+- [ ] Aucune nouvelle micrographie, mesure ou rapport réel sans l'accord de Nicolas
 - Retour arrière :
 
 ## Documentation

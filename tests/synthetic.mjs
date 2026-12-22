@@ -1,4 +1,4 @@
-// Micrographie de synthèse : aucune image réelle n'est nécessaire (ni admise) dans le dépôt.
+// Micrographie de synthèse : les tests ne dépendent d'aucune image réelle.
 // Brasure / IMC / Ni / Cu avec des épaisseurs connues et une barre d'échelle verte en T.
 export const PX = 30;            // px/µm
 export const BAR_UM = 7.5;

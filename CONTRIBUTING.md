@@ -22,7 +22,8 @@ joue un des rôles ci-dessous. Le but est que chaque changement soit petit, relu
 
 ## Règles du code
 
-- **Aucune donnée réelle dans le dépôt** : ni micrographie, ni mesure, ni rapport. Les tests utilisent
+- **Aucune nouvelle donnée réelle sans l'accord de Nicolas** : ni micrographie, ni mesure, ni rapport. Le dépôt est public ;
+  seules les images de `samples/` y sont publiées. Les tests utilisent
   des images de synthèse (`tests/synthetic.mjs`).
 - Les images ne sont jamais envoyées hors du navigateur (voir [ADR 0001](docs/adr/0001-calcul-dans-le-navigateur.md)).
 - `core.js` est le portage du panneau Fiji (IMC Layer Panel 1.7) et doit donner les mêmes nombres.

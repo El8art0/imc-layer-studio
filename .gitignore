@@ -2,8 +2,7 @@ node_modules/
 .DS_Store
 Thumbs.db
 
-# Données de travail : jamais dans le dépôt
-samples/
+# Données de travail : jamais dans le dépôt, sauf les images d'exemple de samples/
 *.png
 *.jpg
 *.jpeg
@@ -12,3 +11,5 @@ samples/
 *.csv
 *.docx
 *.zip
+!samples/*.png
+!samples/*.jpg
