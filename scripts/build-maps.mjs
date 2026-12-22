@@ -12,12 +12,13 @@ const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 // ---- what the app map says. State: 'done' (available) or 'dev' (in development)
 const STEPS = {
   image: ['Image', ['PNG or JPG, stays', 'on your PC'], 'done'],
-  setup: ['1  Set up', ['layer stack, scale,', 'levelling'], 'done'],
+  setup: ['1  Set up', ['layer stack, scale,', 'levelling, U-Net model'], 'done'],
   view: ['2  View', ['phases, false colour,', 'edges'], 'done'],
   fix: ['3  Fix lines', ['redraw a line,', 'check by hand'], 'done'],
   save: ['4  Save', ['thicknesses, series', 'table, CSV, PNG, zip'], 'done'],
   stacks: ['Stack editor', ['your layers, or an', 'example to start from'], 'done'],
   notes: ['Annotations', ['text, arrows, shapes,', 'scale bar'], 'done'],
+  training: ['Training data', ['validated images,', 'to train a U-Net'], 'done'],
   library: ['Library', ['one folder per image,', 'reopen with its work'], 'done'],
   compile: ['Compile', ['several images, with', 'the condition of each'], 'done'],
   report: ['Report', ['charts and growth', 'across the series'], 'done']
@@ -28,7 +29,7 @@ const HISTORY = [
   ['Annotations', 'v0.2.0', ['sample images,', 'first release zip'], 'done'],
   ['Library', 'v0.3.0', ['saved work, one', 'folder per image'], 'done'],
   ['Compile mode', 'v0.4.0', ['a report from', 'several images'], 'done'],
-  ['U-Net detection', 'next', ['learned from', 'validated images'], 'dev']
+  ['U-Net detection', 'v0.5.0', ['your own model,', 'validated images'], 'done']
 ];
 const latest = HISTORY.filter(h => h[3] === 'done').at(-1)[1];
 if (latest !== 'v' + version) throw new Error(`HISTORY ends at ${latest} but package.json says ${version}: update scripts/build-maps.mjs`);
@@ -55,11 +56,11 @@ function appMap() {
     text(x + 16, y + 34, title, { size: 21, bold: true, fill: TEXT }), ...lines.map((l, i) => text(x + 16, y + 62 + i * 22, l, { size: 16.5 })));
   const A = 84, B = 236, C = 388, mid = W / 2;
   out.push(text(30, 48, 'The app', { size: 27, bold: true, fill: TEXT }));
-  box(X(1), A, STEPS.stacks); box(X(2), A, STEPS.notes);
+  box(X(1), A, STEPS.stacks); box(X(2), A, STEPS.notes); box(X(4), A, STEPS.training);
   ['image', 'setup', 'view', 'fix', 'save'].forEach((k, i) => { box(X(i), B, STEPS[k]); if (i) out.push(arrow(`M${X(i - 1) + W + 3} ${B + H / 2} H${X(i) - 4}`)); });
   box(X(4), C, STEPS.library); box(X(3), C, STEPS.compile); box(X(2), C, STEPS.report);
   for (const i of [1, 2]) out.push(arrow(`M${X(i) + mid} ${A + H + 3} V${B - 4}`));
-  out.push(arrow(`M${X(4) + mid} ${B + H + 3} V${C - 4}`));
+  out.push(arrow(`M${X(4) + mid} ${B + H + 3} V${C - 4}`), arrow(`M${X(4) + mid} ${B - 3} V${A + H + 4}`));
   for (const i of [4, 3]) out.push(arrow(`M${X(i) - 3} ${C + H / 2} H${X(i - 1) + W + 4}`));
   const used = [...Object.values(STEPS), ...HISTORY].map(s => s.at(-1));
   Object.entries(STATE).filter(([k]) => used.includes(k)).map(([, v]) => v).forEach(([c, label], i) => out.push(rect(32, C + 20 + i * 38, 34, 22, { stroke: c, dash: i === 1, r: 5 }), text(80, C + 37 + i * 38, label, { size: 18, fill: TEXT })));
@@ -84,8 +85,8 @@ function codeMap() {
   zone(30, 74, 590, 526, 'The page: what you see and click', PAGE);
   file(48, 122, 554, 66, 'index.html', ['tabs, buttons and styles']);
   out.push(rect(48, 202, 554, 382), text(62, 230, 'app.js', { size: 18, bold: true, fill: TEXT, mono: true }), text(136, 230, 'the interface', { size: 16 }));
-  [['Images', 'open, decode, SHA-1'], ['Layer stacks', 'choose, edit, import'], ['Detection', 'ask the worker, keep the lines'], ['Fix lines', 'corrections, spot checks'],
-    ['Views and drawing', 'image, maps, lines, zoom'], ['Annotations', 'a separate layer'], ['Results and exports', 'tables, CSV, PNG, zip'], ['Saved work and library', 'save, recognise, reopen'], ['Compile', 'choose the slices, fit the trend, write the Word and HTML report']]
+  [['Images', 'open, decode, SHA-1'], ['Layer stacks', 'choose, edit, import'], ['Detection', 'automatic or U-Net'], ['Fix lines', 'corrections, spot checks'],
+    ['Views and drawing', 'image, maps, lines, zoom'], ['Annotations', 'a separate layer'], ['Results and exports', 'tables, files, training data'], ['Saved work and library', 'save, recognise, reopen'], ['Compile', 'choose the slices, fit the trend, write the Word and HTML report']]
     .forEach(([n, l], i) => part(62 + (i % 2) * 268, 246 + (i >> 1) * 66, i === 8 ? 526 : 258, n, l, 58));
 
   // worker
@@ -93,8 +94,8 @@ function codeMap() {
   file(828, 122, 324, 88, 'worker.js', ['receives requests, keeps the', 'pixels and the last result']);
   out.push(arrow('M990 213 V228'));
   out.push(rect(828, 232, 324, 352), text(842, 260, 'core.js', { size: 18, bold: true, fill: TEXT, mono: true }), text(926, 260, 'the measurement', { size: 16 }));
-  [['Image preparation', 'scale bar, levelling, smoothing'], ['Built-in detector', 'analyse(): sample 3 stack'], ['General detector', 'analyseStack(): your stacks'], ['Map images', 'phases, false colour, edges']]
-    .forEach(([n, l], i) => part(842, 274 + i * 76, 296, n, l));
+  [['Image preparation', 'scale bar, levelling, smoothing'], ['Built-in detector', 'analyse(): sample 3 stack'], ['General detector', 'analyseStack(): your stacks'], ['Map images', 'phases, false colour, edges'], ['U-Net engine', 'unetRun(): runs an .onnx model']]
+    .forEach(([n, l], i) => part(842, 272 + i * 62, 296, n, l, 57));
 
   // messages
   out.push(text(715, 268, 'pixels, stack,', { anchor: 'middle' }), text(715, 290, 'scale, corrections', { anchor: 'middle' }), arrow('M624 308 H805'));
@@ -103,7 +104,7 @@ function codeMap() {
   // storage
   out.push(arrow('M325 604 V646', { both: true }), text(342, 631, 'save and restore'));
   zone(30, 650, 1140, 162, 'Where the data stays: in your browser and on your PC', KEEP);
-  [['localStorage', ['your stacks, display', 'and detection settings']], ['IndexedDB', ['saved work and a copy of', 'each image, by SHA-1']], ['Main folder', ['one folder per image,', 'and the series reports']], ['Downloads', ['zip, CSV, PNG,', '.imcstack, .imcwork']]]
+  [['localStorage', ['your stacks, display', 'and detection settings']], ['IndexedDB', ['saved work, images', 'and the U-Net model']], ['Main folder', ['images, reports, models', 'and training data']], ['Downloads', ['zip, CSV, PNG,', '.imcstack, .imcwork']]]
     .forEach(([n, l], i) => { const x = 48 + i * 279; out.push(rect(x, 698, 267, 98), text(x + 14, 726, n, { size: 18, bold: true, fill: TEXT }), ...l.map((s, j) => text(x + 14, 751 + j * 21, s, { size: 16 }))); });
 
   // build

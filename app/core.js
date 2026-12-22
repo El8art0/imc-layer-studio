@@ -538,8 +538,125 @@ function windowAround(r, k) { const d = Math.max(2, jround(r.PX)), v = [];
   for (let x = 0; x < r.W; x += 2) for (let o = -d; o <= d; o++) v.push(r.grey[clampI(r.b[k][x] + o, 0, r.H - 1) * r.W + x]);
   const s = Float64Array.from(v).sort(); return [s[trunc(0.05 * (s.length - 1))], s[trunc(0.95 * (s.length - 1))]]; }
 
+// ----------------------------------------------------------------------------- U-Net: minimal ONNX reader + CPU inference (Conv, ConvTranspose, MaxPool, Relu, Concat, Softmax)
+function pbRead(buf) { // protobuf wire reader -> list of [field, wiretype, value]
+  const u = buf, out = []; let p = 0; const n = u.length;
+  const vint = () => { let r = 0, s = 1, b; do { b = u[p++]; r += (b & 127) * s; s *= 128; } while (b & 128); return r; };
+  while (p < n) { const key = vint(), f = Math.floor(key / 8), wt = key & 7;
+    if (wt === 0) out.push([f, 0, vint()]); else if (wt === 2) { const l = vint(); out.push([f, 2, u.subarray(p, p + l)]); p += l; }
+    else if (wt === 5) { out.push([f, 5, u.subarray(p, p + 4)]); p += 4; } else if (wt === 1) { out.push([f, 1, u.subarray(p, p + 8)]); p += 8; } else throw new Error('Unsupported ONNX encoding'); }
+  return out;
+}
+const pbStr = b => new TextDecoder().decode(b);
+function pbInts(fields, f) { const r = []; for (const [k, wt, v] of fields) if (k === f) { if (wt === 0) r.push(v); else { const q = pbRead2varints(v); r.push(...q); } } return r; }
+function pbRead2varints(u) { const r = []; let p = 0; while (p < u.length) { let x = 0, s = 1, b; do { b = u[p++]; x += (b & 127) * s; s *= 128; } while (b & 128); r.push(x); } return r; }
+function parseOnnx(bytes) {
+  const u = bytes instanceof Uint8Array ? bytes : new Uint8Array(bytes), top = pbRead(u), g = top.find(x => x[0] === 7); if (!g) throw new Error('Not an ONNX model');
+  const G = pbRead(g[2]), init = {}, nodes = [], meta = {};
+  for (const [k, , v] of top) if (k === 14) { const m = pbRead(v); const key = m.find(x => x[0] === 1), val = m.find(x => x[0] === 2); if (key && val) meta[pbStr(key[2])] = pbStr(val[2]); }
+  for (const [k, , v] of G) {
+    if (k === 5) { const t = pbRead(v); const name = pbStr(t.find(x => x[0] === 8)[2]), dims = pbInts(t, 1), dt = (t.find(x => x[0] === 2) || [0, 0, 1])[2], raw = t.find(x => x[0] === 9);
+      if (dt !== 1) throw new Error('Only float32 weights are supported'); let data;
+      if (raw) { const b = raw[2]; data = new Float32Array(b.byteLength / 4); new Uint8Array(data.buffer).set(b); }
+      else { const fd = t.filter(x => x[0] === 4); const parts = []; for (const [, wt, vv] of fd) { if (wt === 2) { const a = new Float32Array(vv.byteLength / 4); new Uint8Array(a.buffer).set(vv); parts.push(...a); } else parts.push(new Float32Array(new Uint8Array(vv).buffer)[0]); } data = Float32Array.from(parts); }
+      init[name] = { dims, data }; }
+    else if (k === 1) { const nd = pbRead(v), attrs = {};
+      for (const [kk, , vv] of nd) if (kk === 5) { const a = pbRead(vv), an = pbStr(a.find(x => x[0] === 1)[2]), ints = pbInts(a, 8), iv = a.find(x => x[0] === 3);
+        attrs[an] = ints.length ? ints : iv ? iv[2] : null; }
+      nodes.push({ op: pbStr(nd.find(x => x[0] === 4)[2]), inputs: nd.filter(x => x[0] === 1).map(x => pbStr(x[2])), outputs: nd.filter(x => x[0] === 2).map(x => pbStr(x[2])), attrs }); }
+  }
+  const inName = (G.filter(x => x[0] === 11).map(x => pbStr(pbRead(x[2]).find(y => y[0] === 1)[2])).find(n => !init[n])) || 'input';
+  const outName = pbStr(pbRead(G.find(x => x[0] === 12)[2]).find(y => y[0] === 1)[2]);
+  const ok = new Set(['Conv', 'ConvTranspose', 'MaxPool', 'Relu', 'Concat', 'Softmax']); for (const n of nodes) if (!ok.has(n.op)) throw new Error('Unsupported layer in the model: ' + n.op);
+  let nOut = 0; for (const n of nodes) if (n.op === 'Conv' && init[n.inputs[1]]) nOut = init[n.inputs[1]].dims[0];
+  return { init, nodes, inName, outName, nOut, meta };
+}
+// tensors are {c,h,w,d:Float32Array} (one image)
+function opConv(x, W, B, pad) { if (W.dims[2] === 3 && W.dims[3] === 3 && pad === 1) return opConv3(x, W, B); return opConvG(x, W, B, pad); }
+function opConv3(x, W, B) { // 3x3, pad 1: padded input, 4 output channels per pass
+  const [co, ci] = W.dims, w = W.data, H = x.h, Wd = x.w, P = Wd + 2, PP = (H + 2) * P, pin = new Float32Array(ci * PP), plane = H * Wd, o = new Float32Array(co * plane);
+  for (let c = 0; c < ci; c++) for (let y = 0; y < H; y++) pin.set(x.d.subarray(c * plane + y * Wd, c * plane + y * Wd + Wd), c * PP + (y + 1) * P + 1);
+  for (let oc = 0; oc < co; oc += 4) { const n = Math.min(4, co - oc);
+    for (let j = 0; j < n; j++) o.fill(B ? B.data[oc + j] : 0, (oc + j) * plane, (oc + j + 1) * plane);
+    const O0 = oc * plane, O1 = O0 + plane, O2 = O1 + plane, O3 = O2 + plane;
+    for (let ic = 0; ic < ci; ic++) {
+      const k = j => ((oc + Math.min(j, n - 1)) * ci + ic) * 9, k0 = k(0), k1 = k(1), k2 = k(2), k3 = k(3), m1 = n > 1 ? 1 : 0, m2 = n > 2 ? 1 : 0, m3 = n > 3 ? 1 : 0;
+      const a0 = w[k0], a1 = w[k0 + 1], a2 = w[k0 + 2], a3 = w[k0 + 3], a4 = w[k0 + 4], a5 = w[k0 + 5], a6 = w[k0 + 6], a7 = w[k0 + 7], a8 = w[k0 + 8];
+      const b0 = w[k1] * m1, b1 = w[k1 + 1] * m1, b2 = w[k1 + 2] * m1, b3 = w[k1 + 3] * m1, b4 = w[k1 + 4] * m1, b5 = w[k1 + 5] * m1, b6 = w[k1 + 6] * m1, b7 = w[k1 + 7] * m1, b8 = w[k1 + 8] * m1;
+      const c0 = w[k2] * m2, c1 = w[k2 + 1] * m2, c2 = w[k2 + 2] * m2, c3 = w[k2 + 3] * m2, c4 = w[k2 + 4] * m2, c5 = w[k2 + 5] * m2, c6 = w[k2 + 6] * m2, c7 = w[k2 + 7] * m2, c8 = w[k2 + 8] * m2;
+      const d0 = w[k3] * m3, d1 = w[k3 + 1] * m3, d2 = w[k3 + 2] * m3, d3 = w[k3 + 3] * m3, d4 = w[k3 + 4] * m3, d5 = w[k3 + 5] * m3, d6 = w[k3 + 6] * m3, d7 = w[k3 + 7] * m3, d8 = w[k3 + 8] * m3;
+      const ib = ic * PP;
+      for (let y = 0; y < H; y++) { let r0 = ib + y * P, r1 = r0 + P, r2 = r1 + P; const ob = y * Wd;
+        let p0 = pin[r0], p1 = pin[r0 + 1], q0 = pin[r1], q1 = pin[r1 + 1], s0 = pin[r2], s1 = pin[r2 + 1];
+        for (let xx = 0; xx < Wd; xx++) { const p2 = pin[r0 + xx + 2], q2 = pin[r1 + xx + 2], s2 = pin[r2 + xx + 2], i = ob + xx;
+          o[O0 + i] += a0 * p0 + a1 * p1 + a2 * p2 + a3 * q0 + a4 * q1 + a5 * q2 + a6 * s0 + a7 * s1 + a8 * s2;
+          if (m1) { o[O1 + i] += b0 * p0 + b1 * p1 + b2 * p2 + b3 * q0 + b4 * q1 + b5 * q2 + b6 * s0 + b7 * s1 + b8 * s2;
+            if (m2) { o[O2 + i] += c0 * p0 + c1 * p1 + c2 * p2 + c3 * q0 + c4 * q1 + c5 * q2 + c6 * s0 + c7 * s1 + c8 * s2;
+              if (m3) o[O3 + i] += d0 * p0 + d1 * p1 + d2 * p2 + d3 * q0 + d4 * q1 + d5 * q2 + d6 * s0 + d7 * s1 + d8 * s2; } }
+          p0 = p1; p1 = p2; q0 = q1; q1 = q2; s0 = s1; s1 = s2; } } } }
+  return { c: co, h: H, w: Wd, d: o }; }
+function opConvG(x, W, B, pad) { const [co, ci, kh, kw] = W.dims, w = W.data, H = x.h, Wd = x.w, oh = H + 2 * pad - kh + 1, ow = Wd + 2 * pad - kw + 1, o = new Float32Array(co * oh * ow), plane = oh * ow;
+  for (let oc = 0; oc < co; oc++) { const ob = oc * plane, b = B ? B.data[oc] : 0; o.fill(b, ob, ob + plane);
+    for (let ic = 0; ic < ci; ic++) { const ib = ic * H * Wd;
+      for (let ky = 0; ky < kh; ky++) for (let kx = 0; kx < kw; kx++) { const wv = w[((oc * ci + ic) * kh + ky) * kw + kx]; if (wv === 0) continue; const dx = kx - pad, x0 = Math.max(0, -dx), x1 = Math.min(ow, Wd - dx);
+        for (let y = 0; y < oh; y++) { const iy = y + ky - pad; if (iy < 0 || iy >= H) continue; const ir = ib + iy * Wd + dx, orow = ob + y * ow; for (let xx = x0; xx < x1; xx++) o[orow + xx] += wv * x.d[ir + xx]; } } } }
+  return { c: co, h: oh, w: ow, d: o }; }
+function opConvT2(x, W, B) { const [ci, co] = W.dims, w = W.data, H = x.h, Wd = x.w, oh = 2 * H, ow = 2 * Wd, o = new Float32Array(co * oh * ow);
+  for (let oc = 0; oc < co; oc++) { const ob = oc * oh * ow; o.fill(B ? B.data[oc] : 0, ob, ob + oh * ow);
+    for (let ic = 0; ic < ci; ic++) { const ib = ic * H * Wd; for (let ky = 0; ky < 2; ky++) for (let kx = 0; kx < 2; kx++) { const wv = w[((ic * co + oc) * 2 + ky) * 2 + kx];
+      for (let y = 0; y < H; y++) { const orow = ob + (2 * y + ky) * ow + kx, ir = ib + y * Wd; for (let xx = 0; xx < Wd; xx++) o[orow + 2 * xx] += wv * x.d[ir + xx]; } } } }
+  return { c: co, h: oh, w: ow, d: o }; }
+function opPool(x) { const oh = x.h >> 1, ow = x.w >> 1, o = new Float32Array(x.c * oh * ow);
+  for (let c = 0; c < x.c; c++) for (let y = 0; y < oh; y++) for (let xx = 0; xx < ow; xx++) { const i = c * x.h * x.w + 2 * y * x.w + 2 * xx; o[(c * oh + y) * ow + xx] = Math.max(x.d[i], x.d[i + 1], x.d[i + x.w], x.d[i + x.w + 1]); }
+  return { c: x.c, h: oh, w: ow, d: o }; }
+function unetRun(model, x) { // x: {c:3,h,w,d} normalised, h and w multiples of 16
+  const T = { [model.inName]: x }, I = model.init;
+  for (const n of model.nodes) { const a = T[n.inputs[0]]; let r;
+    if (n.op === 'Conv') r = opConv(a, I[n.inputs[1]], I[n.inputs[2]], (n.attrs.pads || [0])[0]);
+    else if (n.op === 'ConvTranspose') r = opConvT2(a, I[n.inputs[1]], I[n.inputs[2]]);
+    else if (n.op === 'MaxPool') r = opPool(a);
+    else if (n.op === 'Relu') { const d = a.d; for (let i = 0; i < d.length; i++) if (d[i] < 0) d[i] = 0; r = a; }
+    else if (n.op === 'Concat') { const parts = n.inputs.map(k => T[k]), c = parts.reduce((s, p) => s + p.c, 0), d = new Float32Array(c * a.h * a.w); let off = 0; for (const p of parts) { d.set(p.d, off); off += p.d.length; } r = { c, h: a.h, w: a.w, d }; }
+    else if (n.op === 'Softmax') { const pl = a.h * a.w, d = a.d; for (let i = 0; i < pl; i++) { let m = -Infinity; for (let c = 0; c < a.c; c++) m = Math.max(m, d[c * pl + i]); let s = 0; for (let c = 0; c < a.c; c++) { const e = Math.exp(d[c * pl + i] - m); d[c * pl + i] = e; s += e; } for (let c = 0; c < a.c; c++) d[c * pl + i] /= s; } r = a; }
+    T[n.outputs[0]] = r;
+    for (const k of n.inputs) if (T[k] && k !== n.outputs[0] && !model.nodes.some(m => m !== n && m.inputs.includes(k) && model.nodes.indexOf(m) > model.nodes.indexOf(n))) delete T[k]; }
+  return T[model.outName];
+}
+// tile of an RGB image (Float32 HWC normalised, full image) -> probabilities for that tile; reflect padding to multiples of 16
+function unetTile(model, img, W, H, x0, y0, tw, th) {
+  const ph = Math.ceil(th / 16) * 16, pw = Math.ceil(tw / 16) * 16, d = new Float32Array(3 * ph * pw), refl = (v, n) => v < n ? v : 2 * n - 2 - v;
+  for (let y = 0; y < ph; y++) { const sy = y0 + refl(y, th); for (let x = 0; x < pw; x++) { const sx = x0 + refl(x, tw), s = (sy * W + sx) * 3; for (let c = 0; c < 3; c++) d[(c * ph + y) * pw + x] = img[s + c]; } }
+  const p = unetRun(model, { c: 3, h: ph, w: pw, d }), out = new Float32Array(p.c * th * tw);
+  for (let c = 0; c < p.c; c++) for (let y = 0; y < th; y++) out.set(p.d.subarray((c * ph + y) * pw, (c * ph + y) * pw + tw), (c * th + y) * tw);
+  return { c: p.c, out };
+}
+// probabilities (nc,H,W) -> nc-1 ordered continuous lines (port of the kit's lines_from_probs, sizes in px at 10 px/um)
+function unetLines(P, nc, H, W, u, maxUm) {
+  const cum = new Float32Array(H * W), lines = []; let lo = new Float64Array(W).fill(1);
+  for (let k = 0; k < nc - 1; k++) {
+    for (let i = 0; i < H * W; i++) cum[i] = (k ? cum[i] : 0) + P[k * H * W + i];
+    const hi = new Float64Array(W); for (let x = 0; x < W; x++) hi[x] = k === 0 ? H - 1 : Math.min(H - 1, lo[x] + (maxUm ? maxUm[k] : 12) * u);
+    const y0 = new Float64Array(W), cost = new Float32Array(H * W);
+    for (let x = 0; x < W; x++) { const a = Math.floor(lo[x]), b = Math.min(H, Math.floor(hi[x])); if (b <= a + 1) { y0[x] = a; continue; }
+      let tot = 0; for (let y = a; y < b; y++) tot += 2 * cum[y * W + x] - 1; let c = 0, best = -Infinity, by = a;
+      for (let y = a; y <= b; y++) { const v = c - (tot - c); if (v > best) { best = v; by = y; } cost[Math.min(H - 1, y) * W + x] = -v; if (y < b) c += 2 * cum[y * W + x] - 1; } y0[x] = by; }
+    let mx = 1e-6; for (let i = 0; i < cost.length; i++) mx = Math.max(mx, Math.abs(cost[i])); for (let i = 0; i < cost.length; i++) cost[i] *= 50 / mx;
+    const lo2 = new Float64Array(W), hi2 = new Float64Array(W); for (let x = 0; x < W; x++) { lo2[x] = Math.max(lo[x], y0[x] - 3 * u); hi2[x] = Math.min(hi[x] + 1, y0[x] + 3 * u); }
+    const y = unetDp(cost, H, W, lo2, hi2, 8, 2); lines.push(y); lo = Float64Array.from(y);
+  }
+  return lines;
+}
+function unetDp(cost, H, W, lo, hi, sm, step) { const INF = 1e18; let prev = new Float64Array(H).fill(INF); for (let y = Math.floor(lo[0]); y < Math.floor(hi[0]); y++) prev[y] = cost[y * W];
+  const back = new Int32Array(W * H);
+  for (let x = 1; x < W; x++) { const cur = new Float64Array(H).fill(INF), a = Math.floor(lo[x]), b = Math.max(a + 1, Math.floor(hi[x]));
+    for (let y = a; y < b && y < H; y++) { let best = INF, bi = y; for (let d = -step; d <= step; d++) { const yp = y - d; if (yp < 0 || yp >= H) continue; const v = prev[yp] + sm * d * d; if (v < best) { best = v; bi = yp; } } cur[y] = best + cost[y * W + x]; back[x * H + y] = bi; }
+    let any = false; for (let y = a; y < b && y < H; y++) if (cur[y] < INF) { any = true; break; }
+    if (!any) { let m = 0; for (let y = 1; y < H; y++) if (prev[y] < prev[m]) m = y; for (let y = a; y < b && y < H; y++) { cur[y] = prev[m] + cost[y * W + x]; back[x * H + y] = m; } }
+    prev = cur; }
+  const p = new Float64Array(W); let m = 0; for (let y = 1; y < H; y++) if (prev[y] < prev[m]) m = y; p[W - 1] = m; for (let x = W - 1; x > 0; x--) p[x - 1] = back[x * H + p[x]]; return p; }
+
 const api = { BOUNDARY_NAMES, LAYER_NAMES, PHASE_COL, PHASE_NAMES, CUES, GR, defaultParams, analyse, analyseStack, scaleBar, rotateCrop, inpaintGreen, stats, median, otsu,
   phaseMap, falseColour, traceColour, traceWindow, labelMap, phaseMapStack, greyWindow, windowAround, turbo, blur,
-  stackSample3, stackReflow, stackSample3Generic, stackBlank, syncLines, lineName, anchorOf, stackProblems, stackSummary, stackToText, parseStack };
+  stackSample3, stackReflow, stackSample3Generic, stackBlank, syncLines, lineName, anchorOf, stackProblems, stackSummary, stackToText, parseStack, parseOnnx, unetRun, unetTile, unetLines };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.IMC = api;
 })(typeof self !== 'undefined' ? self : this);

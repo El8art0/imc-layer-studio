@@ -24,6 +24,9 @@ In your browser, on this PC, along with a copy of each image you open. Clearing 
 **My image was not recognised.**
 It is recognised by the exact content of its file. A cropped, converted or re-saved image counts as a new one. A different browser or PC does not have your saved work either, unless you import it.
 
+**Will a new version lose my work?**
+No. Each version opens what the earlier ones saved. If you open the new file in the same browser, your work is usually still there; with a main folder, choose the same folder again.
+
 **Can I reuse the app and the images?**
 Yes, under the [MIT license](https://github.com/El8art0/imc-layer-studio/blob/main/LICENSE), if you keep the copyright notice.
 

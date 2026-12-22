@@ -18,6 +18,8 @@ IMC layer studio measures metal and intermetallic (IMC) layers on optical cross-
 | [4 Results and exports](Results-and-exports) | Profile, spread, series, files |
 | [Library and saved work](Library-and-saved-work) | Reopen an image, one folder per image |
 | [Compile a series](Compile-a-series) | A Word report from several images |
+| [U-Net detection](U-Net-detection) | Find the lines with your own model |
+| [Training data](Training-data) | Validate images, import those of other people |
 | [Annotations](Annotations) | Text, arrows, shapes and scale bar |
 | [Layer stacks](Layer-stacks) | Describe your own layers |
 | [How the measurement works](How-the-measurement-works) | Method and limits |

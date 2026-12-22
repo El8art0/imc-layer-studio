@@ -27,6 +27,13 @@ html = replaceOnce(html, '<script src="core.js"></script>', `<script>${core}</sc
 html = replaceOnce(html, '<script src="app.js"></script>', `<script>${app}</script>`);
 
 if (process.argv.includes('--check')) {
+  // The version and date shown in the app are those of package.json and CHANGELOG.md
+  const { version } = JSON.parse(read('package.json')), meta = n => (html.match(new RegExp(`<meta name="${n}" content="([^"]*)">`)) || [])[1];
+  const date = (read('CHANGELOG.md').match(new RegExp(`^## \\[${version.replaceAll('.', '\\.')}\\] - (\\S+)`, 'm')) || [])[1];
+  if (meta('imc-version') !== version || !date || meta('imc-release-date') !== date) {
+    console.error(`app/index.html says ${meta('imc-version')}, ${meta('imc-release-date')} but package.json and CHANGELOG.md say ${version}, ${date}.`);
+    process.exit(1);
+  }
   if (!existsSync(out) || readFileSync(out, 'utf8') !== html) {
     console.error('dist/ is out of date: run "npm run build" and commit the result.');
     process.exit(1);

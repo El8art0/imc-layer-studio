@@ -24,6 +24,14 @@ To compare with an earlier report, use the same px/µm as that report. A 1 % dif
 
 This applies to the Sample 3 stack only. Aged samples have a dark Cu₃Sn band on the copper, which gets its own line. The app detects this by itself, and you can force **As-made (T0)** or **Aged**.
 
+## Test condition
+
+Say how the sample was tested: **T0 (as made)**, **Aged**, **Thermal cycling**, **Reflow** or **Other**, with its values, such as the temperature and duration. It is saved with the image, and [Compile](Compile-a-series) uses it to fill in the label, value and context. It never changes the measurements.
+
+## Detection method
+
+**Automatic** is the default. **U-Net model** finds the lines with a model you load yourself: see [U-Net detection](U-Net-detection).
+
 ## Level the image
 
 Thickness is measured vertically, so tilted layers look slightly too thick. Click **Level automatically**, then adjust with **Fine turn** if needed.

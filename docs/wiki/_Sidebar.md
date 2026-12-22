@@ -12,6 +12,8 @@
 **More**
 - [Library and saved work](Library-and-saved-work)
 - [Compile a series](Compile-a-series)
+- [U-Net detection](U-Net-detection)
+- [Training data](Training-data)
 - [Annotations](Annotations)
 - [Layer stacks](Layer-stacks)
 - [How the measurement works](How-the-measurement-works)

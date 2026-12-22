@@ -26,6 +26,7 @@ Open a micrograph, and it finds the lines between the layers. Correct them where
 - **Nothing to install.** One HTML file, which also works without internet.
 - **You keep control.** Every line can be redrawn, by snapping to the edge or exactly as you drew it.
 - **Your own layer stacks.** Describe the layers you expect and how to find each line, then share the stack as a file.
+- **Bring your own U-Net.** Load a model you trained, and it traces the lines on your PC, without internet.
 - **Pick up where you left off.** Open the same image again and your corrections, annotations and settings come back.
 - **One folder per image.** The library lists every image you have processed and can keep each one in its own folder.
 - **From one image to a report.** Compile a series, such as reflows or ageing times, into a Word report with statistics, trend and fits.
@@ -46,6 +47,7 @@ The [user guide](https://github.com/El8art0/imc-layer-studio/wiki) explains each
 | ![Correcting a line](docs/images/fix_lines.jpg) **Fix lines**: draw over a line, then snap it to the edge | ![Results](docs/images/results.jpg) **Results**: profile, spread and series table |
 | ![Library](docs/images/library.jpg) **Library**: every processed image, ready to reopen | ![Example stacks](docs/images/stack_examples.jpg) **Example stacks**: start from a common joint |
 | ![Compile](docs/images/compile.jpg) **Compile**: choose the images of a series and see the trend | ![Report](docs/images/report.jpg) **Report**: a Word file with figures, tables and room for your text |
+| ![U-Net detection](docs/images/unet.jpg) **U-Net**: detection with your own model, corrected like the others | ![Validated images](docs/images/training.jpg) **Training data**: validated images, ready to train a model |
 | ![Annotations](docs/images/annotate.jpg) **Annotate**: text, arrows, shapes and scale bar on a separate layer | ![Layer stack editor](docs/images/stack_editor.jpg) **Layer stacks**: your layers and detection methods |
 
 > **The scale matters.** Every thickness depends on it. It is read from the green scale bar, or you can type it in px/µm.
@@ -81,7 +83,7 @@ To try a change, run `npm run build` and open the file in `dist/`.
 | `tests/` | Detection tests |
 | `vendor/` | JSZip 3.10.1 |
 
-See [CONTRIBUTING.md](CONTRIBUTING.md) and [ROADMAP.md](ROADMAP.md). Except for the images in `samples/`, published on purpose,
+See [CONTRIBUTING.md](CONTRIBUTING.md) and [ROADMAP.md](ROADMAP.md). Every new version opens the work made by the earlier ones. Except for the images in `samples/`, published on purpose,
 real micrographs, measurements and reports **must not be added** to this repository.
 
 ## License

@@ -10,6 +10,9 @@ onmessage = e => {
   const m = e.data, id = m.id;
   try {
     if (m.op === 'load') { store[m.key] = { src: { w: m.w, h: m.h, px: new Int32Array(m.buf) }, rot: 0, work: null, res: null, srcPx: {} }; postMessage({ id, ok: true }); return; }
+    if (m.op === 'unetModel') { self.unetModel = IMC.parseOnnx(new Uint8Array(m.buf)); postMessage({ id, ok: true, nOut: self.unetModel.nOut }); return; }
+    if (m.op === 'unetTile') { if (!self.unetModel) throw new Error('No U-Net model loaded'); const r = IMC.unetTile(self.unetModel, new Float32Array(m.buf), m.w, m.h, 0, 0, m.w, m.h); postMessage({ id, ok: true, c: r.c, buf: r.out.buffer }, [r.out.buffer]); return; }
+    if (m.op === 'unetLines') { const lines = IMC.unetLines(new Float32Array(m.buf), m.nc, m.h, m.w, m.u, m.maxUm); postMessage({ id, ok: true, lines: lines.map(l => Array.from(l)) }); return; }
     const s = store[m.key]; if (!s) throw new Error('Image not loaded');
     if (m.op === 'drop') { delete store[m.key]; postMessage({ id, ok: true }); return; }
     if (m.op === 'analyse') {
@@ -21,7 +24,7 @@ onmessage = e => {
       let r, isStack = !!m.stack;
       if (isStack) r = IMC.analyseStack(s.work, m.stack, px, m.removeGreen, m.corr);
       else { const p = Object.assign(IMC.defaultParams(), m.params, { pxum: px }); r = IMC.analyse(s.work, p, m.corr); }
-      r.isStack = isStack; s.res = r;
+      r.isStack = isStack; if (m.noStore) { postMessage({ id, ok: true, res: pack(r, isStack) }); return; } s.res = r;
       const out = pack(r, isStack), tr = workOut ? [workOut.buf] : [];
       postMessage({ id, ok: true, res: out, work: workOut }, tr); return;
     }

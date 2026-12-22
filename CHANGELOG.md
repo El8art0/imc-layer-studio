@@ -4,10 +4,20 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-22
+
 ### Added
+- U-Net detection, as an option in 1 Set up: load your own `.onnx` model or DeepImageJ zip, or put models in `models/` in the main
+  folder. It runs on your PC, without internet. No model is included, and the automatic detection stays the default.
+- **Validated** mark in 4 Results: with a main folder, the image and its layers are written to `training/`.
+- Import of a contributor's training zip, marked "to check" until you validate each image.
+- Test condition (as made, aged, thermal cycling, reflow, other) and sample name, used by the library and by Compile.
+- Version and release date next to the app name, and the "by El Barto" signature.
 - Compatibility rule and automatic check: work saved or exported by every version from 0.2.0 must open in the new one.
 
 ### Changed
+- A new series report never overwrites an earlier one: the next one of the day ends in `_2`.
+- The Annotate button is easier to see.
 - The release zip has the version in its name, for example `IMC_layer_studio_v0.5.0.zip`.
 
 ## [0.4.0] - 2026-12-22

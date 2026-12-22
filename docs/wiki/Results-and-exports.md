@@ -22,7 +22,7 @@ The **Series** table compares all the open images. For a full report on a series
 | **Stack file** | `….imcstack` | The layer stack |
 | **Settings** | `IMC_settings.json` | Settings, reloaded with **Load settings…** |
 | **Series CSV** | `IMC_series.csv` | The series table |
-| **Training data (zip)** | `…_training.zip` | Image, class map and line positions for training a U-Net |
+| **Training data of this image (zip)** | `…_training.zip` | Image, class map and line positions, to train a U-Net: see [Training data](Training-data) |
 
 **Copy results** and **Copy series** put the tables on the clipboard.
 

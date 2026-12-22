@@ -8,13 +8,13 @@ const LINE_PAL = ['#ff0000', '#ffff00', '#ff8c00', '#ff00ff', '#00ffff', '#00c80
 const hex6 = n => '#' + (n & 0xffffff).toString(16).padStart(6, '0');
 
 // ------------------------------------------------------------------ worker
-let worker, reqId = 0; const pending = new Map();
+let worker, WORKER_URL = 'worker.js', reqId = 0; const pending = new Map();
 const OFFLINE = !!document.getElementById('workerSrc');
 async function startWorker() {
-  if (OFFLINE) { worker = new Worker(URL.createObjectURL(new Blob([document.getElementById('workerSrc').textContent], { type: 'text/javascript' }))); }
+  if (OFFLINE) { WORKER_URL = URL.createObjectURL(new Blob([document.getElementById('workerSrc').textContent], { type: 'text/javascript' })); worker = new Worker(WORKER_URL); }
   else try {
     const [c, w] = await Promise.all([fetch('core.js').then(r => r.text()), fetch('worker.js').then(r => r.text())]);
-    worker = new Worker(URL.createObjectURL(new Blob([c + '\n' + w.replace("importScripts('core.js');", '')], { type: 'text/javascript' })));
+    WORKER_URL = URL.createObjectURL(new Blob([c + '\n' + w.replace("importScripts('core.js');", '')], { type: 'text/javascript' })); worker = new Worker(WORKER_URL);
   } catch (e) { worker = new Worker('worker.js'); }
   worker.onmessage = e => { const p = pending.get(e.data.id); if (p) { pending.delete(e.data.id); e.data.ok ? p.res(e.data) : p.rej(new Error(e.data.error)); } };
 }
@@ -22,6 +22,7 @@ const workerReady = startWorker();
 async function call(msg, tr) { await workerReady; return new Promise((res, rej) => { const id = ++reqId; pending.set(id, { res, rej }); worker.postMessage(Object.assign({ id }, msg), tr || []); }); }
 
 // ------------------------------------------------------------------ state
+const META_V = n => (document.querySelector(`meta[name="${n}"]`) || {}).content || '', APP_VERSION = META_V('imc-version') || 'dev', APP_DATE = META_V('imc-release-date');
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 const st = {
   imgs: [], cur: -1, stacks: [], stackId: LS.get('imc.stackId', 'builtin-sample3'),
@@ -73,8 +74,8 @@ function stackChanged(run) {
   $('stackInfo').innerHTML = esc(IMC.stackSummary(s)) + (s.description ? '<br>' + esc(s.description) : '') + (man.length ? `<br><span class="est">To trace by hand in Fix lines: ${esc(man.join(', '))}.</span>` : '');
   $('stDel').disabled = !!(s.builtin || s.ready); $('stEdit').textContent = s.builtin ? 'Edit a copy…' : 'Edit…';
   for (const id of ['sampleSec', 'advSec', 'fcSec', 'normRow']) $(id).style.display = s.builtin ? '' : 'none';
-  st.pick = 0; renderLineLists(); renderPresets();
-  if (run) { const im = cur(); if (im) { im.corr = []; analyse(im); } }
+  st.pick = 0; renderLineLists(); renderPresets(); if (typeof trainStateUi === 'function' && $('valStack')) trainStateUi(); if (typeof unetUi === 'function' && $('detMethod')) unetUi();
+  if (run) { const im = cur(); if (im) { im.corr = []; im.unetCorr = null; if (UN.method === 'unet' && unetOk(s)) im.wantUnet = true; analyse(im); } if (typeof unetUi === 'function' && $('detMethod')) unetUi(); }
 }
 function lineNames() { if (!isCustom()) { const r = cur() && cur().res; return IMC.BOUNDARY_NAMES.map((n, k) => ({ k, n, c: BCOL[k], hide: k === 5 && r && r.kind === 'builtin' && !r.aged })); }
   const s = stack(); return s.lines.map((l, k) => ({ k, n: IMC.lineName(s, k), c: LINE_PAL[k % LINE_PAL.length], hand: l.cue === 'MANUAL' })); }
@@ -144,7 +145,7 @@ async function edSave() {
   if (!ed.s.id || ed.isNew) ed.s.id = 'u' + Date.now().toString(36);
   const s = ed.s; if (s.id === 'reflow') s.ready = true;
   const i = st.stacks.findIndex(x => x.id === s.id); if (i >= 0) st.stacks[i] = s; else st.stacks.push(s);
-  await persistStack(s); st.stackId = s.id; $('edModal').classList.remove('on'); renderStackSel(); stackChanged(true); toast('Stack saved');
+  await persistStack(s); st.stackId = s.id; $('edModal').classList.remove('on'); renderStackSel(); if (cur()) cur().stackChosen = true; stackChanged(true); toast('Stack saved');
 }
 
 // ------------------------------------------------------------------ images
@@ -162,15 +163,15 @@ async function openFiles(files) {
     { const t = document.createElement('canvas'), k = 160 / Math.max(c.width, c.height); t.width = Math.round(c.width * k); t.height = Math.round(c.height * k); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); im.thumb = t.toDataURL('image/jpeg', 0.7); }
     if (!(await imgGet(im.sha1))) imgPut(im.sha1, f.name, f.type, f);
     const prev = await wkGet(im.sha1); if (prev) { await wkApply(im, prev); im.wasKnown = prev.savedAt; toast(`${f.name}: recognised, restoring ${wkSummary(prev)}`); }
-    im.restored = true;
+    im.restored = true; if (UN.method === 'unet' && !im.unetCorr && unetOk(stack())) im.wantUnet = true;
     st.imgs.push(im); renderThumbs(); select(st.imgs.length - 1); analyse(im);
   }
 }
 function select(i) { if (typeof annCommit === 'function') { annCommit(); ann.sel = -1; } st.cur = i; const im = cur(); st.draft = null; st.viewKey = ''; st.viewCanvas = null; $('empty').style.display = im ? 'none' : '';
   if (im && im.stackId !== st.stackId && st.stacks.some(s => s.id === im.stackId)) { st.stackId = im.stackId; $('stackSel').value = st.stackId; stackChanged(false); }
   $('rot').value = im ? im.rot : 0; $('rotOut').textContent = (im ? im.rot : 0).toFixed(2) + '°';
-  if (im) { $('barUm').value = im.barUm; $('pxTyped').value = im.pxTyped > 0 ? im.pxTyped : ''; $('reviewed').checked = !!im.reviewed; $('cond').value = im.cond || ''; }
-  fit(); renderThumbs(); refreshView(); updateAll(); if (typeof wkStatus === 'function') { wkStatus(); annUi(); } }
+  if (im) { $('barUm').value = im.barUm; $('pxTyped').value = im.pxTyped > 0 ? im.pxTyped : ''; $('reviewed').checked = !!im.reviewed; $('cond').value = im.cond || ''; $('sample').value = im.sample || ''; trainStateUi(); } if (typeof tcUi === 'function') tcUi();
+  fit(); renderThumbs(); refreshView(); updateAll(); if (typeof wkStatus === 'function') { wkStatus(); annUi(); unetUi(); } }
 function renderThumbs() {
   $('thumbs').innerHTML = st.imgs.map((im, i) => `<button class="thumb ${i === st.cur ? 'on' : ''}" data-i="${i}"><canvas width="112" height="84" data-t="${i}"></canvas><span><span class="n">${esc(im.name)}</span><br><span class="s">${im.busy ? 'detecting…' : im.err ? 'error' : im.res ? thumbLine(im) : 'waiting'}</span></span></button>`).join('');
   $('thumbs').querySelectorAll('canvas').forEach(c => { const im = st.imgs[+c.dataset.t]; const x = c.getContext('2d'); const s = Math.max(112 / im.w, 84 / im.h); x.drawImage(im.src, (112 - im.w * s) / 2, (84 - im.h * s) / 2, im.w * s, im.h * s); });
@@ -186,7 +187,7 @@ async function analyse(im) {
   const s = stack(); im.stackId = s.id;
   try {
     const out = await call({ op: 'analyse', key: im.key, rot: im.rot, pxTyped: im.pxTyped, barUm: im.barUm, removeGreen: st.removeGreen, wantWork: im.rot !== 0 && im.work === im.src,
-      params: s.builtin ? st.params : null, stack: s.builtin ? null : { name: s.name, layers: s.layers, lines: s.lines }, corr: im.corr });
+      params: s.builtin ? st.params : null, stack: s.builtin ? null : { name: s.name, layers: s.layers, lines: s.lines }, corr: (im.unetCorr || []).concat(im.corr) });
     if (out.work) { if (im.rot === 0) im.work = im.src; else im.work = toCanvas(out.work.w, out.work.h, new Int32Array(out.work.buf)); }
     im.res = out.res; im.stackSnap = JSON.parse(JSON.stringify(s));
   } catch (e) { im.err = e.message; im.res = null; }
@@ -194,6 +195,7 @@ async function analyse(im) {
   if (im === cur()) { st.viewKey = ''; await refreshView(); updateAll(); }
   updateSeries();
   if (!im.err) wkSave(im);
+  if (im.wantUnet && !im.err) { im.wantUnet = false; runUnet(im); }
   if (im.again) analyse(im);
 }
 function toCanvas(w, h, px) { const c = document.createElement('canvas'); c.width = w; c.height = h; const x = c.getContext('2d'); const d = x.createImageData(w, h);
@@ -379,6 +381,7 @@ function thicknessCsv(im) {
   for (let x = 0; x < r.W; x += step) s += (x / r.PX).toFixed(3) + ',' + rows.map(q => q.v[x].toFixed(3)).join(',') + ',' + r.b.map(b => b[x]).join(',') + '\n'; return s;
 }
 function summaryText(im) { const r = im.res, rows = resultRows(im); let s = `IMC layer studio – ${im.name}\nStack: ${im.stackSnap.name}\nScale ${f2(r.pxumOrig)} px/µm, field ${(r.W * r.f / r.pxumOrig).toFixed(1)} µm, rotation ${im.rot.toFixed(2)}°\n`;
+  if (im.tc && im.tc.type) s += `Test condition: ${tcSummary(im.tc)}\n`; else if (im.cond) s += `Condition: ${im.cond}\n`; if (im.sample) s += `Sample: ${im.sample}\n`;
   if (r.kind === 'builtin') s += `Cu side: ${r.aged ? 'aged, Cu3Sn + Cu6Sn5 separated' : 'single Cu-Sn layer (T0)'} (Cu3Sn contrast ${r.cu3snContrast.toFixed(1)} grey)\n`;
   s += 'Layer\tmean\tSD\tmedian\tP10\tP90\n'; rows.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}${x.est ? ' (estimate: hand line not drawn everywhere)' : ''}\t${f2(x.st[0])}\t${f2(x.st[1])}\t${f2(x.st[2])}\t${f2(x.st[3])}\t${f2(x.st[4])}\n`);
   s += `Corrections: ${im.corr.length}\n`; return s; }
@@ -390,7 +393,7 @@ async function viewBlob(im, view) { const o = await call({ op: 'render', key: im
 function settingsObj() { return { app: 'IMC layer studio', stack: stack().name, params: st.params, view: st.view, barUm: st.barUm, pxTyped: st.pxTyped, removeGreen: st.removeGreen, rotation: cur() ? cur().rot : 0 }; }
 async function resultFiles(im, heavy) {
   const b = baseName(im), F = [], add = (path, data) => F.push({ path, data });
-  add('results/' + b + '_thickness.csv', thicknessCsv(im)); add('results/' + b + '_summary.txt', summaryText(im));
+  add('results/' + b + '_thickness.csv', thicknessCsv(im)); add('results/' + b + '_summary.txt', summaryText(im)); add('results/' + b + '_condition.json', JSON.stringify({ format: 1, image: im.name, sha1: im.sha1 || null, condition: im.cond || '', test_condition: im.tc || null, sample: im.sample || '' }, null, 1));
   if (im.measures.length) add('results/' + b + '_spot_check.csv', 'layer,manual_um,auto_um,diff_um\n' + im.measures.map(m => [m.auto ? m.auto.layer : 'outside', m.len.toFixed(3), m.auto ? m.auto.um.toFixed(3) : '', m.auto ? (m.auto.um - m.len).toFixed(3) : ''].join(',')).join('\n') + '\n');
   add('stacks/' + b + '_stack.imcstack', IMC.stackToText(im.stackSnap));
   add('annotations_settings/' + b + '_settings.json', JSON.stringify(settingsObj(), null, 1)); add('annotations_settings/' + b + '_annotations.json', JSON.stringify({ image: im.name, annotations: annList(im) }, null, 1));
@@ -413,18 +416,25 @@ async function greyPng(w, h, data) {
   const ih = new Uint8Array(13), v = new DataView(ih.buffer); v.setUint32(0, w); v.setUint32(4, h); ih[8] = 8; ih[9] = 0;
   return new Blob([new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', z), chunk('IEND', new Uint8Array(0))], { type: 'image/png' });
 }
-async function trainingZip() { const im = cur(); if (!im || !im.res) return; if (!window.JSZip) { toast('Zip library not loaded'); return; } setState('Preparing training data…', true);
-  const id = baseName(im), z = new JSZip(), lab = await call({ op: 'labels', key: im.key }), labels = new Uint8Array(lab.buf), w = lab.w, h = lab.h;
-  z.file('images/' + id + '.png', await new Promise(r => im.work.toBlob(r, 'image/png'))); z.file('labels/' + id + '.png', await greyPng(w, h, labels));
-  z.file('previews/' + id + '.png', await viewBlob(im, 'phase'));
+const TRAIN_HEAD = 'id,condition,source_image,px_per_um,rotation_deg,width,height,stack,corrections,reviewed,exported\n';
+function trainId(im) { return baseName(im) + (im.sha1 ? '_' + im.sha1.slice(0, 8) : ''); }
+async function trainingAdd(z, im) {
+  const id = trainId(im), lab = await call({ op: 'labels', key: im.key }), labels = new Uint8Array(lab.buf), w = lab.w, h = lab.h;
+  await z.file('images/' + id + '.png', await new Promise(r => im.work.toBlob(r, 'image/png'))); await z.file('labels/' + id + '.png', await greyPng(w, h, labels));
+  await z.file('previews/' + id + '.png', await viewBlob(im, 'phase'));
   const r = im.res, sn = im.stackSnap, builtin = r.kind === 'builtin', ord = builtin ? [0, 1, 2, 3, 5, 4] : r.b.map((_, k) => k);
   const names = builtin ? ['Al2O3_Ni', 'Ni_IMC', 'IMC_alloy', 'alloy_Cu6Sn5', 'Cu6Sn5_Cu3Sn', 'CuSn_Cu'] : r.b.map((_, k) => IMC.lineName(sn, k).replace(/[^A-Za-z0-9]+/g, '_'));
-  let csv = 'x_px,' + names.join(',') + '\n'; for (let x = 0; x < r.W; x++) csv += ((x + 0.5) * r.f).toFixed(1) + ',' + ord.map(k => ((r.b[k][x] + 0.5) * r.f).toFixed(1)).join(',') + '\n'; z.file('boundaries/' + id + '.csv', csv);
+  const bcsv = rr => { let c = 'x_px,' + names.join(',') + '\n'; for (let x = 0; x < rr.W; x++) c += ((x + 0.5) * rr.f).toFixed(1) + ',' + ord.map(k => ((rr.b[k][x] + 0.5) * rr.f).toFixed(1)).join(',') + '\n'; return c; };
+  await z.file('boundaries/' + id + '.csv', bcsv(r));
+  try { const s0 = sn, a = await call({ op: 'analyse', key: im.key, rot: im.rot, pxTyped: im.pxTyped, barUm: im.barUm, removeGreen: st.removeGreen, noStore: true, params: s0.builtin ? st.params : null, stack: s0.builtin ? null : { name: s0.name, layers: s0.layers, lines: s0.lines }, corr: [] }); await z.file('boundaries/' + id + '_auto.csv', bcsv(a.res)); } catch (e) { }
   const classes = builtin ? ['Al2O3', 'Ni', 'Ni-side IMC', 'Sn-rich alloy', 'Cu6Sn5', 'Cu3Sn', 'Cu'] : sn.layers.map(l => l.name), now = new Date(), date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
-  const cond = $('cond').value.trim() || (builtin ? (r.aged ? 'aged' : 'T0') : ''), rev = $('reviewed').checked;
-  z.file('meta/' + id + '.json', JSON.stringify({ id, stack: sn.name, condition: cond, source_image: im.name, px_per_um: r.pxumOrig, rotation_deg: im.rot, width: w, height: h, aged_mode: builtin ? r.aged : undefined, corrections: im.corr.length, reviewed: rev, panel_version: 'web 1.0', exported: date, classes: Object.fromEntries(classes.map((c, i) => [i, c])) }, null, 2));
-  z.file('meta/' + id + '.imcstack', IMC.stackToText(sn));
-  z.file('index.csv', 'id,condition,source_image,px_per_um,rotation_deg,width,height,stack,corrections,reviewed,exported\n' + [id, cond, im.name, r.pxumOrig.toFixed(4), im.rot.toFixed(3), w, h, sn.name, im.corr.length, rev, date].map(v => /[",]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',') + '\n');
+  const cond = (im.cond || '').trim() || (builtin ? (r.aged ? 'aged' : 'T0') : ''), rev = !!im.reviewed; if (rev && !im.validatedAt) im.validatedAt = now.toISOString();
+  await z.file('meta/' + id + '.json', JSON.stringify({ format: 2, id, sha1: im.sha1 || null, stack: sn.name, condition: cond, test_condition: im.tc || undefined, sample: (im.sample || '').trim(), source_image: im.name, px_per_um: r.pxumOrig, rotation_deg: im.rot, width: w, height: h, aged_mode: builtin ? r.aged : undefined, corrections: im.corr.length, unet_model: im.unetCorr ? im.unetModel || 'U-Net' : undefined, reviewed: rev, validated_at: rev ? im.validatedAt : null, contributor: im.contributor || undefined, panel_version: 'web ' + APP_VERSION, exported: date, classes: Object.fromEntries(classes.map((c, i) => [i, c])) }, null, 2));
+  await z.file('meta/' + id + '.imcstack', IMC.stackToText(sn));
+  return [id, cond, im.name, r.pxumOrig.toFixed(4), im.rot.toFixed(3), w, h, sn.name, im.corr.length, rev, date].map(v => /[",]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',') + '\n';
+}
+async function trainingZip() { const im = cur(); if (!im || !im.res) return; if (!window.JSZip) { toast('Zip library not loaded'); return; } setState('Preparing training data…', true);
+  im.cond = $('cond').value.trim(); im.sample = $('sample').value.trim(); im.reviewed = $('reviewed').checked; const z = new JSZip(), row = await trainingAdd(z, im); z.file('index.csv', TRAIN_HEAD + row); const id = baseName(im);
   const blob = await z.generateAsync({ type: 'blob' }); setState('Done'); await saveFile(id + '_training.zip', blob); }
 async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('Copied'); } catch (e) { toast('Copy refused by the browser'); } }
 
@@ -467,7 +477,7 @@ $('viewSeg').onclick = e => { const b = e.target.closest('button'); if (!b) retu
 $('toolSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; annCommit(); ann.sel = -1; document.querySelectorAll('#annSeg button').forEach(x => x.classList.remove('on')); st.tool = b.dataset.t; document.querySelectorAll('#toolSeg button').forEach(x => x.classList.toggle('on', x === b)); stage.className = st.tool === 'pan' ? 'pan' : 'draw';
   if (st.tool !== 'pan' && st.tool !== 'measure') { document.querySelector('#tabs [data-tab=fix]').click(); } st.draft = null; draftChanged(); draw(); };
 $('fitBtn').onclick = () => { fit(); draw(); }; $('oneBtn').onclick = () => { const w = stage.clientWidth, h = stage.clientHeight, im = cur(); if (!im) return; const cx = (w / 2 - st.ox) / st.z, cy = (h / 2 - st.oy) / st.z; st.z = 1; st.ox = w / 2 - cx; st.oy = h / 2 - cy; draw(); };
-$('stackSel').onchange = e => { st.stackId = e.target.value; stackChanged(true); };
+$('stackSel').onchange = e => { st.stackId = e.target.value; const im = cur(); if (im) im.stackChosen = true; stackChanged(true); };
 $('stNew').onclick = openTemplates;
 $('stEdit').onclick = () => { const s = stack(); if (s.builtin) { const c = IMC.stackSample3Generic(); openEditor(c, true); } else openEditor(s, false); };
 $('stDup').onclick = () => { const s = stack(), c = s.builtin ? IMC.stackSample3Generic() : JSON.parse(JSON.stringify(s)); if (!s.builtin) c.name = 'Copy of ' + s.name; openEditor(c, true); };
@@ -488,11 +498,11 @@ $('pxTyped').onchange = e => { st.pxTyped = +e.target.value || 0; for (const im 
 $('mode').value = st.params.mode; $('mode').onchange = e => { st.params.mode = +e.target.value; saveParams(); schedule(); };
 $('removeGreen').onchange = e => { st.removeGreen = e.target.checked; schedule(); };
 $('normalise').checked = st.params.normalise; $('normalise').onchange = e => { st.params.normalise = e.target.checked; saveParams(); schedule(); };
-bindRange('rot', v => { const im = cur(); if (!im) return; im.rot = v; $('rotOut').textContent = v.toFixed(2) + '°'; im.corr = []; schedule(); });
+bindRange('rot', v => { const im = cur(); if (!im) return; im.rot = v; $('rotOut').textContent = v.toFixed(2) + '°'; im.corr = []; im.unetCorr = null; schedule(); });
 $('autoLevel').onclick = () => { const im = cur(); if (!im || !im.res) return; const r = im.res, line = r.kind === 'builtin' ? r.b[4] : r.b[IMC.anchorOf(im.stackSnap)], n = line.length; let sx = 0, sy = 0, sxx = 0, sxy = 0;
   for (let x = 0; x < n; x++) { sx += x; sy += line[x]; sxx += x * x; sxy += x * line[x]; } const tilt = Math.atan((n * sxy - sx * sy) / (n * sxx - sx * sx)) * 180 / Math.PI;
-  im.rot = Math.max(-5, Math.min(5, +(im.rot + tilt).toFixed(2))); $('rot').value = im.rot; $('rotOut').textContent = im.rot.toFixed(2) + '°'; im.corr = []; analyse(im); };
-$('resetRot').onclick = () => { const im = cur(); if (!im) return; im.rot = 0; $('rot').value = 0; $('rotOut').textContent = '0.00°'; im.corr = []; analyse(im); };
+  im.rot = Math.max(-5, Math.min(5, +(im.rot + tilt).toFixed(2))); $('rot').value = im.rot; $('rotOut').textContent = im.rot.toFixed(2) + '°'; im.corr = []; im.unetCorr = null; analyse(im); };
+$('resetRot').onclick = () => { const im = cur(); if (!im) return; im.rot = 0; $('rot').value = 0; $('rotOut').textContent = '0.00°'; im.corr = []; im.unetCorr = null; analyse(im); };
 $('adv').addEventListener('input', e => { const k = e.target.dataset.p; if (k) { st.params[k] = +e.target.value; e.target.nextElementSibling.textContent = +(+e.target.value).toFixed(2); const a = $('adv').querySelector(`[data-auto="${k}"]`); if (a) a.checked = false; saveParams(); schedule(); } });
 $('adv').addEventListener('change', e => { const k = e.target.dataset.auto; if (k) { st.params[k] = e.target.checked ? NaN : +$('adv').querySelector(`[data-p="${k}"]`).value; renderAdv(); saveParams(); schedule(); } });
 $('advReset').onclick = () => { st.params = IMC.defaultParams(); saveParams(); renderAdv(); $('mode').value = 0; schedule(); };
@@ -666,13 +676,13 @@ async function sha1Of(buf) {
 }
 function wkRecord(im) {
   const s = im.stackSnap || stack(), rows = resultRows(im);
-  return { sha1: im.sha1, app: 'IMC layer studio', version: 1, name: im.name, w: im.w, h: im.h, savedAt: new Date().toISOString(),
+  return { sha1: im.sha1, app: 'IMC layer studio', version: 2, appVersion: APP_VERSION, name: im.name, w: im.w, h: im.h, savedAt: new Date().toISOString(),
     rot: im.rot, barUm: im.barUm, pxTyped: im.pxTyped, removeGreen: st.removeGreen, stackId: s.id, stackName: s.name, stackText: s.builtin ? null : IMC.stackToText(s),
     params: s.builtin ? st.params : null, corr: im.corr, ann: im.ann || [], measures: im.measures.map(m => ({ x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, len: m.len, auto: m.auto })),
-    cond: im.cond || '', reviewed: !!im.reviewed, slice: im.slice || null,
+    cond: im.cond || '', tc: im.tc || null, sample: im.sample || '', reviewed: !!im.reviewed, validatedAt: im.validatedAt || null, toCheck: !!im.toCheck, stackChosen: !!im.stackChosen, contributor: im.contributor || null, slice: im.slice || null, unetCorr: im.unetCorr || null, unetModel: im.unetModel || null,
     results: im.res ? { pxum: im.res.pxumOrig, aged: im.res.kind === 'builtin' ? im.res.aged : undefined, rows: rows.map(r => ({ layer: r.name.replace(/\s+/g, ' '), mean: +r.st[0].toFixed(3), sd: +r.st[1].toFixed(3), median: +r.st[2].toFixed(3), p10: +r.st[3].toFixed(3), p90: +r.st[4].toFixed(3), estimate: r.est })) } : null };
 }
-function wkSave(im) { if (!im || !im.sha1 || !im.restored) return; clearTimeout(WK.timers.get(im.sha1)); WK.timers.set(im.sha1, setTimeout(async () => { im.saved = wkRecord(im); im.saved.thumb = im.thumb; await wkPut(im.saved); await folderSave(im, im.saved, false); if (im === cur()) wkStatus(); if ($('tab-lib').classList.contains('on')) renderLibrary(); }, 800)); }
+function wkSave(im) { if (!im || !im.sha1 || !im.restored) return; clearTimeout(WK.timers.get(im.sha1)); WK.timers.set(im.sha1, setTimeout(async () => { im.saved = wkRecord(im); im.saved.thumb = im.thumb; await wkPut(im.saved); await folderSave(im, im.saved, false); await trainingSync(im); if (im === cur()) wkStatus(); if ($('tab-lib').classList.contains('on')) renderLibrary(); }, 800)); }
 function fmtDate(iso) { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
 function wkSummary(r) { const p = []; if (r.corr && r.corr.length) p.push(r.corr.length + ' line correction' + (r.corr.length > 1 ? 's' : '')); if (r.ann && r.ann.length) p.push(r.ann.length + ' annotation' + (r.ann.length > 1 ? 's' : ''));
   if (r.measures && r.measures.length) p.push(r.measures.length + ' spot check' + (r.measures.length > 1 ? 's' : '')); if (r.rot) p.push('turned ' + (+r.rot).toFixed(2) + '°'); if (r.pxTyped > 0) p.push('scale ' + r.pxTyped + ' px/µm typed');
@@ -680,12 +690,12 @@ function wkSummary(r) { const p = []; if (r.corr && r.corr.length) p.push(r.corr
 // apply a saved record to an open image (before its detection runs)
 async function wkApply(im, r) {
   im.rot = +r.rot || 0; im.corr = Array.isArray(r.corr) ? r.corr : []; im.ann = Array.isArray(r.ann) ? r.ann : []; im.measures = Array.isArray(r.measures) ? r.measures : [];
-  if (r.barUm > 0) im.barUm = r.barUm; im.pxTyped = r.pxTyped > 0 ? r.pxTyped : 0; im.cond = r.cond || ''; im.reviewed = !!r.reviewed; im.annHist = [];
+  if (r.barUm > 0) im.barUm = r.barUm; im.pxTyped = r.pxTyped > 0 ? r.pxTyped : 0; im.cond = r.cond || ''; im.tc = r.tc || null; im.reviewed = !!r.reviewed; im.wasReviewed = im.reviewed; im.sample = r.sample || ''; im.validatedAt = r.validatedAt || null; im.toCheck = !!r.toCheck; im.stackChosen = !!(r.stackChosen || r.reviewed); im.contributor = r.contributor || null; im.annHist = [];
   let s = st.stacks.find(x => x.id === r.stackId);
   if (!s && r.stackText) { s = fromText(r.stackText, r.stackId || 'u' + Date.now().toString(36)); if (s) { if (st.stacks.some(x => x.name.toLowerCase() === s.name.toLowerCase())) s.name += ' (restored)'; st.stacks.push(s); await persistStack(s); renderStackSel(); } }
   if (s) im.stackId = s.id;
   if (s && s.builtin && r.params) { st.params = Object.assign(IMC.defaultParams(), r.params); for (const k of ['tCu', 'tNiB', 'tIMC', 'tVoid', 'tDark']) if (st.params[k] === null) st.params[k] = NaN; saveParams(); renderAdv(); $('mode').value = st.params.mode; $('normalise').checked = st.params.normalise; }
-  im.slice = r.slice || null; im.saved = r;
+  im.slice = r.slice || null; im.unetCorr = r.unetCorr || null; im.unetModel = r.unetModel || null; im.saved = r;
 }
 async function wkStatus() {
   const im = cur(), e = $('wkInfo'); if (!im) { e.textContent = 'Open an image: its work is saved in this browser and comes back when you open the same file again.'; return; }
@@ -711,7 +721,8 @@ $('wkExport').onclick = () => wkExport(false); $('wkExportAll').onclick = () => 
 $('wkImport').onclick = () => $('wkIn').click(); $('wkIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) wkImport(f); };
 $('wkForget').onclick = async () => { const im = cur(); if (!im || !im.sha1) return; const b = $('wkForget'); if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'Click again to forget'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'Forget this image'; }, 3000); return; }
   b.dataset.arm = ''; b.textContent = 'Forget this image'; clearTimeout(WK.timers.get(im.sha1)); await wkDel(im.sha1); await idbReq('img', 'readwrite', s => s.delete(im.sha1)); im.saved = null; im.wasKnown = null; im.restored = false; toast('Saved work removed for this image (the open view is unchanged until you close the page)'); wkStatus(); };
-$('reviewed').onchange = e => { const im = cur(); if (im) { im.reviewed = e.target.checked; wkSave(im); } };
+$('reviewed').onchange = e => { const im = cur(); if (im) { if (e.target.checked && !im.stackChosen) { const sn = stack().name; if (!confirm(`Validate with the layer stack "${sn}"?\n\nThe training data will use these layers. If this image needs another stack, press Cancel and choose it in 1 Set up first.`)) { e.target.checked = false; return; } } if (e.target.checked) im.stackChosen = true; im.reviewed = e.target.checked; if (im.reviewed) { im.validatedAt = new Date().toISOString(); im.toCheck = false; } wkSave(im); trainStateUi(); } };
+$('sample').onchange = e => { const im = cur(); if (im) { im.sample = e.target.value.trim(); wkSave(im); } };
 $('cond').onchange = e => { const im = cur(); if (im) { im.cond = e.target.value.trim(); wkSave(im); } };
 
 // ------------------------------------------------------------------ library: every processed image, in this browser and (optionally) in a folder on the PC
@@ -760,10 +771,10 @@ async function renderLibrary() {
   $('libFolder').textContent = LIB.dir ? `Main folder: ${LIB.dirName}${await dirOk(false) ? '' : ' (click "Reconnect folder" to allow access again)'}` : LIB.canFolder ? 'No main folder yet: the work is kept in this browser only.' : 'Folders are not available in this view (they work in the offline file with Chrome or Edge). The work is kept in this browser; use Export to keep a copy.';
   $('libReconnect').style.display = LIB.dir && !(await dirOk(false)) ? '' : 'none'; $('libChoose').style.display = LIB.canFolder ? '' : 'none'; $('libChoose').textContent = LIB.dir ? 'Change main folder…' : 'Choose main folder…';
   const q = ($('libSearch').value || '').toLowerCase(); libCache = await libItems();
-  const list = libCache.filter(r => !q || (r.name + ' ' + (r.stackName || '') + ' ' + (r.cond || '')).toLowerCase().includes(q));
+  const list = libCache.filter(r => !q || (r.name + ' ' + (r.stackName || '') + ' ' + (r.cond || '') + ' ' + (r.sample || '') + (r.toCheck ? ' to check' : '') + (r.reviewed ? ' validated' : '')).toLowerCase().includes(q));
   $('libCount').textContent = `${libCache.length} processed image${libCache.length !== 1 ? 's' : ''}`;
   box.innerHTML = list.length ? list.map(r => { const rows = (r.results && r.results.rows || []).filter(x => !/total/i.test(x.layer)).slice(0, 3); const open = st.imgs.some(im => im.sha1 === r.sha1);
-    return `<div class="lib" data-s="${esc(r.sha1)}">${r.thumb ? `<img src="${esc(r.thumb)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(r.name)}</b>${open ? ' <span class="tag">open</span>' : ''}<br><span class="hint">${esc(fmtDate(r.savedAt))} · ${esc(short(r.stackName || ''))}${r.cond ? ' · ' + esc(r.cond) : ''}</span><br>` +
+    return `<div class="lib" data-s="${esc(r.sha1)}">${r.thumb ? `<img src="${esc(r.thumb)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(r.name)}</b>${open ? ' <span class="tag">open</span>' : ''}${r.reviewed ? ' <span class="tag" style="background:#2c7a3a">validated</span>' : ''}${r.toCheck ? ` <span class="tag" style="background:#b07a00" title="From ${esc(r.contributor || 'a contributor')}">to check</span>` : ''}<br><span class="hint">${esc(fmtDate(r.savedAt))} · ${esc(short(r.stackName || ''))}${r.cond ? ' · ' + esc(r.cond) : ''}</span><br>` +
       `<span class="vals">${rows.map(x => `${esc(x.layer.replace(/^\S+\s+/, ''))} ${x.estimate ? '≈' : ''}${(+x.mean).toFixed(2)}`).join(' · ')}</span><br><span class="hint">${esc(wkSummary(r))}${r._folder ? ' · folder ' + esc(r._folder) : ''}${r._browser ? '' : ' · folder only'}</span></div>` +
       `<div class="col"><button class="pri" data-a="open">${open ? 'Show' : 'Open'}</button><button data-a="exp">Export</button></div></div>`; }).join('') : '<p class="hint">No processed image yet. Open a micrograph: its work is saved here automatically.</p>';
 }
@@ -791,6 +802,7 @@ const layerKey = n => n.replace(/^[0-9+]+\s+/, '').replace(/\s+/g, ' ').trim();
 let cpItems = [];
 async function cpSetSlice(sha1, patch) {
   const r = cpItems.find(x => x.sha1 === sha1); if (!r) return; r.slice = Object.assign({ on: false, label: '', x: '', notes: '' }, r.slice, patch);
+  { const l0 = tcLevel(r.tc), pre = { label: l0 ? l0[3] : '', x: l0 ? l0[0] : '', notes: [r.tc ? tcSummary(r.tc) : r.cond || '', r.sample || ''].filter(Boolean).join(', ') }; for (const k of ['label', 'x', 'notes']) if ((r.slice[k] === '' || r.slice[k] == null) && !(k in patch)) r.slice[k] = pre[k]; }
   const im = st.imgs.find(x => x.sha1 === sha1); if (im) { im.slice = r.slice; if (im.saved) im.saved.slice = r.slice; }
   const rec = await wkGet(sha1); if (rec) { rec.slice = r.slice; await wkPut(rec); if (LIB.dir && rec._folder !== undefined) { } }
   if (im) wkSave(im); else if (LIB.dir && await dirOk(false)) { try { const d = await findDir(sha1, r.name, true); const c = Object.assign({}, rec || r); delete c._folder; delete c._browser; c.slice = r.slice; await writeFile(d, 'work.json', JSON.stringify(c, null, 1)); } catch (e) { } }
@@ -802,7 +814,8 @@ async function renderCompile() {
   const layers = []; cpItems.forEach(r => (r.results && r.results.rows || []).forEach(x => { const k = layerKey(x.layer); if (!/total/i.test(k) && !layers.includes(k)) layers.push(k); }));
   if (!CP.layer || !layers.includes(CP.layer)) CP.layer = layers.find(k => /IMC|Cu6Sn5/.test(k) && !/total|Ni-side/i.test(k)) || layers[0] || '';
   $('cp_layer').innerHTML = layers.map(k => `<option ${k === CP.layer ? 'selected' : ''}>${esc(k)}</option>`).join('');
-  $('cpList').innerHTML = cpItems.length ? cpItems.map(r => { const s = r.slice || {};
+  const lv = cpItems.map(r => tcLevel(r.tc)).filter(l => l && l[1]); if (lv.length && (!CP.xName || CP.xName === 'Number of reflows') && !cpItems.some(r => r.slice && r.slice.x !== '' && r.slice.x != null)) { CP.xName = lv[0][1]; CP.xUnit = lv[0][2] || ''; saveCP(); for (const k of ['xName', 'xUnit']) $('cp_' + k).value = CP[k]; }
+  $('cpList').innerHTML = cpItems.length ? cpItems.map(r => { const l0 = tcLevel(r.tc), s = Object.assign({ label: l0 ? l0[3] : '', x: l0 ? l0[0] : '', notes: [r.tc ? tcSummary(r.tc) : r.cond || '', r.sample || ''].filter(Boolean).join(', ') }, Object.fromEntries(Object.entries(r.slice || {}).filter(([, v]) => v !== '' && v != null)));
     return `<div class="cps" data-s="${esc(r.sha1)}"><label class="ck"><input type="checkbox" data-f="on" ${s.on ? 'checked' : ''}><b>${esc(r.name)}</b></label><span class="hint">${esc(short(r.stackName || ''))}</span>
       <div class="grid3"><label class="hint">Label<input type="text" data-f="label" value="${esc(s.label || '')}" placeholder="e.g. R10"></label><label class="hint">Value (${esc(CP.xName || 'x')})<input type="number" step="any" data-f="x" value="${esc(s.x ?? '')}"></label></div>
       <label class="hint">Context for this slice (sample, condition, remarks)<textarea data-f="notes" rows="2">${esc(s.notes || '')}</textarea></label></div>`; }).join('') : '<p class="hint">No processed image yet.</p>';
@@ -834,8 +847,8 @@ function svgTrend(sl, k, w, h, withFits) {
 function cpChart() { const sl = cpSlices(); $('cpCount').textContent = `${sl.length} slice${sl.length !== 1 ? 's' : ''} selected`; $('cpChart').innerHTML = sl.length ? svgTrend(sl, CP.layer, 360, 220, true) : ''; }
 function cpCsv(sl) { const layers = []; sl.forEach(r => (r.results && r.results.rows || []).forEach(x => { const k = layerKey(x.layer); if (!layers.includes(k)) layers.push(k); }));
   const q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
-  let s = ['label', CP.xName + (CP.xUnit ? ' (' + CP.xUnit + ')' : ''), 'image', 'sha1', 'stack', 'px_per_um', 'corrections', ...layers.flatMap(k => [k + ' mean', k + ' SD', k + ' median', k + ' P10', k + ' P90']), 'context'].map(q).join(',') + '\n';
-  sl.forEach(r => { s += [r.slice.label, isNaN(r.xv) ? '' : r.xv, r.name, r.sha1, r.stackName, r.results ? (+r.results.pxum).toFixed(3) : '', (r.corr || []).length, ...layers.flatMap(k => { const x = rowOf(r, k); return x ? [x.mean, x.sd, x.median, x.p10, x.p90] : ['', '', '', '', '']; }), r.slice.notes].map(q).join(',') + '\n'; }); return s; }
+  let s = ['label', CP.xName + (CP.xUnit ? ' (' + CP.xUnit + ')' : ''), 'image', 'sha1', 'stack', 'px_per_um', 'corrections', ...layers.flatMap(k => [k + ' mean', k + ' SD', k + ' median', k + ' P10', k + ' P90']), 'context', 'condition', 'condition_type', 'sample'].map(q).join(',') + '\n';
+  sl.forEach(r => { s += [r.slice.label, isNaN(r.xv) ? '' : r.xv, r.name, r.sha1, r.stackName, r.results ? (+r.results.pxum).toFixed(3) : '', (r.corr || []).length, ...layers.flatMap(k => { const x = rowOf(r, k); return x ? [x.mean, x.sd, x.median, x.p10, x.p90] : ['', '', '', '', '']; }), r.slice.notes, r.tc ? tcSummary(r.tc) : r.cond || '', r.tc ? r.tc.type : '', r.sample || ''].map(q).join(',') + '\n'; }); return s; }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function ensureOpen(r) { let im = st.imgs.find(x => x.sha1 === r.sha1); if (!im) { await libOpen(r.sha1); im = st.imgs.find(x => x.sha1 === r.sha1); } if (!im) return null;
   for (let t = 0; t < 300 && (im.busy || !im.res); t++) await sleep(200); return im.res ? im : null; }
@@ -972,10 +985,12 @@ async function generateReport() {
   B.push({ h1: '6. Conclusion' }); B.push(CP.conclusion ? { p: CP.conclusion, you: true } : { p: 'To be written by the author.', you: true, empty: true });
   B.push({ h1: 'Annex – Data files' }); B.push({ p: 'series.csv: compiled values per slice. compilation.json: the slices and their context. Each slice is identified by the SHA-1 of its image file: reopen the image in IMC layer studio to see all its lines, corrections and annotations.' });
   setState('Writing the report…', true);
-  const html = toHtml(CP.title, B), docx = await toDocx(CP.title, B), d = now, stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, base = (CP.title.replace(/[^A-Za-z0-9_\- ]+/g, '').trim().replace(/ +/g, '_') || 'series') + '_' + stamp;
+  const html = toHtml(CP.title, B), docx = await toDocx(CP.title, B), d = now, stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  let base = (CP.title.replace(/[^A-Za-z0-9_\- ]+/g, '').trim().replace(/ +/g, '_') || 'series') + '_' + stamp;
   const sl2 = S.map(s => Object.assign({}, s.r, { results: { pxum: s.im.res.pxumOrig, rows: resultRows(s.im).map(x => ({ layer: x.name.replace(/\s+/g, ' '), mean: x.st[0], sd: x.st[1], median: x.st[2], p10: x.st[3], p90: x.st[4], estimate: x.est })) } }));
-  const csv = cpCsv(sl2), cfg = JSON.stringify({ app: 'IMC layer studio', kind: 'compilation', settings: CP, slices: S.map(s => ({ sha1: s.r.sha1, name: s.r.name, slice: s.r.slice })) }, null, 1);
-  if (LIB.dir && await dirOk(true)) { try { const dd = await (await LIB.dir.getDirectoryHandle('compilations', { create: true })).getDirectoryHandle(base, { create: true });
+  const csv = cpCsv(sl2), cfg = JSON.stringify({ app: 'IMC layer studio', kind: 'compilation', settings: CP, slices: S.map(s => ({ sha1: s.r.sha1, name: s.r.name, slice: s.r.slice, condition: s.r.cond || '', test_condition: s.r.tc || null, sample: s.r.sample || '' })) }, null, 1);
+  if (LIB.dir && await dirOk(true)) { try { const comp = await LIB.dir.getDirectoryHandle('compilations', { create: true }); let nb = base;
+    for (let i = 2; i < 100; i++) { try { await comp.getDirectoryHandle(nb); nb = base + '_' + i; } catch (e) { break; } } base = nb; const dd = await comp.getDirectoryHandle(base, { create: true });
     await writeFile(dd, base + '.docx', docx); await writeFile(dd, base + '.html', html); await writeFile(dd, 'series.csv', csv); await writeFile(dd, 'compilation.json', cfg); setState('Done'); toast(`Report saved in ${LIB.dirName}/compilations/${base}`); return; } catch (e) { toast('Folder not written: ' + (e.message || e)); } }
   const z = new JSZip(); z.file(base + '.docx', docx); z.file(base + '.html', html); z.file('series.csv', csv); z.file('compilation.json', cfg); const blob = await z.generateAsync({ type: 'blob' }); setState('Done'); await saveFile(base + '_report.zip', blob);
 }
@@ -987,7 +1002,172 @@ $('cpAllOpen').onclick = async () => { for (const im of st.imgs) if (im.sha1) aw
 $('cpGen').onclick = generateReport;
 $('cpCsv').onclick = () => { const sl = cpSlices(); if (!sl.length) { toast('Tick at least one image'); return; } saveFile('series.csv', new Blob([cpCsv(sl)], { type: 'text/csv' })); };
 
+// ------------------------------------------------------------------ U-Net detection (model trained outside the app with the training kit, run here on the CPU)
+const KIT_CLASSES = ['Al2O3', 'Ni', 'Ni_side_IMC', 'Sn_rich_alloy', 'Cu6Sn5', 'Cu3Sn', 'Cu'];
+const UN = { model: null, pool: [], method: LS.get('imc.method', 'auto') };
+const normName = n => String(n).toLowerCase().replace(/[^a-z0-9]+/g, '');
+async function unetPool() {
+  if (UN.pool.length) return UN.pool; const n = Math.max(1, Math.min(4, (navigator.hardwareConcurrency || 2) - 1));
+  for (let i = 0; i < n; i++) { const w = new Worker(WORKER_URL), q = new Map(); let rid = 0; w.onmessage = e => { const p = q.get(e.data.id); if (p) { q.delete(e.data.id); e.data.ok ? p.res(e.data) : p.rej(new Error(e.data.error)); } };
+    const pc = (msg, tr) => new Promise((res, rej) => { const id = ++rid; q.set(id, { res, rej }); w.postMessage(Object.assign({ id }, msg), tr || []); });
+    await pc({ op: 'unetModel', buf: UN.model.bytes.slice(0) }); UN.pool.push({ w, call: pc, busy: false }); }
+  return UN.pool;
+}
+function dropPool() { UN.pool.forEach(p => p.w.terminate()); UN.pool = []; }
+async function unetLoadFile(file) {
+  let bytes, classes = null, name = file.name;
+  try {
+    if (/\.zip$/i.test(file.name)) { const z = await JSZip.loadAsync(file); const on = Object.keys(z.files).find(n => /\.onnx$/i.test(n)); if (!on) throw new Error('no .onnx file in this zip'); bytes = new Uint8Array(await z.file(on).async('arraybuffer'));
+      const y = Object.keys(z.files).find(n => /bioimageio\.ya?ml$|rdf\.ya?ml$/i.test(n)); if (y) { const t = await z.file(y).async('string'), m = t.match(/id:\s*probabilities[\s\S]*?channel_names:\s*\n((?:\s*-\s*.+\n)+)/); if (m) classes = m[1].split('\n').map(l => l.replace(/^\s*-\s*/, '').trim()).filter(Boolean); const nm = t.match(/^name:\s*(.+)$/m); if (nm) name = nm[1].trim(); } }
+    else bytes = new Uint8Array(await file.arrayBuffer());
+    const m = IMC.parseOnnx(bytes); let info = null; try { info = m.meta && m.meta.imc_unet ? JSON.parse(m.meta.imc_unet) : null; } catch (e) { }
+    if (info && Array.isArray(info.classes) && info.classes.length) classes = info.classes.map(String); if (info && info.name) name = String(info.name);
+    if (!classes) classes = m.nOut === 7 ? KIT_CLASSES.slice() : Array.from({ length: m.nOut }, (_, i) => 'class ' + i);
+    if (classes.length !== m.nOut) classes = classes.slice(0, m.nOut);
+    UN.model = { name, file: file.name, bytes, classes, nOut: m.nOut, info, loadedAt: new Date().toISOString(), size: bytes.length }; dropPool();
+    await metaPut('unetModel', UN.model); toast('U-Net model loaded: ' + name); unetUi(); return true;
+  } catch (e) { toast('Cannot use this model: ' + (e.message || e)); return false; }
+}
+function unetCheck(s) { // null if the model fits the stack, else the reason
+  if (!UN.model) return 'No U-Net model loaded.'; const c = UN.model.classes.map(normName);
+  if (s.builtin) return UN.model.nOut === 7 && KIT_CLASSES.every((k, i) => c[i] === normName(k)) ? null : `The model has ${UN.model.nOut} classes (${UN.model.classes.join(', ')}); the sample-3 stack needs the 7 classes ${KIT_CLASSES.join(', ')}.`;
+  if (UN.model.nOut !== s.layers.length) return `The model has ${UN.model.nOut} classes (${UN.model.classes.join(', ')}) but the stack '${s.name}' has ${s.layers.length} layers.`;
+  const bad = s.layers.filter((l, i) => normName(l.name) !== c[i]); return bad.length ? `warn:Layer names differ from the model classes (${UN.model.classes.join(', ')}); the layers are matched by order.` : null;
+}
+function unetOk(s) { if (!UN.model) return false; const c = unetCheckAll(s); return !c || c.startsWith('warn:'); }
+function unetCheckAll(s) { const r = unetCheck(s), i = UN.model && UN.model.info; if (r && !r.startsWith('warn:')) return r; const w = [];
+  if (r) w.push(r.slice(5)); if (i && i.status === 'trial') w.push('Trial model: check every line before you trust it.'); return w.length ? 'warn:' + w.join(' ') : null; }
+function unetUi() {
+  if (UN.method === 'unet' && LIB.dir) unetFolderUi();
+  const m = UN.model, s = stack(), chk = m ? unetCheckAll(s) : null, inf = (m && m.info) || {};
+  $('detMethod').value = UN.method; $('unetBox').style.display = UN.method === 'unet' ? '' : 'none';
+  $('unetInfo').innerHTML = m ? `<b>${esc(m.name)}</b>${inf.status ? ` <span class="tag">${esc(String(inf.status))}</span>` : ''} · ${(m.size / 1e6).toFixed(1)} MB${inf.network ? ' · ' + esc(String(inf.network)) : ''}${inf.n_train ? ` · trained on ${inf.n_train} images` : ''}${'test_error_um' in inf ? ` · test error ${inf.test_error_um != null ? (+inf.test_error_um).toFixed(2) + ' µm' : 'not measured'} (detector ${inf.detector_error_um != null ? (+inf.detector_error_um).toFixed(2) + ' µm' : 'not measured'})` : ''} · ${m.nOut} classes: ${esc(m.classes.join(', '))}<br>${chk && !chk.startsWith('warn:') ? `<span class="est">${esc(chk)}</span>` : chk ? `<span class="est">${esc(chk.slice(5))}</span>` : 'Matches the current stack.'}` : 'No model yet: load the .onnx file (or the DeepImageJ .zip) exported by the training kit.';
+  $('unetRun').disabled = !m || (chk && !chk.startsWith('warn:')) || !cur(); const im = cur(); $('unetState').textContent = im && im.unetCorr ? `U-Net lines in use on this image (${esc(im.unetModel || 'model')}${im.unetSec ? `, ${im.unetSec} s` : ''}). Your corrections are applied on top.` : '';
+}
+async function runUnet(im) {
+  if (!UN.model) { toast('Load a U-Net model first'); return; } const s = stack(), chk = unetCheckAll(s); if (chk && !chk.startsWith('warn:')) { toast(chk); return; }
+  for (let t = 0; t < 300 && (im.busy || !im.res); t++) await sleep(200); if (!im.res) { toast('Detection must run first (scale needed)'); return; }
+  const inf = UN.model.info || {}, U = +inf.px_per_um > 0 ? +inf.px_per_um : 10, t0 = performance.now(), px = im.res.pxumOrig, sc = U / px, W = Math.max(16, Math.round(im.work.width * sc)), H = Math.max(16, Math.round(im.work.height * sc));
+  setState('U-Net: preparing…', true);
+  const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d', { willReadFrequently: true }); x.imageSmoothingQuality = 'high'; x.drawImage(im.work, 0, 0, W, H);
+  const d = x.getImageData(0, 0, W, H).data, img = new Float32Array(W * H * 3);
+  for (let ch = 0; ch < 3; ch++) { const hist = new Float64Array(256); for (let i = 0; i < W * H; i++) hist[d[4 * i + ch]]++; const q = p => { const tgt = p * (W * H - 1); let cum = 0; for (let v = 0; v < 256; v++) { if (cum + hist[v] > tgt) return v; cum += hist[v]; } return 255; };
+    const lo = q(0.01), hi = q(0.998), k = 1 / Math.max(hi - lo, 1e-6); for (let i = 0; i < W * H; i++) img[3 * i + ch] = (d[4 * i + ch] - lo) * k; }
+  const tile = 512, ov = 64, step = tile - 2 * ov, nc = UN.model.nOut, P = new Float32Array(nc * H * W), wsum = new Float32Array(H * W), jobs = [];
+  for (let y0 = 0; y0 < Math.max(1, H - 2 * ov); y0 += step) for (let x0 = 0; x0 < Math.max(1, W - 2 * ov); x0 += step) { const y1 = Math.min(H, y0 + tile), x1 = Math.min(W, x0 + tile); jobs.push([Math.max(0, y1 - tile), Math.max(0, x1 - tile), y1, x1]); }
+  const pool = await unetPool(); let doneN = 0;
+  await new Promise((resolve, reject) => { let next = 0, active = 0;
+    const launch = () => { while (active < pool.length && next < jobs.length) { const [ya, xa, y1, x1] = jobs[next++], th = y1 - ya, tw = x1 - xa, sub = new Float32Array(th * tw * 3);
+        for (let y = 0; y < th; y++) sub.set(img.subarray(((ya + y) * W + xa) * 3, ((ya + y) * W + x1) * 3), y * tw * 3);
+        const wk = pool.find(p => !p.busy); wk.busy = true; active++;
+        wk.call({ op: 'unetTile', buf: sub.buffer, w: tw, h: th }, [sub.buffer]).then(r => { const p = new Float32Array(r.buf);
+          for (let y = 0; y < th; y++) { const wy = Math.min(y + 1, th - y, ov); for (let xx = 0; xx < tw; xx++) { const wt = wy * Math.min(xx + 1, tw - xx, ov), gi = (ya + y) * W + xa + xx; wsum[gi] += wt; for (let k = 0; k < nc; k++) P[k * H * W + gi] += p[(k * th + y) * tw + xx] * wt; } }
+          wk.busy = false; active--; doneN++; setState(`U-Net: ${Math.round(doneN / jobs.length * 100)} %`, true); if (doneN === jobs.length) resolve(); else launch(); }, e => { wk.busy = false; reject(e); }); } };
+    launch(); }).catch(e => { toast('U-Net failed: ' + e.message); });
+  if (doneN !== jobs.length) { setState('U-Net failed', false, true); return; }
+  try {
+  for (let k = 0; k < nc; k++) for (let i = 0; i < H * W; i++) P[k * H * W + i] /= Math.max(wsum[i], 1e-6);
+  setState('U-Net: tracing lines…', true);
+  let maxUm = s.builtin ? [0, 12, 12, 45, 12, 12] : s.layers.map(l => Math.max(2, (l.maxUm || 10) * 1.5));
+  if (Array.isArray(inf.search_um) && inf.search_um.length >= nc - 1) maxUm = inf.search_um.map((v, k) => v == null || !(+v > 0) ? (k ? maxUm[k] : 0) : +v);
+  const L = (await call({ op: 'unetLines', buf: P.buffer, nc, h: H, w: W, u: U, maxUm }, [P.buffer])).lines; const uc = [], stepX = Math.max(1, Math.round(sc * 2));
+  L.forEach((ln, k) => { let b = k; if (s.builtin) { if (k === 4 && !im.res.aged) return; b = k === 4 ? 5 : k === 5 ? 4 : k; }
+    const xs = [], ys = []; for (let xq = 0; xq < W; xq += 1) { xs.push((xq + 0.5) / sc); ys.push(ln[xq] / sc); } uc.push({ boundary: b, xs, ys, guided: false, unet: true }); });
+  im.unetCorr = uc; im.unetModel = UN.model.name; im.unetSec = Math.round((performance.now() - t0) / 1000); setState(`U-Net done in ${im.unetSec} s`); analyse(im); unetUi();
+  } catch (e) { setState('U-Net failed: ' + e.message, false, true); }
+}
+// ---- training folder in the main folder (agreed layout: training/images, labels, previews, boundaries, meta)
+function dirAdapter(dir) { return { file: (path, data) => writeFile(dir, path, data) }; }
+async function trainDir(ask) { if (!LIB.dir || !(await dirOk(!!ask))) return null; try { return await LIB.dir.getDirectoryHandle('training', { create: true }); } catch (e) { return null; } }
+async function trainingSync(im) { // called after each save: validated → (re)write; unticked → meta says reviewed false
+  if (!im || !im.res || im.err || !LIB.dir) return; if (!im.reviewed && !im.wasReviewed) return; const t = await trainDir(false); if (!t) return;
+  try {
+    if (im.reviewed) { await trainingAdd(dirAdapter(t), im); im.wasReviewed = true; im.trainWritten = new Date().toISOString(); }
+    else { const id = trainId(im); try { const md = await t.getDirectoryHandle('meta'), fh = await md.getFileHandle(id + '.json'), j = JSON.parse(await (await fh.getFile()).text()); j.reviewed = false; j.validated_at = null; j.unvalidated_at = new Date().toISOString(); await writeFile(t, 'meta/' + id + '.json', JSON.stringify(j, null, 2)); } catch (e) { } im.wasReviewed = false; im.trainWritten = null; }
+  } catch (e) { toast('Could not write training/: ' + e.message); }
+  if (im === cur()) trainStateUi();
+}
+function trainStateUi() { const im = cur(), e = $('trainState'); if ($('valStack')) $('valStack').textContent = im ? short(stack().name) : '–'; if (!e) return; if (!im) { e.textContent = ''; return; }
+  e.innerHTML = im.toCheck ? `<span class="est">From ${esc(im.contributor || 'a contributor')}: check every line, then tick Validated.</span>` : !im.reviewed ? 'Not validated: not used for training.' : LIB.dir ? (im.trainWritten ? `Written to ${esc(LIB.dirName || 'main folder')}/training/ as ${esc(trainId(im))}.` : `Will be written to ${esc(LIB.dirName || 'main folder')}/training/.`) : 'Validated. Choose a main folder in Library to write it to training/ automatically, or use the zip.'; }
+async function writeValidatedFolder(items) { const t = await trainDir(true); if (!t) return false; let idx = TRAIN_HEAD, n = 0;
+  for (const r of items) { setState(`training/: ${r.name}…`, true); const im = await ensureOpen(r); if (!im) continue; im.reviewed = true; idx += await trainingAdd(dirAdapter(t), im); im.wasReviewed = true; im.trainWritten = new Date().toISOString(); n++; }
+  await writeFile(t, 'index.csv', idx); setState('Done'); toast(`${n} validated image${n > 1 ? 's' : ''} written to ${LIB.dirName}/training/`); return true; }
+// ---- models/ folder in the main folder
+async function folderModels() { if (!LIB.dir || !(await dirOk(false))) return []; try { const d = await LIB.dir.getDirectoryHandle('models'), out = []; for await (const [n, h] of d.entries()) if (h.kind === 'file' && /\.(onnx|zip)$/i.test(n)) out.push({ n, h }); return out.sort((a, b) => a.n.localeCompare(b.n)); } catch (e) { return []; } }
+async function unetFolderUi() { const L = await folderModels(), row = $('unetFolderRow'); UN.folderModels = L; row.style.display = L.length ? '' : 'none';
+  $('unetModels').innerHTML = L.map((m, i) => `<option value="${i}" ${UN.model && UN.model.file === m.n ? 'selected' : ''}>${esc('models/' + m.n)}</option>`).join(''); }
+// ---- contributor zip → library, "to check", never validated
+async function importContrib(file) {
+  let z; try { z = await JSZip.loadAsync(file); } catch (e) { toast('Not a zip file'); return; }
+  const metas = Object.keys(z.files).filter(n => /(^|\/)meta\/[^/]+\.json$/i.test(n)); if (!metas.length) { toast('No meta/*.json in this zip: is it a "Training data" zip?'); return; }
+  let added = 0, known = 0; const who = file.name.replace(/\.zip$/i, '');
+  for (const mp of metas) {
+    const root = mp.replace(/meta\/[^/]+$/i, ''); let meta; try { meta = JSON.parse(await z.file(mp).async('string')); } catch (e) { continue; }
+    const id = meta.id || mp.split('/').pop().replace(/\.json$/i, ''), ip = z.file(root + 'images/' + id + '.png'); if (!ip) continue;
+    setState(`Importing ${id}…`, true); const buf = await ip.async('arraybuffer'), sha1 = await sha1Of(buf), name = id + '.png';
+    if (await wkGet(sha1)) { known++; continue; }
+    const blob = new Blob([buf], { type: 'image/png' }), bmp = await createImageBitmap(blob), w = bmp.width, h = bmp.height;
+    const t = document.createElement('canvas'), k = 160 / Math.max(w, h); t.width = Math.round(w * k); t.height = Math.round(h * k); t.getContext('2d').drawImage(bmp, 0, 0, t.width, t.height);
+    let stackId = null, stackText = null; const bi = st.stacks.find(x => x.builtin && x.name === meta.stack);
+    if (bi || meta.aged_mode !== undefined) stackId = (bi || st.stacks.find(x => x.builtin)).id;
+    else { const same = st.stacks.find(x => x.name === meta.stack); const sf = z.file(root + 'meta/' + id + '.imcstack'); if (same) stackId = same.id; else if (sf) { stackText = await sf.async('string'); stackId = 'c' + sha1.slice(0, 10); } }
+    const builtin = !!(stackId && st.stacks.find(x => x.id === stackId && x.builtin)), corr = [], bf = z.file(root + 'boundaries/' + id + '.csv');
+    if (bf) { const rows = (await bf.async('string')).trim().split(/\r?\n/), nl = rows[0].split(',').length - 1, step = Math.max(1, Math.round(rows.length / 600)), ord = [0, 1, 2, 3, 5, 4];
+      for (let j = 0; j < nl; j++) { const xs = [], ys = []; for (let i = 1; i < rows.length; i += step) { const c = rows[i].split(','); const x = +c[0], y = +c[j + 1]; if (isFinite(x) && isFinite(y)) { xs.push(x); ys.push(y); } }
+        if (xs.length > 1) corr.push({ boundary: builtin ? (ord[j] ?? j) : j, xs, ys, guided: false, imported: true }); } }
+    const rec = { sha1, app: 'IMC layer studio', version: 2, appVersion: APP_VERSION, name, w, h, savedAt: new Date().toISOString(), rot: 0, barUm: 7.5, pxTyped: +meta.px_per_um > 0 ? +meta.px_per_um : 0, stackId, stackName: meta.stack || '', stackText,
+      params: null, corr, ann: [], measures: [], cond: meta.condition || '', tc: meta.test_condition || null, sample: meta.sample || '', reviewed: false, validatedAt: null, toCheck: true, contributor: who, slice: null, unetCorr: null, unetModel: null, results: null, thumb: t.toDataURL('image/jpeg', 0.7) };
+    await imgPut(sha1, name, 'image/png', new File([blob], name, { type: 'image/png' })); await wkPut(rec); added++;
+  }
+  setState('Done'); toast(`${added} image${added === 1 ? '' : 's'} added as "to check"` + (known ? `, ${known} already in the library` : '')); renderLibrary();
+}
+async function exportValidated() {
+  const items = (await libItems()).filter(r => r.reviewed); if (!items.length) { toast('No validated image yet: tick "Validated" in 4 Results'); return; }
+  if (LIB.dir && await writeValidatedFolder(items)) return;
+  setState('Training data…', true); const z = new JSZip(); let idx = TRAIN_HEAD, n = 0;
+  for (const r of items) { setState(`Training data: ${r.name}…`, true); const im = await ensureOpen(r); if (!im) continue; im.reviewed = true; idx += await trainingAdd(z, im); n++; }
+  z.file('index.csv', idx); const blob = await z.generateAsync({ type: 'blob' }); setState('Done');
+  const d = new Date(), stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  if (LIB.dir && await dirOk(true)) { try { const t = await LIB.dir.getDirectoryHandle('training', { create: true }); await writeFile(t, `validated_${stamp}.zip`, blob); toast(`${n} validated images saved in ${LIB.dirName}/training/validated_${stamp}.zip`); return; } catch (e) { } }
+  await saveFile(`IMC_training_validated_${stamp}.zip`, blob); toast(`${n} validated images exported`);
+}
+$('detMethod').onchange = e => { UN.method = e.target.value; LS.set('imc.method', UN.method); unetUi(); const im = cur(); if (!im) return; if (UN.method === 'unet') { if (!im.unetCorr && UN.model) runUnet(im); } else if (im.unetCorr) { im.unetCorr = null; analyse(im); } };
+$('unetLoad').onclick = () => $('unetIn').click(); $('unetIn').onchange = async e => { const f = e.target.files[0]; e.target.value = ''; if (f && await unetLoadFile(f) && UN.method === 'unet' && cur() && unetOk(stack())) runUnet(cur()); };
+$('unetRun').onclick = () => { const im = cur(); if (im) runUnet(im); };
+$('libTrain').onclick = exportValidated;
+$('libContrib').onclick = () => $('contribIn').click(); $('contribIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) importContrib(f); };
+$('unetUse').onclick = async () => { const m = (UN.folderModels || [])[+$('unetModels').value]; if (!m) return; const f = await m.h.getFile(); if (await unetLoadFile(f) && UN.method === 'unet' && cur() && unetOk(stack())) { const im = cur(); im.unetCorr = null; runUnet(im); } };
+metaGet('unetModel').then(m => { if (m && m.bytes) UN.model = m; unetUi(); });
+
+// ------------------------------------------------------------------ test condition
+const TC_KEYS = { T0: [], aged: ['temp', 'dur', 'durUnit'], cycling: ['tmin', 'tmax', 'cycles', 'dwell', 'ramp'], reflow: ['n', 'peak'], other: ['text'] };
+function tcSummary(tc) { if (!tc || !tc.type) return ''; const v = k => tc[k] !== '' && tc[k] != null;
+  if (tc.type === 'T0') return 'T0';
+  if (tc.type === 'aged') return 'aged' + (v('dur') ? ` ${tc.dur} ${tc.durUnit === 'd' ? 'd' : 'h'}` : '') + (v('temp') ? ` at ${tc.temp} °C` : '');
+  if (tc.type === 'cycling') return 'thermal cycling' + (v('tmin') || v('tmax') ? ` ${v('tmin') ? tc.tmin : '?'}/${v('tmax') ? tc.tmax : '?'} °C` : '') + (v('cycles') ? `, ${tc.cycles} cycles` : '') + (v('dwell') ? `, dwell ${tc.dwell} min` : '') + (v('ramp') ? `, ${tc.ramp} K/min` : '');
+  if (tc.type === 'reflow') return (v('n') ? `${tc.n} reflow${+tc.n === 1 ? '' : 's'}` : 'reflow') + (v('peak') ? `, peak ${tc.peak} °C` : '');
+  return tc.text || 'other'; }
+function tcLevel(tc) { // the level that usually varies in a series: [value, axis name, unit, short label]
+  if (!tc || !tc.type) return null; const n = k => tc[k] === '' || tc[k] == null ? NaN : +tc[k];
+  if (tc.type === 'T0') return [0, null, null, 'T0'];
+  if (tc.type === 'aged') { const d = n('dur'); return isNaN(d) ? null : [d, 'Ageing time' + (isNaN(n('temp')) ? '' : ` at ${tc.temp} °C`), tc.durUnit === 'd' ? 'days' : 'h', `${d} ${tc.durUnit === 'd' ? 'd' : 'h'}`]; }
+  if (tc.type === 'cycling') { const c = n('cycles'); return isNaN(c) ? null : [c, 'Number of thermal cycles', 'cycles', `${c} cyc`]; }
+  if (tc.type === 'reflow') { const r = n('n'); return isNaN(r) ? null : [r, 'Number of reflows', '', 'R' + r]; }
+  return null; }
+function tcUi() { const im = cur(), tc = (im && im.tc) || { type: '' }; $('tcType').value = tc.type || ''; $('tcType').disabled = !im;
+  document.querySelectorAll('.tcf [data-tc]').forEach(l => { l.style.display = l.dataset.tc === tc.type ? '' : 'none'; const i = l.querySelector('[data-k]'); });
+  document.querySelectorAll('.tcf [data-k]').forEach(i => { const k = i.dataset.k; i.value = tc[k] ?? (k === 'durUnit' ? 'h' : ''); i.disabled = !im; });
+  const r = im && im.res, warn = r && r.kind === 'builtin' && tc.type && (tc.type === 'T0' ? r.aged : (tc.type === 'aged' || tc.type === 'cycling') ? !r.aged : false);
+  $('tcInfo').innerHTML = warn ? `<span class="est">The detector found this image ${r.aged ? 'aged (Cu3Sn + Cu6Sn5)' : 'as made (one Cu-Sn layer)'}. If that is wrong, set "Sample" below; this field does not change the detection.</span>` : 'Saved with the image; used in Library, training data and Compile. It never changes the measurements.'; }
+function tcChanged() { const im = cur(); if (!im) return; const type = $('tcType').value, tc = { type };
+  for (const k of TC_KEYS[type] || []) { const i = document.querySelector(`.tcf [data-k="${k}"]`); tc[k] = i.type === 'number' ? (i.value === '' ? '' : +i.value) : i.value; }
+  if (type === 'aged' && !tc.durUnit) tc.durUnit = 'h'; const old = tcSummary(im.tc); im.tc = type ? tc : null;
+  if (!im.cond || im.cond === old) { im.cond = tcSummary(im.tc); $('cond').value = im.cond; } tcUi(); wkSave(im); }
+$('tcType').onchange = tcChanged; document.querySelectorAll('.tcf [data-k]').forEach(i => i.addEventListener('change', tcChanged));
+
 // ------------------------------------------------------------------ start
+{ const v = APP_VERSION, d = APP_DATE, dd = d ? new Date(d + 'T12:00:00') : null;
+  $('appVer').textContent = (v ? 'v' + v : '') + (dd && !isNaN(dd) ? ' · ' + dd.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : ''); }
 for (const [id, k] of [['vB', 'B'], ['vC', 'C'], ['vS', 'S']]) { $(id).value = st.view[k]; $(id).nextElementSibling.textContent = st.view[k]; }
 $('lineW').value = st.view.lineW; $('lineWOut').textContent = st.view.lineW; $('nums').checked = st.view.nums;
 for (let i = 0; i < 4; i++) { $('fc' + i).value = st.view.fc[i]; $('fc' + i).nextElementSibling.textContent = st.view.fc[i]; }

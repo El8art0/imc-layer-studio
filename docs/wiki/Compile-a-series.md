@@ -9,7 +9,7 @@ The **Compile** tab makes one report from several processed images, for example 
 1. Open the images of the series and check the lines of each one. Images already in the library can be used too.
 2. In **Compile**, type the report title, the series variable, such as "Number of reflows", and its unit if it has one.
 3. Under **Slices**, tick the images. **Tick all open images** selects them in one click.
-4. For each image, type a label such as "R10", its value such as 10, and its context: sample, condition, remarks.
+4. For each image, check or type a label such as "R10", its value such as 10, and its context: sample, condition, remarks. If you set a [test condition](Set-up), they are already filled in.
 5. Choose the **Layer for the trend**. The chart shows the trend as you type.
 6. If you like, write your summary, discussion and conclusion. You can also write them later in Word.
 7. Click **Build the report**.
@@ -43,7 +43,7 @@ With a [main folder](Library-and-saved-work), the report goes to `compilations/<
 
 **Series CSV** downloads only the table.
 
-> With a main folder, building again on the same day with the same title replaces the files. If you have edited the Word file, rename it first.
+A new report never replaces an earlier one. If you build again on the same day with the same title, its folder ends in `_2`, then `_3`.
 
 ## Reading the fits
 

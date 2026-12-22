@@ -36,7 +36,17 @@ After you restart the browser, you may have to click **Reconnect folder** to all
 
 If you rename an image and open it again, the app keeps using its existing folder, under the first name.
 
-Series reports go to a `compilations/` folder next to the image folders: see [Compile a series](Compile-a-series).
+The main folder can also hold:
+
+| Folder | Contents |
+|---|---|
+| `compilations/` | [Series reports](Compile-a-series) |
+| `training/` | [Validated images](Training-data) and their layers |
+| `models/` | [U-Net models](U-Net-detection) you put there yourself. The app only reads them |
+
+## Newer versions open older work
+
+Each new version opens what the earlier ones saved or exported: saved work, main folders, stacks, settings, annotations and training data. This is tested before every release. The other way round is not guaranteed: an older version may not know what a newer one saved.
 
 ## Copy your work to another PC
 

@@ -48,6 +48,7 @@ async function newContext() {
 async function start(context, path, r) {
   const p = await context.newPage(); p.setDefaultTimeout(30000);
   p.on('pageerror', e => r.check('no error in the page', false, e.message));
+  p.on('dialog', d => d.accept());
   await p.goto(url + path, { waitUntil: 'load' }); return p;
 }
 const tab = (p, t) => p.click(`#tabs [data-tab=${t}]`);
@@ -55,9 +56,10 @@ const measured = async p => { await p.waitForFunction(() => /\d\.\d\d/.test(docu
 const values = p => p.$$eval('#rt tbody tr', rows => rows.map(r => r.innerText.replace(/\s+/g, ' ').trim()));
 const stackName = p => p.$eval('#stackSel', s => s.selectedOptions[0].textContent);
 const stored = (p, key) => p.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
-async function work(p) { // what the user sees of the work on the open image
+async function work(p, has) { // what the user sees of the work on the open image
   return { values: await values(p), stack: await stackName(p), corrections: /(\d+|no) correction/.exec(await p.innerText('#resMeta'))[1],
-    annotations: await p.textContent('#annCount'), condition: await p.inputValue('#cond'), validated: await p.isChecked('#reviewed') };
+    annotations: await p.textContent('#annCount'), condition: await p.inputValue('#cond'), validated: await p.isChecked('#reviewed'),
+    ...(has.condition ? { test: await p.$$eval('#tcType, [data-tc=reflow] [data-k]', e => e.map(x => x.value)), sample: await p.inputValue('#sample') } : {}) };
 }
 async function download(p, button, dir) {
   const [d] = await Promise.all([p.waitForEvent('download'), p.click(button)]); const path = join(dir, d.suggestedFilename()); await d.saveAs(path); return path;
@@ -76,7 +78,7 @@ async function openFromLibrary(p) { await tab(p, 'lib'); await p.locator('.lib',
 
 // ---- 1. an old version makes the work
 async function makeWork(p, dir) {
-  const has = { library: await p.locator('#tab-lib').count() > 0, compile: await p.locator('#tab-comp').count() > 0 };
+  const has = { library: await p.locator('#tab-lib').count() > 0, compile: await p.locator('#tab-comp').count() > 0, condition: await p.locator('#tcType').count() > 0 };
   const stackFile = join(dir, 'to_import.imcstack'), s = IMC.stackReflow(); s.name = STACK; writeFileSync(stackFile, IMC.stackToText(s)); await addStack(p, stackFile);
   if (has.library) { await tab(p, 'lib'); await p.click('#libChoose'); }
   await p.setInputFiles('#fileIn', IMAGE); await measured(p);
@@ -86,6 +88,7 @@ async function makeWork(p, dir) {
   for (const x of [.3, .4, .5]) { await p.mouse.click(...at(x, .6)); await p.waitForTimeout(350); }
   await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.click('#asDrawnBtn'); await p.waitForTimeout(500); await measured(p);
   await p.click('#annBtn'); await p.click('#annSeg [data-t=a-bar]'); await p.mouse.click(...at(.7, .8));
+  if (has.condition) { await tab(p, 'setup'); await p.selectOption('#tcType', 'reflow'); await p.fill('[data-k=n]', '10'); await p.fill('[data-k=peak]', '260'); await p.locator('[data-k=peak]').blur(); await tab(p, 'save'); await p.fill('#sample', 'sample A'); await p.locator('#sample').blur(); }
   await tab(p, 'save'); await p.fill('#cond', CONDITION); await p.locator('#cond').blur(); await p.check('#reviewed');
   if (has.compile) { await tab(p, 'comp'); await p.waitForSelector('.cps'); await p.fill('#cp_title', NOTE); await p.click('#cpAllOpen'); await p.waitForTimeout(400);
     await p.fill('.cps [data-f=label]', 'R10'); await p.fill('.cps [data-f=x]', '10'); await p.fill('.cps [data-f=notes]', NOTE); await p.locator('.cps [data-f=notes]').blur(); }
@@ -94,7 +97,7 @@ async function makeWork(p, dir) {
   files.stack = await download(p, '#saveStack', dir); files.settings = await download(p, '#saveSet', dir); files.training = await download(p, '#trainBtn', dir);
   files.annotations = await download(p, '#annSave', dir);
   if (has.library) { files.work = await download(p, '#wkExport', dir); await p.click('#saveAll'); await p.waitForTimeout(3000); }
-  return { has, files, before: await work(p), main: has.library ? await readMain(p) : null };
+  return { has, files, before: await work(p, has), main: has.library ? await readMain(p) : null };
 }
 
 // ---- 2. the app in dist/ opens it
@@ -106,20 +109,20 @@ async function openWork(tag, old, r) {
   await r.step(`${tag}: same browser, after the update`, async () => {
     const p = await start(old.context, 'new', r);
     same('chosen stack', await stackName(p), STACK); same('line width', await p.inputValue('#lineW'), '3');
-    if (has.library) { await openFromLibrary(p); same('work restored from the library', await work(p), before); }
+    if (has.library) { await openFromLibrary(p); same('work restored from the library', await work(p, has), before); }
     if (has.compile) { await sliceKept(p); same('report title', await p.inputValue('#cp_title'), NOTE); }
   });
   if (has.library) {
     await r.step(`${tag}: new browser, old main folder`, () => fresh(async p => {
       await writeMain(p, old.main); await tab(p, 'lib'); await p.click('#libChoose'); await p.waitForSelector('.lib');
-      await openFromLibrary(p); same('work restored from the folder', await work(p), before); if (has.compile) await sliceKept(p);
+      await openFromLibrary(p); same('work restored from the folder', await work(p, has), before); if (has.compile) await sliceKept(p);
       await p.waitForTimeout(1500); const now = await readMain(p), images = o => [...new Set(Object.keys(o).map(k => k.split('/')[0]))].filter(k => k.startsWith('reflow_10')).sort();
       same('no second folder for the image', images(now), images(old.main));
       same('no old file removed', Object.keys(old.main).filter(k => !(k in now)), []);
     }));
     await r.step(`${tag}: new browser, old .imcwork file`, () => fresh(async p => {
       await p.setInputFiles('#wkIn', files.work); await p.waitForTimeout(800);
-      await p.setInputFiles('#fileIn', IMAGE); await measured(p); same('work restored from the file', await work(p), before);
+      await p.setInputFiles('#fileIn', IMAGE); await measured(p); same('work restored from the file', await work(p, has), before);
     }));
   }
   await r.step(`${tag}: new browser, old exported files`, () => fresh(async p => {
@@ -132,6 +135,12 @@ async function openWork(tag, old, r) {
     await p.locator('#cmSnap').setChecked(false); await p.setInputFiles('#cmIn', map); await p.waitForTimeout(500); await measured(p);
     const num = v => v.map(x => +/(\d+\.\d+)/.exec(x)[1]), a = num(await values(p)), b = num(before.values);
     check('training class map gives the same thicknesses (0.05 µm)', a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 0.05), `${a} instead of ${b}`);
+  }));
+  await r.step(`${tag}: new browser, old training zip from another person`, () => fresh(async p => {
+    await p.setInputFiles('#contribIn', files.training); await openFromLibrary(p); const now = await work(p, {});
+    const num = v => v.map(x => +/(\d+\.\d+)/.exec(x)[1]), a = num(now.values), b = num(before.values);
+    check('same thicknesses (0.05 µm)', a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 0.05), `${a} instead of ${b}`);
+    same('condition', now.condition, before.condition); same('not validated yet', now.validated, false);
   }));
 }
 
