@@ -45,4 +45,4 @@ La CI GitHub Actions lance les tests et `check` sur chaque PR.
 
 `CHANGELOG.md` suit [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Une version = un tag `vX.Y.Z`
 posé sur `main` quand Nicolas le décide, après avoir mis le même numéro dans `package.json` et `CHANGELOG.md`.
-Le tag lance `.github/workflows/release.yml`, qui publie la release avec `IMC_layer_studio.zip`.
+Nicolas publie la release sur GitHub ; `.github/workflows/release.yml` y ajoute alors `IMC_layer_studio.zip`.
