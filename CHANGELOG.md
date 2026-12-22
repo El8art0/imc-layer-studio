@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
+### Added
+- Procedure and checks to release a U-Net model on its own, without a new version of the app.
+
 ## [0.5.0] - 2026-12-22
 
 ### Added
@@ -18,6 +21,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 ### Changed
 - A new series report never overwrites an earlier one: the next one of the day ends in `_2`.
 - The Annotate button is easier to see.
+- The sample images are a separate download with its own version, the sample pack v1. The app zip is now very small.
 - The release zip has the version in its name, for example `IMC_layer_studio_v0.5.0.zip`.
 
 ## [0.4.0] - 2026-12-22

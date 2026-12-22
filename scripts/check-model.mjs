@@ -1,0 +1,62 @@
+// Checks a U-Net model before it is published, and writes its card (the text of the release page).
+// Usage: node scripts/check-model.mjs <folder> <tag> [out folder]     tag: model-<stack>-vN, such as model-sample3-v1
+// The folder holds one .onnx file, and the .imcstack file of its layers unless it uses the built-in sample 3 stack.
+import { readFileSync, readdirSync, writeFileSync, copyFileSync, mkdirSync } from 'node:fs';
+import { createHash } from 'node:crypto';
+import { createRequire } from 'node:module';
+import { join } from 'node:path';
+
+const IMC = createRequire(import.meta.url)('../app/core.js');
+const SAMPLE3 = ['Al2O3', 'Ni', 'Ni_side_IMC', 'Sn_rich_alloy', 'Cu6Sn5', 'Cu3Sn', 'Cu'];
+// Everything a published model may say about itself. Anything else is refused, so that no image or sample name gets out.
+const ALLOWED = ['format', 'name', 'status', 'network', 'classes', 'px_per_um', 'stack', 'n_train', 'n_test', 'test_error_um', 'detector_error_um', 'created', 'licence'];
+
+export function checkModel(bytes, stackText, tag) {
+  const errors = [], need = (ok, text) => { if (!ok) errors.push(text); }, norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
+  need(/^model-[a-z0-9]+(-[a-z0-9]+)*-v[1-9]\d*$/.test(tag), `the tag "${tag}" is not like model-sample3-v1`);
+  let model; try { model = IMC.parseOnnx(new Uint8Array(bytes)); } catch (e) { return { errors: [...errors, 'the app cannot read this model: ' + e.message] }; }
+  const extra = Object.keys(model.meta).filter(k => k !== 'imc_unet'); need(!extra.length, 'extra metadata in the file: ' + extra.join(', '));
+  let info = null; try { info = JSON.parse(model.meta.imc_unet); } catch { /* reported below */ }
+  if (!info || typeof info !== 'object') return { errors: [...errors, 'the model does not describe itself (imc_unet metadata)'] };
+  const unknown = Object.keys(info).filter(k => !ALLOWED.includes(k)); need(!unknown.length, 'fields that must not be published: ' + unknown.join(', '));
+  const hit = Buffer.from(bytes).toString('latin1').match(/[\w-]{3,}\.(png|jpe?g|tiff?|bmp)\b|[A-Z]:\\\w{2,}|\/(home|Users|mnt)\/\w{2,}/i); need(!hit, `an image name or a folder is written in the file: ${hit && hit[0]}`);
+  const classes = Array.isArray(info.classes) ? info.classes : []; need(classes.length === model.nOut, `${classes.length} class names for ${model.nOut} classes`);
+  if (stackText) { const layers = IMC.parseStack(stackText).layers; need(layers.length === classes.length && layers.every((l, i) => norm(l.name) === norm(classes[i])), 'the layers of the .imcstack file are not the classes of the model'); }
+  else need(classes.length === 7 && SAMPLE3.every((c, i) => norm(c) === norm(classes[i])), 'the .imcstack file is missing (only the sample 3 stack is built in)');
+  need(info.status !== 'trial', 'the model is marked as a trial');
+  need(+info.px_per_um > 0, 'the scale (px_per_um) is missing'); need(+info.n_train > 0, 'the number of training images (n_train) is missing');
+  need(+info.n_test >= 3, 'fewer than 3 test images (n_test)');
+  const e = info.test_error_um, d = info.detector_error_um, number = x => typeof x === 'number' && isFinite(x);
+  need(number(e) && number(d) && e < d, `the error (${e} µm) is not lower than that of the automatic detection (${d} µm)`);
+  return { errors, info, model };
+}
+
+export function card(info, tag, file, sha256, stackFile) {
+  const um = x => x.toFixed(2) + ' µm';
+  return `A U-Net model for [IMC layer studio](https://github.com/El8art0/imc-layer-studio/releases/latest) 0.5.0 or later. This is not a new version of the app.
+
+| | |
+|---|---|
+| Layers, top to bottom | ${info.classes.join(', ')} |
+| Error on images it has never seen | **${um(info.test_error_um)}** (automatic detection: ${um(info.detector_error_um)}) |
+| Images | ${info.n_train} for training, ${info.n_test} for the test |
+| Scale | ${info.px_per_um} px/µm (the app resizes your image by itself) |${info.network ? `\n| Network | ${info.network} |` : ''}
+
+**Use it**: under **Assets**, download \`${file}\`${stackFile ? ` and \`${stackFile}\` (import it as a layer stack in **1 Set up**)` : ''}. Put the model in the \`models\` folder of your main folder, or load it in **1 Set up** with **Detection method: U-Net model**. See [U-Net detection](https://github.com/El8art0/imc-layer-studio/wiki/U-Net-detection).
+
+Check every line: the error above was measured on a few images, and yours may differ.
+
+SHA-256 of the model: \`${sha256}\`
+`;
+}
+
+if (process.argv[1] && process.argv[1].endsWith('check-model.mjs')) {
+  const [folder, tag, out] = process.argv.slice(2); if (!folder || !tag) { console.error('Usage: node scripts/check-model.mjs <folder> <tag> [out folder]'); process.exit(2); }
+  const files = readdirSync(folder), onnx = files.filter(f => f.endsWith('.onnx')), stacks = files.filter(f => f.endsWith('.imcstack'));
+  if (onnx.length !== 1 || stacks.length > 1) { console.error('The folder must hold one .onnx file and at most one .imcstack file.'); process.exit(1); }
+  const bytes = readFileSync(join(folder, onnx[0])), { errors, info } = checkModel(bytes, stacks[0] && readFileSync(join(folder, stacks[0]), 'utf8'), tag);
+  if (errors.length) { console.error('This model cannot be published:\n- ' + errors.join('\n- ')); process.exit(1); }
+  const base = 'IMC_' + tag.replace(/-/g, '_'), stackFile = stacks[0] && base + '.imcstack', text = card(info, tag, base + '.onnx', createHash('sha256').update(bytes).digest('hex'), stackFile);
+  if (out) { mkdirSync(out, { recursive: true }); copyFileSync(join(folder, onnx[0]), join(out, base + '.onnx')); if (stackFile) copyFileSync(join(folder, stacks[0]), join(out, stackFile)); writeFileSync(join(out, 'card.md'), text); }
+  console.log(text);
+}

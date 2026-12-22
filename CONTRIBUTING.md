@@ -67,3 +67,26 @@ The user guide is written in `docs/wiki/`. Edit it there, not on the wiki itself
 made when Nicolas decides, once `package.json` and `CHANGELOG.md` have the same number
 with the version and date set in `app/index.html` (`imc-version`, `imc-release-date`), and the version added to `HISTORY` in `scripts/build-maps.mjs` (`npm run check` fails otherwise).
 Nicolas publishes the release on GitHub; `.github/workflows/release.yml` then adds `IMC_layer_studio_vX.Y.Z.zip` to it.
+
+## Sample pack
+
+The images of `samples/` are released apart from the app, as `samples-vN`. To make a new version, change the images and the
+version in the title of `samples/README.md`. When Nicolas agrees to publish these images, publish a release with the tag
+`samples-vN` and the label **None** instead of **Latest**. `.github/workflows/samples.yml` adds the zip.
+Then update the links to the pack in `README.md`, `samples/README.md`, `release/README.txt` and `docs/wiki/`.
+
+## Models
+
+A trained U-Net can be released on its own, without a new version of the app. Its tag is `model-<stack>-vN`, for example
+`model-sample3-v1`. The images used for training are never published.
+
+1. **Prepare**: a folder with one `.onnx` file, and the `.imcstack` file of its layers unless it uses the built-in sample 3 stack.
+2. **Check**: `node scripts/check-model.mjs <folder> <tag>`. The model must open in the app, beat the automatic detection on at
+   least 3 images it has never seen, and carry no image name, sample name or folder. The command prints the card.
+3. **Upload**: from `main`, create the branch `model-upload/<tag>` with the files in `model/`. GitHub Actions checks them again.
+   Never merge this branch: the model would stay in the git history.
+4. **Publish**: only when Nicolas agrees. The release has the same tag, `main` as target, the card as text, and the label
+   **None** instead of **Latest**. `.github/workflows/model.yml` adds the files, deletes the branch, and makes sure that
+   the latest release is still the app.
+
+A published model is never replaced: a better one gets the next number.

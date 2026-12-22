@@ -105,7 +105,7 @@
 <path d="M579 921 H608" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
 <rect x="894" y="884" width="258" height="74" rx="10" fill="#1d1f24"/>
 <text x="908" y="912" font-size="18" fill="#ffffff" font-weight="700" font-family="Consolas, 'SF Mono', Menlo, monospace">package-release.mjs</text>
-<text x="908" y="936" font-size="16" fill="#c9ccd2">adds samples and folders</text>
+<text x="908" y="936" font-size="16" fill="#c9ccd2">adds folders, sample pack</text>
 <path d="M861 921 H890" fill="none" stroke="#8b9099" stroke-width="2.5" marker-end="url(#a)"/>
 </g>
 </svg>

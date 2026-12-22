@@ -3,11 +3,12 @@ IMC layer studio @VERSION@
 
 1. Unzip everything (right-click > Extract All), for example into Documents.
 2. Double-click IMC_layer_studio_offline.html. It opens in Chrome or Edge, without internet.
-3. Click "Open micrographs" and choose an image from samples\ to try it.
+3. Click "Open micrographs" and choose an image.
+   To try the app, download the sample pack: 9 micrographs with their expected values.
+   https://github.com/El8art0/imc-layer-studio/releases/tag/samples-v1
 
 Folders
 -------
-samples\            9 sample micrographs. Expected values: samples\README.txt
 exports\            A place to keep your work:
   images\             one folder per image, filled in by the app (see below)
   series\             series table (IMC_series.csv)
@@ -30,4 +31,4 @@ move them here afterwards.
 Your images stay on your PC. Nothing is uploaded.
 User guide:    https://github.com/El8art0/imc-layer-studio/wiki
 New versions:  https://github.com/El8art0/imc-layer-studio/releases
-MIT license (LICENSE.txt), code and images.
+MIT license (LICENSE.txt).

@@ -63,4 +63,4 @@ A new version must open everything made by the earlier ones. `npm run compat` ch
 
 ## From the source to the download
 
-`npm run build` puts the files of `app/` and JSZip into one HTML file, in `dist/`. For a release, `scripts/package-release.mjs` adds the samples and the `exports` folders, and GitHub attaches the zip. The two maps are drawn by `npm run maps`.
+`npm run build` puts the files of `app/` and JSZip into one HTML file, in `dist/`. For a release, `scripts/package-release.mjs` adds the `exports` folders and prepares the separate sample pack, and GitHub attaches the zip. The two maps are drawn by `npm run maps`.

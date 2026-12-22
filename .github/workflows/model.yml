@@ -1,0 +1,47 @@
+name: Model
+
+# Releases of a U-Net model alone (tags model-<stack>-vN). See "Models" in CONTRIBUTING.md.
+# The model waits on a temporary branch model-upload/<tag>. It is checked there, then again when the release is published;
+# it is then added to the release and the temporary branch is deleted, so that the file never stays in the git history.
+on:
+  push:
+    branches: ["model-upload/**"]
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  model:
+    name: Model
+    if: github.event_name == 'push' || startsWith(github.event.release.tag_name, 'model-')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      EVENT_TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          ref: main
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: The app stays the latest release
+        if: github.event_name == 'release'
+        run: |
+          app=$(gh release list --limit 100 --exclude-drafts --exclude-pre-releases --json tagName --jq '[.[].tagName | select(test("^v[0-9]"))][0]')
+          gh release edit "$app" --latest
+      - name: Check the model and write its card
+        run: |
+          tag="${EVENT_TAG:-${GITHUB_REF_NAME#model-upload/}}"
+          git fetch --depth 1 origin "refs/heads/model-upload/$tag"
+          mkdir in && git archive FETCH_HEAD:model | tar -x -C in
+          node scripts/check-model.mjs in "$tag" out | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Add to the release
+        if: github.event_name == 'release'
+        run: |
+          rm out/card.md
+          gh release upload "$EVENT_TAG" out/* --clobber
+          git push origin --delete "refs/heads/model-upload/$EVENT_TAG"

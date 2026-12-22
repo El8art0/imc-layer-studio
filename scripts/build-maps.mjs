@@ -109,7 +109,7 @@ function codeMap() {
 
   // build
   zone(30, 836, 1140, 142, 'From the source to the download', TOOL);
-  [['app/ + vendor/', ['source files and JSZip'], 246], ['build-offline.mjs', ['puts all in one file'], 246], ['dist/', ['one offline HTML file'], 246], ['package-release.mjs', ['adds samples and folders'], 258]]
+  [['app/ + vendor/', ['source files and JSZip'], 246], ['build-offline.mjs', ['puts all in one file'], 246], ['dist/', ['one offline HTML file'], 246], ['package-release.mjs', ['adds folders, sample pack'], 258]]
     .reduce((x, [n, l, w], i) => { file(x, 884, w, 74, n, l); if (i) out.push(arrow(`M${x - 33} 921 H${x - 4}`)); return x + w + 36; }, 48);
   return page(1200, 1002, `Map of the code of IMC layer studio ${version}: page, worker, storage and build`, out);
 }

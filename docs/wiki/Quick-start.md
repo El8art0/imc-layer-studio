@@ -1,9 +1,9 @@
 # Quick start
 
-This uses a sample image, so you can compare your result with the expected values.
+This uses a sample image, so you can compare your result with the expected values. First download and unzip the [sample pack](https://github.com/El8art0/imc-layer-studio/releases/tag/samples-v1).
 
 1. Open `IMC_layer_studio_offline.html` and click **Open micrographs**.
-2. Choose `samples/sample3_aged_150d_125C.jpg`. Detection starts at once.
+2. Choose `sample3_aged_150d_125C.jpg`. Detection starts at once.
 3. Read the table at the top right. You should see about 4.32 µm of Cu₆Sn₅ and 1.33 µm of Cu₃Sn.
 4. In **1 Set up**, check the scale: 19.60 px/µm.
 5. Click **Level automatically**. The layers become horizontal and the values change slightly.

@@ -1,0 +1,35 @@
+name: Sample pack
+
+# When a samples-vN release is published, builds the zip of samples/ and adds it to the release.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write
+
+jobs:
+  zip:
+    name: Sample pack zip
+    if: startsWith(github.event.release.tag_name, 'samples-v')
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+      GH_TOKEN: ${{ github.token }}
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: The app stays the latest release
+        run: |
+          app=$(gh release list --limit 100 --exclude-drafts --exclude-pre-releases --json tagName --jq '[.[].tagName | select(test("^v[0-9]"))][0]')
+          gh release edit "$app" --latest
+      - name: Zip
+        run: |
+          node scripts/package-release.mjs
+          test "$TAG" = "samples-$(cat build/samples_version)"
+          cd build && zip -qr "IMC_layer_studio_samples_${TAG#samples-}.zip" IMC_layer_studio_samples
+      - name: Add to the release
+        run: gh release upload "$TAG" "build/IMC_layer_studio_samples_${TAG#samples-}.zip" --clobber

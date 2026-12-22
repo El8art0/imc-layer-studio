@@ -4,7 +4,7 @@ name: Release
 on:
   release:
     types: [published]
-  # By hand, when the zip of a published release is missing: the app comes from the tag, the check from main.
+  # By hand, to build the zip of a published release again: the app comes from the tag, the check and the packing from main.
   workflow_dispatch:
     inputs:
       tag:
@@ -17,6 +17,7 @@ permissions:
 jobs:
   zip:
     name: Release zip
+    if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')   # models: see model.yml
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
@@ -29,9 +30,9 @@ jobs:
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
-      - name: Take the compatibility check from main
+      - name: Take the check and the packing from main
         if: github.event_name == 'workflow_dispatch'
-        run: git checkout origin/main -- scripts/compat.mjs
+        run: git checkout origin/main -- scripts/compat.mjs scripts/package-release.mjs release samples/README.md
       - name: The tag matches package.json
         run: test "$TAG" = "v$(node -p "require('./package.json').version")"
       - run: npm run check
