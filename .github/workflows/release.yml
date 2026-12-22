@@ -4,6 +4,12 @@ name: Release
 on:
   release:
     types: [published]
+  # By hand, when the zip of a published release is missing: the app comes from the tag, the check from main.
+  workflow_dispatch:
+    inputs:
+      tag:
+        description: "Tag of the release, such as v0.5.0"
+        required: true
 
 permissions:
   contents: write
@@ -14,14 +20,18 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 10
     env:
-      TAG: ${{ github.event.release.tag_name }}
+      TAG: ${{ github.event.release.tag_name || inputs.tag }}
     steps:
       - uses: actions/checkout@v5
         with:
           fetch-depth: 0
+          ref: refs/tags/${{ github.event.release.tag_name || inputs.tag }}
       - uses: actions/setup-node@v5
         with:
           node-version: "22"
+      - name: Take the compatibility check from main
+        if: github.event_name == 'workflow_dispatch'
+        run: git checkout origin/main -- scripts/compat.mjs
       - name: The tag matches package.json
         run: test "$TAG" = "v$(node -p "require('./package.json').version")"
       - run: npm run check

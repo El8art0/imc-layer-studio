@@ -22,6 +22,8 @@ const IMAGE = join(root, 'samples', 'reflow_10.png'), NAME = 'reflow_10.png';
 const STACK = 'Compatibility stack', NOTE = 'compat note', CONDITION = 'compat condition';
 const tags = git('tag', '--list', 'v*', '--sort=v:refname').split('\n').filter(t => /^v\d+\.\d+\.\d+$/.test(t) && t !== 'v0.1.0');
 if (!tags.includes('v0.3.0') || !tags.includes('v0.4.0')) throw new Error('Git tags are missing: run "git fetch --tags" first');
+// The version being prepared is checked against its own work too, so that a problem shows before it is published, not after.
+const next = 'v' + JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version; if (!tags.includes(next)) tags.push(next);
 
 const pages = { '/new': readFileSync(appFile, 'utf8') };   // same origin, so the browser storage is shared as in real use
 const server = createServer((q, s) => { s.setHeader('content-type', 'text/html; charset=utf-8'); s.end(pages[q.url] || ''); });
@@ -74,7 +76,7 @@ const writeMain = (p, files) => p.evaluate(async files => {
   for (const [path, data] of Object.entries(files)) { const parts = path.split('/'); let d = main; for (const x of parts.slice(0, -1)) d = await d.getDirectoryHandle(x, { create: true });
     const w = await (await d.getFileHandle(parts.at(-1), { create: true })).createWritable(); await w.write(Uint8Array.from(atob(data), c => c.charCodeAt(0))); await w.close(); }
 }, files);
-async function openFromLibrary(p) { await tab(p, 'lib'); await p.locator('.lib', { hasText: NAME }).locator('[data-a=open]').click(); await measured(p); }
+async function openFromLibrary(p, name = NAME) { await tab(p, 'lib'); await p.locator('.lib', { hasText: name }).locator('[data-a=open]').click(); await measured(p); }
 
 // ---- 1. an old version makes the work
 async function makeWork(p, dir) {
@@ -137,7 +139,7 @@ async function openWork(tag, old, r) {
     check('training class map gives the same thicknesses (0.05 µm)', a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 0.05), `${a} instead of ${b}`);
   }));
   await r.step(`${tag}: new browser, old training zip from another person`, () => fresh(async p => {
-    await p.setInputFiles('#contribIn', files.training); await openFromLibrary(p); const now = await work(p, {});
+    await p.setInputFiles('#contribIn', files.training); await openFromLibrary(p, /reflow_10(_[0-9a-f]{8})?\.png/); const now = await work(p, {});
     const num = v => v.map(x => +/(\d+\.\d+)/.exec(x)[1]), a = num(now.values), b = num(before.values);
     check('same thicknesses (0.05 µm)', a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 0.05), `${a} instead of ${b}`);
     same('condition', now.condition, before.condition); same('not validated yet', now.validated, false);
@@ -147,7 +149,7 @@ async function openWork(tag, old, r) {
 const keep = arg('--keep'), folder = keep || mkdtempSync(join(tmpdir(), 'imc-compat-'));
 async function testVersion(tag) {
   const r = report(), dir = join(folder, tag); mkdirSync(dir, { recursive: true });
-  pages['/' + tag] = git('show', `${tag}:dist/IMC_layer_studio_offline.html`);
+  pages['/' + tag] = tag === next ? readFileSync(appFile, 'utf8') : git('show', `refs/tags/${tag}:dist/IMC_layer_studio_offline.html`);
   const context = await newContext();
   await r.step(`${tag}: making work with this version`, async () => {
     const page = await start(context, tag, r), old = await makeWork(page, dir); await page.close(); old.context = context;
