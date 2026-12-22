@@ -62,7 +62,7 @@ To try a change, run `npm run build` and open the file in `dist/`.
 | Folder | Contents |
 |---|---|
 | `app/` | The app: `index.html`, `app.js` (interface), `core.js` (detection), `worker.js` (background calculation) |
-| `dist/` | Offline version in one file. **Generated**: do not edit it by hand |
+| `dist/` | The app built into one file, as in the release zip. **Generated**: do not edit it by hand |
 | `samples/` | [9 sample micrographs](samples/README.md) with their expected values |
 | `docs/` | Screenshots, [wiki pages](docs/wiki) and [design decisions](docs/adr/README.md) |
 | `scripts/`, `release/` | Offline build and release zip |

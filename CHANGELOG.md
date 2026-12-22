@@ -9,6 +9,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 - New front page with screenshots of the sample images.
 
 ### Changed
+- IMC layer studio is distributed as the offline version only.
 - The repository and the text files in the release zip are now in English.
 
 ## [0.2.0] - 2026-12-22
