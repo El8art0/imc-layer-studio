@@ -1,7 +1,7 @@
 # FAQ
 
 **The file shows a GitHub "404" page instead of the app.**
-The web page was saved instead of the file. Delete it, then use the [download link](https://github.com/El8art0/imc-layer-studio/releases/latest/download/IMC_layer_studio.zip) and unzip.
+The web page was saved instead of the file. Delete it, then download the `IMC_layer_studio….zip` file from the [latest release](https://github.com/El8art0/imc-layer-studio/releases/latest) and unzip it.
 
 **"Scale bar not found".**
 The app looks for a bright green bar in the top left of the image. If yours is different, type the scale in **Or type px/µm**.

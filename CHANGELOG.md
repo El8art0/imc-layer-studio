@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
+### Changed
+- The release zip has the version in its name, for example `IMC_layer_studio_v0.5.0.zip`.
+
 ## [0.4.0] - 2026-12-22
 
 ### Added

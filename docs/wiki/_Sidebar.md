@@ -18,4 +18,4 @@
 - [How the code works](How-the-code-works)
 - [FAQ](FAQ)
 
-[⬇ Download](https://github.com/El8art0/imc-layer-studio/releases/latest/download/IMC_layer_studio.zip)
+[⬇ Download](https://github.com/El8art0/imc-layer-studio/releases/latest)

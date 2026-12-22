@@ -2,7 +2,7 @@
 
 There is nothing to install: the app is one HTML file.
 
-1. Download [`IMC_layer_studio.zip`](https://github.com/El8art0/imc-layer-studio/releases/latest/download/IMC_layer_studio.zip) (67 MB, mostly sample images).
+1. Open the [latest release](https://github.com/El8art0/imc-layer-studio/releases/latest). Under **Assets**, click the `IMC_layer_studio….zip` file (67 MB, mostly sample images). Its name ends with the version, starting with the release after v0.4.0.
 2. Unzip it: right-click, then **Extract All**. Do not open the app from inside the zip.
 3. Double-click `IMC_layer_studio_offline.html`. It opens in Chrome or Edge and works without internet.
 

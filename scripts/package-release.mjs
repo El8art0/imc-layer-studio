@@ -1,5 +1,5 @@
 // Prepares the folder for the release zip: build/IMC_layer_studio/
-// Usage: node scripts/package-release.mjs   then   (cd build && zip -r IMC_layer_studio.zip IMC_layer_studio)
+// Usage: node scripts/package-release.mjs   then   (cd build && zip -r IMC_layer_studio_vX.Y.Z.zip IMC_layer_studio)
 import { readFileSync, writeFileSync, mkdirSync, copyFileSync, readdirSync, rmSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import { fileURLToPath } from 'node:url';

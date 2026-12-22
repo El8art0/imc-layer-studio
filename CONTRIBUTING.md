@@ -51,4 +51,4 @@ The user guide is written in `docs/wiki/`. Edit it there, not on the wiki itself
 `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A version is a `vX.Y.Z` tag on `main`,
 made when Nicolas decides, once `package.json` and `CHANGELOG.md` have the same number
 and the version is added to `HISTORY` in `scripts/build-maps.mjs` (`npm run check` fails otherwise).
-Nicolas publishes the release on GitHub; `.github/workflows/release.yml` then adds `IMC_layer_studio.zip` to it.
+Nicolas publishes the release on GitHub; `.github/workflows/release.yml` then adds `IMC_layer_studio_vX.Y.Z.zip` to it.

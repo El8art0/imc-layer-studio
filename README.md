@@ -9,7 +9,7 @@
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/El8art0/imc-layer-studio/releases/latest/download/IMC_layer_studio.zip">⬇ Download (zip, 67 MB)</a></b>
+  <b><a href="https://github.com/El8art0/imc-layer-studio/releases/latest">⬇ Download (zip, 67 MB)</a></b>
   &nbsp;·&nbsp; <a href="https://github.com/El8art0/imc-layer-studio/wiki">User guide</a>
   &nbsp;·&nbsp; <a href="samples/README.md">Sample images</a>
   &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a>
@@ -32,7 +32,7 @@ Open a micrograph, and it finds the lines between the layers. Correct them where
 
 ## Get started
 
-1. [Download `IMC_layer_studio.zip`](https://github.com/El8art0/imc-layer-studio/releases/latest/download/IMC_layer_studio.zip) and unzip it.
+1. Open the [latest release](https://github.com/El8art0/imc-layer-studio/releases/latest). Under **Assets**, click the `IMC_layer_studio….zip` file, then unzip it.
 2. Double-click `IMC_layer_studio_offline.html`. It opens in Chrome or Edge.
 3. Click **Open micrographs** and choose an image from `samples`.
 

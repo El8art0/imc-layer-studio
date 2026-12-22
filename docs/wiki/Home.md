@@ -2,7 +2,7 @@
 
 IMC layer studio measures metal and intermetallic (IMC) layers on optical cross-sections. It finds the lines between the layers, lets you correct them, and gives you the thicknesses. It runs in your browser, and your images stay on your PC.
 
-**[⬇ Download the latest version](https://github.com/El8art0/imc-layer-studio/releases/latest/download/IMC_layer_studio.zip)**
+**[⬇ Download the latest version](https://github.com/El8art0/imc-layer-studio/releases/latest)**
 
 ![Aged sample with detected layers](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/overview.jpg)
 

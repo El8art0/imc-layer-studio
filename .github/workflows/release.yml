@@ -27,8 +27,8 @@ jobs:
       - name: Zip
         run: |
           node scripts/package-release.mjs
-          cd build && zip -qr IMC_layer_studio.zip IMC_layer_studio
+          cd build && zip -qr "IMC_layer_studio_$TAG.zip" IMC_layer_studio
       - name: Add to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" build/IMC_layer_studio.zip --clobber
+        run: gh release upload "$TAG" "build/IMC_layer_studio_$TAG.zip" --clobber
