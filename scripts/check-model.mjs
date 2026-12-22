@@ -9,7 +9,7 @@ import { join } from 'node:path';
 const IMC = createRequire(import.meta.url)('../app/core.js');
 const SAMPLE3 = ['Al2O3', 'Ni', 'Ni_side_IMC', 'Sn_rich_alloy', 'Cu6Sn5', 'Cu3Sn', 'Cu'];
 // Everything a published model may say about itself. Anything else is refused, so that no image or sample name gets out.
-const ALLOWED = ['format', 'name', 'status', 'network', 'classes', 'px_per_um', 'stack', 'n_train', 'n_test', 'test_error_um', 'detector_error_um', 'created', 'licence'];
+const ALLOWED = ['format', 'name', 'status', 'network', 'classes', 'px_per_um', 'multiple_of', 'search_um', 'stack', 'n_train', 'n_test', 'test_error_um', 'detector_error_um', 'created', 'licence'];
 
 export function checkModel(bytes, stackText, tag) {
   const errors = [], need = (ok, text) => { if (!ok) errors.push(text); }, norm = s => String(s).toLowerCase().replace(/[^a-z0-9]/g, '');
@@ -23,6 +23,8 @@ export function checkModel(bytes, stackText, tag) {
   const classes = Array.isArray(info.classes) ? info.classes : []; need(classes.length === model.nOut, `${classes.length} class names for ${model.nOut} classes`);
   if (stackText) { const layers = IMC.parseStack(stackText).layers; need(layers.length === classes.length && layers.every((l, i) => norm(l.name) === norm(classes[i])), 'the layers of the .imcstack file are not the classes of the model'); }
   else need(classes.length === 7 && SAMPLE3.every((c, i) => norm(c) === norm(classes[i])), 'the .imcstack file is missing (only the sample 3 stack is built in)');
+  const s = info.search_um; need(s == null || (Array.isArray(s) && s.length === model.nOut - 1 && s.every(x => x === null || number(x))), 'search_um must be a list with one number or null per boundary');
+  need(info.multiple_of == null || Number.isInteger(info.multiple_of), 'multiple_of must be a whole number');
   need(+info.px_per_um > 0, 'the scale (px_per_um) is missing'); need(+info.n_train > 0, 'the number of training images (n_train) is missing');
   return { errors, info, model };
 }

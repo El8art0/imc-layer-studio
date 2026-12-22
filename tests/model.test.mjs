@@ -25,6 +25,10 @@ test('names and private fields are refused', () => {
   assert.match(errors({ images: ['x'] }), /must not be published: images/); assert.match(errors({ name: 'from plate12_a.png' }), /image name/);
   assert.match(errors({}, [['notes', 'x']]), /extra metadata/);
 });
+test('settings the app needs are accepted, as numbers only', () => {
+  assert.equal(errors({ multiple_of: 16, search_um: [null, 4, 3, 40, 12, 5] }), '');
+  assert.match(errors({ search_um: ['plate 12', 4, 3, 40, 12, 5] }), /search_um/); assert.match(errors({ search_um: [4] }), /search_um/); assert.match(errors({ multiple_of: 'x' }), /multiple_of/);
+});
 test('a model that is not better, or not tested enough, can be published but its card says so', () => {
   const says = (change, text) => { assert.equal(errors(change), ''); assert.match(card({ ...GOOD, ...change }, 'model-sample3-v1', 'x.onnx', 'abc'), text); };
   assert.deepEqual(warnings(GOOD), []);
