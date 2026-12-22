@@ -1,0 +1,37 @@
+name: Release
+
+# Un tag vX.Y.Z poussé sur le dépôt publie la version avec son zip.
+on:
+  push:
+    tags: ["v*.*.*"]
+
+permissions:
+  contents: write
+
+jobs:
+  release:
+    name: Zip et publication
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: "22"
+      - name: Le tag correspond à package.json
+        run: test "$GITHUB_REF_NAME" = "v$(node -p "require('./package.json').version")"
+      - run: npm run check
+      - run: npm test
+      - name: Zip
+        run: |
+          node scripts/package-release.mjs
+          cd build && zip -qr IMC_layer_studio.zip IMC_layer_studio
+      - name: Notes de version (section du CHANGELOG)
+        run: |
+          awk -v v="[${GITHUB_REF_NAME#v}]" '/^## /{p=index($0,v)>0; next} p' CHANGELOG.md > notes.md
+          test -s notes.md
+          printf '\n**Installation** : télécharger `IMC_layer_studio.zip` ci-dessous, le décompresser, puis double-cliquer sur `IMC_layer_studio_offline.html`.\n' >> notes.md
+      - name: Publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release create "$GITHUB_REF_NAME" build/IMC_layer_studio.zip --title "IMC layer studio $GITHUB_REF_NAME" --notes-file notes.md --verify-tag

@@ -1,0 +1,25 @@
+IMC layer studio @VERSION@
+==========================
+
+1. Décompresser tout le zip (clic droit > Extraire tout), par exemple dans Documents.
+2. Double-cliquer sur IMC_layer_studio_offline.html : il s'ouvre dans Chrome ou Edge, sans internet.
+3. Cliquer sur « Open micrographs » et choisir une image de samples\ pour essayer.
+
+Dossiers
+--------
+samples\                 9 micrographies d'exemple. Valeurs attendues : samples\LISEZ-MOI.txt
+exports\                 Pour ranger ce que l'application exporte :
+  results\                 un zip par image (... _IMC_results.zip), profils CSV, PNG annotés
+  series\                  tableau de série (IMC_series.csv)
+  stacks\                  piles de couches (.imcstack) ; deux exemples fournis,
+                           à charger avec « Import file... » dans 1 Set up
+  annotations_settings\    calques d'annotations et réglages (.json)
+  training\                données d'entraînement (... _training.zip)
+
+Le navigateur enregistre les exports dans le dossier Téléchargements : il faut les déplacer ici.
+Pour choisir le dossier à chaque fois : réglages de Chrome ou Edge > Téléchargements >
+« Toujours demander où enregistrer les fichiers ».
+
+Les images restent sur le PC, rien n'est envoyé.
+Code source et nouvelles versions : https://github.com/El8art0/imc-layer-studio
+Licence MIT (LICENSE.txt), code et images.

@@ -8,10 +8,19 @@ Tout le calcul se fait dans le navigateur : **les images ne quittent pas le PC**
 
 ## Utilisation
 
-**Hors ligne** : télécharger [`dist/IMC_layer_studio_offline.html`](dist/IMC_layer_studio_offline.html)
-(bouton « Download raw file »), puis double-cliquer dessus. Il s'ouvre dans Chrome ou Edge, sans internet.
+**Hors ligne** : [télécharger `IMC_layer_studio.zip`](https://github.com/El8art0/imc-layer-studio/releases/latest/download/IMC_layer_studio.zip)
+(67 Mo), le décompresser, puis double-cliquer sur `IMC_layer_studio_offline.html`. Il s'ouvre dans Chrome ou Edge, sans internet.
 
-**Pour essayer** : ouvrir une des [images d'exemple](samples/README.md).
+```text
+IMC_layer_studio/
+├── IMC_layer_studio_offline.html   l'application
+├── LISEZ-MOI.txt
+├── samples/                        9 images d'exemple et leurs valeurs attendues
+└── exports/                        pour ranger ce que l'application exporte
+    ├── results/  series/  training/
+    ├── stacks/                     piles de couches, avec deux exemples
+    └── annotations_settings/
+```
 
 **En ligne** : [page IMC layer studio](https://claude.ai/artifact/9cXMZ23EzmyyqsxzTWCZce) sur claude.ai,
 réservée aux personnes avec qui elle est partagée.
@@ -36,7 +45,8 @@ Les piles de couches s'exportent en fichiers `.imcstack`, au même format que le
 | `app/` | L'application : `index.html`, `app.js` (interface), `core.js` (détection), `worker.js` (calcul en arrière-plan). |
 | `dist/` | Version hors ligne en un seul fichier, **générée** : ne pas la modifier à la main. |
 | `samples/` | [9 micrographies d'exemple](samples/README.md), avec les valeurs attendues. |
-| `scripts/` | `build-offline.mjs`, qui génère `dist/`. |
+| `scripts/` | `build-offline.mjs` génère `dist/` ; `package-release.mjs` prépare le zip de release. |
+| `release/` | Texte d'accueil du zip. |
 | `tests/` | Tests de la détection sur des micrographies de synthèse. |
 | `vendor/` | JSZip 3.10.1, intégré à la version hors ligne. |
 | `docs/adr/` | Décisions d'architecture. |

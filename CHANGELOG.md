@@ -4,7 +4,10 @@ Format : [Keep a Changelog](https://keepachangelog.com/fr/1.1.0/). Versions : `v
 
 ## [Non publié]
 
+## [0.2.0] - 2026-12-22
+
 ### Ajouté
+- Release GitHub avec un seul zip : l'application, `samples/` et un dossier `exports/` organisé.
 - Calque d'annotations (bouton « Annotate ») : texte, flèche, ligne, rectangle, cercle, barre d'échelle. Séparé de l'image
   et des lignes mesurées, modifiable après coup, enregistrable en JSON, repris dans le PNG annoté et le zip.
   Aucune épaisseur mesurée ne change.
