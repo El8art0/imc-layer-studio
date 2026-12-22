@@ -20,6 +20,8 @@ for (const [name, src] of Object.entries({ core, app, worker, jszip }))
   if (/<\/script/i.test(src)) throw new Error(`${name} contains </script: it cannot be inlined as is`);
 
 let html = read('app/index.html');
+// The app is released as this single file, so the license goes inside it.
+html = replaceOnce(html, '<head>', `<head>\n<!--\nIMC layer studio - https://github.com/El8art0/imc-layer-studio\n\n${read('LICENSE').trim()}\n-->`);
 html = replaceOnce(html, '<title>IMC layer studio</title>', '<title>IMC layer studio (offline)</title>');
 html = replaceOnce(html, '<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>',
   `<script type="text/plain" id="workerSrc">${core}\n${worker}</script>\n<script>${jszip}</script>`);

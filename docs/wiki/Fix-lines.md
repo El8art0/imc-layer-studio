@@ -7,9 +7,10 @@
 1. Open the **3 Fix** tab and choose the line under **Which line?**
 2. Choose **Draw line** (click points, double-click to finish) or **Freehand** (drag).
 3. Draw over the part that is wrong. You do not have to redraw the whole line.
-4. Choose how to use it:
-   - **Snap to the edge**: moves your line to the nearest edge within ±0.4 µm. A rough trace is enough.
-   - **Use my line as drawn**: keeps exactly what you drew. Use it where no edge is visible.
+4. Draw more pieces if needed, even on other lines. You can move and zoom in between. **Undo stroke** removes the last one.
+5. Choose how to use them:
+   - **Snap to the edge**: moves your strokes to the nearest edge within ±0.4 µm. A rough trace is enough.
+   - **Use as drawn**: keeps exactly what you drew. Use it where no edge is visible.
 
 The thicknesses update at once. **Undo** removes the last correction, and **Clear all** removes them all.
 
@@ -24,6 +25,17 @@ Use **Shape** when a line is almost right.
 Each stroke is one correction, so **Undo** removes it. Smoothing also removes real roughness: use it only where the zigzag is an error of the detection.
 
 ![Shape tool](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/shape.jpg)
+
+## Undercuts and overhangs
+
+A line can turn back on itself, for example around a scallop that leans over.
+
+- **By hand**: follow the edge with **Freehand**. If your stroke turns back, it is kept as a contour.
+- **Automatic**: click **Find contour on this line**. The lower layer grows into the upper one wherever the grey matches and stays connected. This needs a layer stack; it does not work with the built-in Sample 3 detector.
+
+Check the result on the image, then use **Undo** or draw over what is wrong.
+
+![Contour around an undercut](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/contour.jpg)
 
 ## When the edge is hard to see
 

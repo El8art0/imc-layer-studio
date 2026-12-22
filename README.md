@@ -33,8 +33,8 @@ Open a micrograph, and it finds the lines between the layers. Correct them where
 
 ## Get started
 
-1. Open the [latest release](https://github.com/El8art0/imc-layer-studio/releases/latest). Under **Assets**, click the `IMC_layer_studio….zip` file, then unzip it.
-2. Double-click `IMC_layer_studio_offline.html`. It opens in Chrome or Edge.
+1. Open the [latest release](https://github.com/El8art0/imc-layer-studio/releases/latest). Under **Assets**, click the `IMC_layer_studio….html` file.
+2. Double-click the downloaded file. It opens in Chrome or Edge.
 3. Click **Open micrographs** and choose an image. To try the app, use the [sample pack](https://github.com/El8art0/imc-layer-studio/releases/tag/samples-v1): 9 micrographs with their [expected values](samples/README.md).
 
 The [user guide](https://github.com/El8art0/imc-layer-studio/wiki) explains each step.
@@ -44,7 +44,7 @@ The [user guide](https://github.com/El8art0/imc-layer-studio/wiki) explains each
 | | |
 |---|---|
 | ![Phase map](docs/images/phases.jpg) **Phases**: each layer in its own colour | ![False colour](docs/images/false_colour.jpg) **False colour**: small grey differences made visible |
-| ![Correcting a line](docs/images/fix_lines.jpg) **Fix lines**: draw over a line and snap it to the edge, or pull it into shape | ![Results](docs/images/results.jpg) **Results**: profile, spread and series table |
+| ![Correcting a line](docs/images/fix_lines.jpg) **Fix lines**: draw over a line and snap it to the edge, or pull it into shape, undercuts included | ![Results](docs/images/results.jpg) **Results**: profile, spread and series table |
 | ![Library](docs/images/library.jpg) **Library**: every processed image, ready to reopen | ![Example stacks](docs/images/stack_examples.jpg) **Example stacks**: start from a common joint |
 | ![Compile](docs/images/compile.jpg) **Compile**: choose the images of a series and see the trend | ![Report](docs/images/report.jpg) **Report**: a Word file with figures, tables and room for your text |
 | ![U-Net detection](docs/images/unet.jpg) **U-Net**: detection with your own model, corrected like the others | ![Validated images](docs/images/training.jpg) **Training data**: validated images, ready to train a model |

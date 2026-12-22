@@ -167,7 +167,7 @@ async function openFiles(files) {
     st.imgs.push(im); renderThumbs(); select(st.imgs.length - 1); analyse(im);
   }
 }
-function select(i) { if (typeof annCommit === 'function') { annCommit(); ann.sel = -1; } st.cur = i; const im = cur(); st.draft = null; st.viewKey = ''; st.viewCanvas = null; $('empty').style.display = im ? 'none' : '';
+function select(i) { if (typeof annCommit === 'function') { annCommit(); ann.sel = -1; } st.pend = []; st.cur = i; const im = cur(); st.draft = null; st.viewKey = ''; st.viewCanvas = null; $('empty').style.display = im ? 'none' : '';
   if (im && im.stackId !== st.stackId && st.stacks.some(s => s.id === im.stackId)) { st.stackId = im.stackId; $('stackSel').value = st.stackId; stackChanged(false); }
   $('rot').value = im ? im.rot : 0; $('rotOut').textContent = (im ? im.rot : 0).toFixed(2) + '°';
   if (im) { $('barUm').value = im.barUm; $('pxTyped').value = im.pxTyped > 0 ? im.pxTyped : ''; $('reviewed').checked = !!im.reviewed; $('cond').value = im.cond || ''; $('sample').value = im.sample || ''; trainStateUi(); } if (typeof tcUi === 'function') tcUi();
@@ -237,11 +237,14 @@ function drawLines(o, im, z, ox, oy, lw, screen) {
   const L = lineNames(); o.lineJoin = 'round';
   for (const l of L) { const k = l.k; if (l.hide || st.view.show[k] === false || !r.b[k]) continue;
     const yb = r.b[k], ph = r.placeholder ? r.placeholder[k] : null; o.strokeStyle = l.c; o.lineWidth = lw;
+    if (r.cont && r.cont[k]) { const C = r.cont[k]; o.beginPath(); for (let i = 0; i < C.length; i += 2) { const X = (C[i] + 0.5) * f * z + ox, Y = (C[i + 1] + 0.5) * f * z + oy; i ? o.lineTo(X, Y) : o.moveTo(X, Y); } o.stroke(); continue; }
     let x = 0; while (x < W) { const p = ph ? ph[x] : 0; let x2 = x; while (x2 < W && (ph ? ph[x2] : 0) === p) x2++;
       o.setLineDash(p ? [8 * lw / (screen ? 1 : 0.5), 6 * lw / (screen ? 1 : 0.5)] : []); o.beginPath();
       for (let i = x; i <= Math.min(W - 1, x2); i += step) { const X = (i + 0.5) * f * z + ox, Y = (yb[i] + 0.5) * f * z + oy; i === x ? o.moveTo(X, Y) : o.lineTo(X, Y); }
       o.stroke(); x = x2; } }
   o.setLineDash([]);
+  if ($('showOutImg') && $('showOutImg').checked && st.outRows) { const um = r.pxumOrig || 1; st.outRows.forEach((row, ri) => { if (!row.nOut || !r.xUm) return; o.fillStyle = row.col || '#e53935'; o.globalAlpha = 0.85; const Y = oy + 4 + ri * 7;
+      for (let i = 0; i < row.isOut.length; i++) if (row.isOut[i]) { const xw = r.xUm[i] * um, dx = (r.xUm[1] - r.xUm[0] || 1 / r.PX) * um; o.fillRect(xw * z + ox, Y, Math.max(1, dx * z), 5); } o.globalAlpha = 1; }); }
   if (st.view.nums) { const x = Math.floor(W * 0.93), fs = screen ? 14 : Math.max(24, Math.round(im.work.width / 70)); o.font = `700 ${fs}px Archivo, sans-serif`; o.fillStyle = '#ffeb3b'; o.strokeStyle = 'rgba(0,0,0,.6)'; o.lineWidth = 3;
     const ys = layerMids(r, x); ys.forEach(([y, lab], i) => { const X = (x + 0.5) * f * z + ox + (i % 2) * fs, Y = y * f * z + oy + fs / 3; o.strokeText(lab, X, Y); o.fillText(lab, X, Y); }); }
 }
@@ -252,6 +255,7 @@ function layerMids(r, x) {
 }
 function drawDraft(o) {
   const d = st.draft, im = cur(); if (im) for (const m of im.measures) { line(o, m.x1, m.y1, m.x2, m.y2, '#ffffff', [4, 3]); const X = m.x2 * st.z + st.ox + 6, Y = m.y2 * st.z + st.oy; o.font = '600 12px Archivo'; o.fillStyle = '#fff'; o.fillText(f2(m.len) + ' µm', X, Y); }
+  for (const q of st.pend || []) { o.strokeStyle = '#00e5ff'; o.lineWidth = 2; o.setLineDash([]); o.beginPath(); q.pts.forEach((p, i) => { const X = p[0] * st.z + st.ox, Y = p[1] * st.z + st.oy; i ? o.lineTo(X, Y) : o.moveTo(X, Y); }); o.stroke(); }
   if (!d || !d.pts.length) return;
   o.strokeStyle = d.kind === 'measure' ? '#ffffff' : '#00e5ff'; o.lineWidth = 2; o.setLineDash(d.kind === 'measure' ? [4, 3] : []); o.beginPath();
   d.pts.forEach((p, i) => { const X = p[0] * st.z + st.ox, Y = p[1] * st.z + st.oy; i ? o.lineTo(X, Y) : o.moveTo(X, Y); }); if (d.hover && !d.done) o.lineTo(d.hover[0] * st.z + st.ox, d.hover[1] * st.z + st.oy); o.stroke(); o.setLineDash([]);
@@ -259,6 +263,8 @@ function drawDraft(o) {
 }
 // Shape brush: pull the chosen line towards the pointer (cosine falloff) or smooth it locally; one stroke = one as-drawn correction.
 let BR = null;
+function brushTo(im, p) { // small steps from the last position, so that a fast drag leaves no gap
+  if (!BR) return; const q = BR.last || p, n = Math.max(1, Math.ceil(Math.abs(p[0] - q[0]) / (BR.R / 4))); for (let i = 1; i <= n; i++) brushMove(im, [q[0] + (p[0] - q[0]) * i / n, q[1] + (p[1] - q[1]) * i / n]); BR.last = p; }
 function brushStart(im, p, shift) { const r = im && im.res; if (!r || !r.b[st.pick]) { toast('Choose the line to shape in 3 Fix first'); return false; }
   const f = r.f, yb = r.b[st.pick], n = r.W, xs = new Float64Array(n), ys = new Float64Array(n); for (let i = 0; i < n; i++) { xs[i] = (i + 0.5) * f; ys[i] = (yb[i] + 0.5) * f; }
   const um = r.pxumOrig || 1, R = Math.max(1.5, (+$('brushR').value || 1) * um), mode = shift || (document.querySelector('input[name=brushMode]:checked') || {}).value === 'smooth' ? 'smooth' : 'pull';
@@ -269,8 +275,6 @@ function brushMove(im, p) { if (!BR) return; const { xs, ys, R, f } = BR, n = xs
     for (let i = i0; i <= i1; i++) { const d = Math.abs(xs[i] - p[0]); if (d >= R) continue; let sm = 0, c = 0; for (let j = Math.max(0, i - h); j <= Math.min(n - 1, i + h); j++) { sm += src[j - o]; c++; } const w = 0.5 * (1 + Math.cos(Math.PI * d / R)); ys[i] += (sm / c - ys[i]) * w * 0.6; } }
   BR.lo = Math.min(BR.lo, i0); BR.hi = Math.max(BR.hi, i1);
   const a = Math.max(0, BR.lo - 1), b = Math.min(n - 1, BR.hi + 1), pts = []; for (let i = a; i <= b; i++) pts.push([xs[i], ys[i]]); st.draft.pts = pts; }
-function brushTo(im, p) { // small steps from the last position, so that a fast drag leaves no gap
-  if (!BR) return; const q = BR.last || p, n = Math.max(1, Math.ceil(Math.abs(p[0] - q[0]) / (BR.R / 4))); for (let i = 1; i <= n; i++) brushMove(im, [q[0] + (p[0] - q[0]) * i / n, q[1] + (p[1] - q[1]) * i / n]); BR.last = p; }
 function brushEnd(im) { if (!BR || !im) { BR = null; return; } const { xs, ys, k } = BR, n = xs.length;
   if (BR.hi >= BR.lo) { const a = Math.max(0, BR.lo - 1), b = Math.min(n - 1, BR.hi + 1), cx = [], cy = []; for (let i = a; i <= b; i++) { cx.push(+xs[i].toFixed(2)); cy.push(+ys[i].toFixed(2)); }
     if (cx.length > 1) { im.corr.push({ boundary: k, xs: cx, ys: cy, guided: false, brush: BR.mode }); renderCorr(); analyse(im); } }
@@ -310,11 +314,16 @@ ov.addEventListener('dblclick', e => { if (st.tool === 'a-select') { const im = 
 ov.addEventListener('wheel', e => { e.preventDefault(); const r = ov.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, k = Math.exp(-e.deltaY * 0.0015), z = Math.max(0.03, Math.min(16, st.z * k));
   st.ox = mx - (mx - st.ox) * z / st.z; st.oy = my - (my - st.oy) * z / st.z; st.z = z; draw(); }, { passive: false });
 function finishPoly() { const d = st.draft; if (!d) return; const pts = d.pts.filter((p, i) => i === 0 || Math.hypot(p[0] - d.pts[i - 1][0], p[1] - d.pts[i - 1][1]) > 0.5); d.pts = pts; d.done = pts.length > 1; d.hover = null; draftChanged(); draw(); }
-function draftChanged() { const ok = !!(st.draft && st.draft.done && st.draft.kind !== 'measure'); $('snapBtn').disabled = !ok; $('asDrawnBtn').disabled = !ok; $('cancelDraw').disabled = !st.draft;
-  showHint(st.draft && !st.draft.done && st.draft.kind === 'poly' ? 'Click to add points · double-click or Enter to finish · Esc to cancel' : ok ? 'Line ready: choose Snap to the edge or Use my line as drawn (Fix lines tab).' : ''); }
+function draftChanged() { if (!st.pend) st.pend = [];
+  if (st.draft && st.draft.done && (st.draft.kind === 'free' || st.draft.kind === 'poly')) { st.pend.push({ pts: st.draft.pts, k: st.pick }); st.draft = null; }
+  const n = st.pend.length, ok = n > 0; $('snapBtn').disabled = !ok; $('asDrawnBtn').disabled = !ok; $('cancelDraw').disabled = !ok && !st.draft; $('undoStroke').disabled = !ok;
+  $('snapBtn').textContent = 'Snap to the edge' + (n > 1 ? ` (${n} strokes)` : ''); $('asDrawnBtn').textContent = 'Use as drawn' + (n > 1 ? ` (${n} strokes)` : '');
+  showHint(st.draft && !st.draft.done && st.draft.kind === 'poly' ? 'Click to add points · double-click or Enter to finish · Esc to cancel' : ok ? `${n} stroke${n > 1 ? 's' : ''} ready: draw more (you can move and zoom in between), then Snap to the edge or Use as drawn (3 Fix).` : ''); }
 function showHint(t) { $('hint').textContent = t; $('hint').style.display = t ? 'block' : 'none'; }
-function useDraft(guided) { const im = cur(), d = st.draft; if (!im || !d || !d.done) return;
-  im.corr.push({ boundary: st.pick, xs: d.pts.map(p => p[0]), ys: d.pts.map(p => p[1]), guided }); st.draft = null; draftChanged(); renderCorr(); analyse(im); }
+function turnsBack(pts) { let dir = 0; for (let i = 1; i < pts.length; i++) { const dx = pts[i][0] - pts[0][0]; if (Math.abs(dx) > 3) { dir = Math.sign(dx); break; } } if (!dir) return false; let ext = pts[0][0]; for (const p of pts) { if ((p[0] - ext) * dir > 0) ext = p[0]; else if ((ext - p[0]) * dir > 2) return true; } return false; }
+function useDraft(guided) { const im = cur(); if (!im || !st.pend || !st.pend.length) return; let nc = 0;
+  for (const d of st.pend) { const contour = turnsBack(d.pts); if (contour) nc++; im.corr.push(Object.assign({ boundary: d.k, xs: d.pts.map(p => p[0]), ys: d.pts.map(p => p[1]), guided }, contour ? { contour: true } : {})); }
+  if (nc) toast(nc + ' stroke' + (nc > 1 ? 's turn' : ' turns') + ' back: kept as contour (undercut).'); st.pend = []; st.draft = null; draftChanged(); renderCorr(); analyse(im); }
 window.addEventListener('keydown', e => {
   if (e.target.closest && e.target.closest('textarea,input[type=text],input[type=number],input:not([type])')) return;
   const ctl = e.target.closest && e.target.closest('input,select,button');
@@ -350,15 +359,33 @@ function resultRows(im) {
   const s = im.stackSnap, nL = s.layers.length, out = [];
   const est = i => [i - 1, i].some(k => k >= 0 && k < r.b.length && r.placeholder[k].some(v => v));
   for (let i = 1; i < nL - 1; i++) out.push({ name: (i + 1) + '  ' + s.layers[i].name, col: s.layers[i].colour, st: S(r.thick[i]), v: r.thick[i], key: s.layers[i].name.replace(/[^A-Za-z0-9]+/g, '_'), est: est(i) });
-  if (nL > 3) { const t = new Float64Array(r.W); for (let x = 0; x < r.W; x++) t[x] = (r.b[nL - 2][x] - r.b[0][x]) / r.PX; out.push({ name: 'Total ' + s.layers[1].name + ' – ' + s.layers[nL - 2].name, col: null, st: S(t), v: t, key: 'total', est: false }); }
+  if (nL > 3) { const t = new Float64Array(r.W); for (let x = 0; x < r.W; x++) { let sm = 0; for (let i = 1; i < nL - 1; i++) sm += r.thick[i][x]; t[x] = sm; } out.push({ name: 'Total ' + s.layers[1].name + ' – ' + s.layers[nL - 2].name, col: null, st: S(t), v: t, key: 'total', est: false }); }
   return out;
+}
+// ---- outliers (box-plot rule, 1.5 × IQR) and live box plot
+function quart(v) { const a = Array.from(v).filter(Number.isFinite).sort((p, q) => p - q), n = a.length; if (!n) return null; const q = t => { const i = t * (n - 1), l = Math.floor(i), h = Math.ceil(i); return a[l] + (a[h] - a[l]) * (i - l); };
+  const q1 = q(0.25), q3 = q(0.75), iqr = q3 - q1, lo = q1 - 1.5 * iqr, hi = q3 + 1.5 * iqr, inl = a.filter(x => x >= lo && x <= hi); return { q1, med: q(0.5), q3, lo, hi, wl: inl[0], wh: inl[inl.length - 1], min: a[0], max: a[n - 1], n }; }
+function outlierRows(im) { return resultRows(im).map(x => { const Q = quart(x.v); const isOut = Q ? Array.from(x.v, t => Number.isFinite(t) && (t < Q.lo || t > Q.hi)) : []; const nOut = isOut.filter(Boolean).length;
+  return Object.assign({}, x, { Q, isOut, nOut, pctOut: Q ? 100 * nOut / Q.n : 0, stIn: nOut ? IMC.stats(Array.from(x.v).filter((t, i) => !isOut[i] && Number.isFinite(t))) : x.st }); }); }
+function drawBox(rows) { const c = $('boxPlot'); if (!c) return; const show = $('showBox').checked; c.style.display = show && rows.length ? '' : 'none'; if (!show || !rows.length) return;
+  const dpr = devicePixelRatio || 1, Wc = c.clientWidth || 300, rh = 22, Hc = rows.length * rh + 4; c.width = Wc * dpr; c.height = Hc * dpr; c.style.height = Hc + 'px'; const o = c.getContext('2d'); o.scale(dpr, dpr);
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches, ink = dark ? '#ddd' : '#222', x0 = 140, x1 = Wc - 40; o.font = '11px Archivo, sans-serif'; o.textBaseline = 'middle';
+  rows.forEach((r, i) => { const y = 2 + i * rh + rh / 2, Q = r.Q; o.fillStyle = ink; o.fillText(r.name.replace(/\s+/g, ' ').slice(0, 20), 2, y); if (!Q) return;
+    const lo = Math.min(Q.min, Q.q1 - 0.1), hi = Math.max(Q.max, Q.q3 + 0.1), X = v => x0 + (v - lo) / (hi - lo) * (x1 - x0), col = r.col || ink;
+    o.strokeStyle = ink; o.lineWidth = 1; o.beginPath(); o.moveTo(X(Q.wl), y); o.lineTo(X(Q.q1), y); o.moveTo(X(Q.q3), y); o.lineTo(X(Q.wh), y); o.moveTo(X(Q.wl), y - 4); o.lineTo(X(Q.wl), y + 4); o.moveTo(X(Q.wh), y - 4); o.lineTo(X(Q.wh), y + 4); o.stroke();
+    o.fillStyle = col; o.globalAlpha = 0.45; o.fillRect(X(Q.q1), y - 7, Math.max(1, X(Q.q3) - X(Q.q1)), 14); o.globalAlpha = 1; o.strokeRect(X(Q.q1), y - 7, Math.max(1, X(Q.q3) - X(Q.q1)), 14);
+    o.lineWidth = 2; o.beginPath(); o.moveTo(X(Q.med), y - 7); o.lineTo(X(Q.med), y + 7); o.stroke(); o.lineWidth = 1;
+    o.fillStyle = '#e53935'; Array.from(r.v).forEach((t, j) => { if (r.isOut[j] && j % 2 === 0) o.fillRect(X(t) - 1, y - 1, 2, 2); });
+    o.fillStyle = ink; o.textAlign = 'right'; o.fillText(f2(Q.max), Wc - 2, y); o.textAlign = 'left'; o.fillText(f2(Q.min), x0 - 2 - o.measureText(f2(Q.min)).width, y + 0); });
 }
 function updateAll() {
   const im = cur(), r = im && im.res;
   $('resName').textContent = im ? im.name : 'No image yet'; $('resStack').textContent = im && im.stackSnap ? short(im.stackSnap.name) : '';
   $('resMeta').innerHTML = !im ? 'Open a micrograph to start.' : im.err ? `<span class="est">${esc(im.err)}</span>` : !r ? 'Detecting…' :
     esc([r.kind === 'builtin' ? (r.aged ? 'Aged' : 'As-made (T0)') : null, f2(r.pxumOrig) + ' px/µm', im.rot ? 'turned ' + im.rot.toFixed(2) + '°' : null, im.corr.length ? im.corr.length + ' correction' + (im.corr.length > 1 ? 's' : '') : 'no corrections'].filter(Boolean).join(' · '));
-  $('rt').tBodies[0].innerHTML = resultRows(im).map(x => `<tr><td><span class="sw" style="background:${x.col || 'transparent'};${x.col ? '' : 'border-color:transparent'}"></span>${esc(x.name)}${x.est ? ' <span class="est">≈ trace line</span>' : ''}</td><td class="${x.est ? 'est' : ''}">${x.est ? '≈ ' : ''}${f2(x.st[0])} ± ${f2(x.st[1])}</td><td>${f2(x.st[2])}</td></tr>`).join('');
+  const OR = im && r ? outlierRows(im) : [], ex = !!(im && im.exclOut); st.outRows = OR;
+  $('rt').tBodies[0].innerHTML = OR.map(x => { const S2 = ex ? x.stIn : x.st; return `<tr><td><span class="sw" style="background:${x.col || 'transparent'};${x.col ? '' : 'border-color:transparent'}"></span>${esc(x.name)}${x.est ? ' <span class="est">≈ trace line</span>' : ''}${x.nOut && ex ? ` <span class="hint" title="Outside 1.5 × IQR of the box plot">without ${x.pctOut.toFixed(0)} % outliers</span>` : ''}</td><td class="${x.est ? 'est' : ''}">${x.est ? '≈ ' : ''}${f2(S2[0])} ± ${f2(S2[1])}${x.nOut && ex ? `<br><span class="hint">all: ${f2(x.st[0])}</span>` : ''}</td><td>${f2(S2[2])}</td></tr>`; }).join('');
+  drawBox(OR); $('exclOut').checked = ex;
   $('scaleInfo').textContent = r ? `${f2(r.pxumOrig)} px/µm ${im.pxTyped > 0 ? '(typed)' : '(read from the ' + im.barUm + ' µm bar)'}` : '–';
   renderLineLists(); renderCorr(); renderMeasures(); drawCharts(); draw();
 }
@@ -366,7 +393,7 @@ const short = n => { const i = n.indexOf(':'); const s = i > 0 ? n.slice(0, i) :
 function renderCorr() { const im = cur(), L = lineNames(), c = im ? im.corr : [];
   $('corrCount').textContent = c.length ? c.length + ' correction' + (c.length > 1 ? 's' : '') : 'No corrections';
   const px = im && im.res ? im.res.pxumOrig : 1;
-  $('corrList').innerHTML = c.map(k => `<li>${esc((L[k.boundary] || {}).n || '?')} · ${k.guided ? 'snapped' : k.brush === 'pull' ? 'shaped' : k.brush === 'smooth' ? 'smoothed' : 'as drawn'} · x ${(Math.min(...k.xs) / px).toFixed(1)}–${(Math.max(...k.xs) / px).toFixed(1)} µm</li>`).join(''); }
+  $('corrList').innerHTML = c.map(k => `<li>${esc((L[k.boundary] || {}).n || '?')} · ${k.contour ? (k.auto ? 'contour found' : k.guided ? 'contour, snapped' : 'contour') : k.guided ? 'snapped' : k.brush === 'pull' ? 'shaped' : k.brush === 'smooth' ? 'smoothed' : 'as drawn'} · x ${(Math.min(...k.xs) / px).toFixed(1)}–${(Math.max(...k.xs) / px).toFixed(1)} µm</li>`).join(''); }
 function drawCharts() {
   const im = cur(), rows = resultRows(im).filter(x => !/total/i.test(x.name) && x.st[2] < 15), svg = $('prof'), w = svg.clientWidth || 340, h = 190;
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
@@ -405,6 +432,8 @@ function summaryText(im) { const r = im.res, rows = resultRows(im); let s = `IMC
   if (im.tc && im.tc.type) s += `Test condition: ${tcSummary(im.tc)}\n`; else if (im.cond) s += `Condition: ${im.cond}\n`; if (im.sample) s += `Sample: ${im.sample}\n`;
   if (r.kind === 'builtin') s += `Cu side: ${r.aged ? 'aged, Cu3Sn + Cu6Sn5 separated' : 'single Cu-Sn layer (T0)'} (Cu3Sn contrast ${r.cu3snContrast.toFixed(1)} grey)\n`;
   s += 'Layer\tmean\tSD\tmedian\tP10\tP90\n'; rows.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}${x.est ? ' (estimate: hand line not drawn everywhere)' : ''}\t${f2(x.st[0])}\t${f2(x.st[1])}\t${f2(x.st[2])}\t${f2(x.st[3])}\t${f2(x.st[4])}\n`);
+  const OR = outlierRows(im).filter(x => x.nOut); if (OR.length) { s += `Outliers (beyond 1.5 × IQR)${im.exclOut ? ', excluded in the app' : ''}:\n`; OR.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}\t${x.pctOut.toFixed(1)} % of positions\tmean without ${f2(x.stIn[0])} ± ${f2(x.stIn[1])}\tmedian without ${f2(x.stIn[2])}\n`); }
+  if (im.res && im.res.cont && im.res.cont.some(Boolean)) s += 'Contours: some lines turn back (undercuts); thickness = total height of the layer in each column.\n';
   s += `Corrections: ${im.corr.length}\n`; return s; }
 async function annotatedBlob(im) { const c = document.createElement('canvas'); c.width = im.work.width; c.height = im.work.height; const o = c.getContext('2d'); o.drawImage(im.work, 0, 0);
   drawLines(o, im, 1, 0, 0, Math.max(2, Math.round(im.res.PX * im.res.f / 10)), false); const sel = ann.sel; ann.sel = -1; drawAnn(o, im, 1, 0, 0); ann.sel = sel; return new Promise(r => c.toBlob(r, 'image/png')); }
@@ -447,10 +476,13 @@ async function trainingAdd(z, im) {
   const names = builtin ? ['Al2O3_Ni', 'Ni_IMC', 'IMC_alloy', 'alloy_Cu6Sn5', 'Cu6Sn5_Cu3Sn', 'CuSn_Cu'] : r.b.map((_, k) => IMC.lineName(sn, k).replace(/[^A-Za-z0-9]+/g, '_'));
   const bcsv = rr => { let c = 'x_px,' + names.join(',') + '\n'; for (let x = 0; x < rr.W; x++) c += ((x + 0.5) * rr.f).toFixed(1) + ',' + ord.map(k => ((rr.b[k][x] + 0.5) * rr.f).toFixed(1)).join(',') + '\n'; return c; };
   await z.file('boundaries/' + id + '.csv', bcsv(r));
-  try { const s0 = sn, a = await call({ op: 'analyse', key: im.key, rot: im.rot, pxTyped: im.pxTyped, barUm: im.barUm, removeGreen: st.removeGreen, noStore: true, params: s0.builtin ? st.params : null, stack: s0.builtin ? null : { name: s0.name, layers: s0.layers, lines: s0.lines }, corr: [] }); await z.file('boundaries/' + id + '_auto.csv', bcsv(a.res)); } catch (e) { }
+  const polyOf = (rr, k) => { const f = rr.f || 1; if (rr.cont && rr.cont[k]) { const C = rr.cont[k], o = []; for (let i = 0; i < C.length; i += 2) if (C[i] >= 0 && C[i] < rr.W) o.push([+((C[i] + 0.5) * f).toFixed(2), +((C[i + 1] + 0.5) * f).toFixed(2)]); return o; } return Array.from(rr.b[k], (y, x) => [+((x + 0.5) * f).toFixed(2), +((y + 0.5) * f).toFixed(2)]); };
+  let autoRes = null;
+  try { const s0 = sn, a = await call({ op: 'analyse', key: im.key, rot: im.rot, pxTyped: im.pxTyped, barUm: im.barUm, removeGreen: st.removeGreen, noStore: true, params: s0.builtin ? st.params : null, stack: s0.builtin ? null : { name: s0.name, layers: s0.layers, lines: s0.lines }, corr: [] }); await z.file('boundaries/' + id + '_auto.csv', bcsv(a.res)); autoRes = a.res; } catch (e) { }
+  await z.file('contours/' + id + '.json', JSON.stringify({ format: 1, id, coords: 'work image pixels, x right, y down; one polyline per boundary, top to bottom; a polyline may turn back (undercut)', boundaries: ord.map((k, j) => ({ name: names[j], final: polyOf(r, k), auto: autoRes ? polyOf(autoRes, k) : null, contour: !!(r.cont && r.cont[k]) })) }));
   const classes = builtin ? ['Al2O3', 'Ni', 'Ni-side IMC', 'Sn-rich alloy', 'Cu6Sn5', 'Cu3Sn', 'Cu'] : sn.layers.map(l => l.name), now = new Date(), date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const cond = (im.cond || '').trim() || (builtin ? (r.aged ? 'aged' : 'T0') : ''), rev = !!im.reviewed; if (rev && !im.validatedAt) im.validatedAt = now.toISOString();
-  await z.file('meta/' + id + '.json', JSON.stringify({ format: 2, id, sha1: im.sha1 || null, stack: sn.name, condition: cond, test_condition: im.tc || undefined, sample: (im.sample || '').trim(), source_image: im.name, px_per_um: r.pxumOrig, rotation_deg: im.rot, width: w, height: h, aged_mode: builtin ? r.aged : undefined, corrections: im.corr.length, unet_model: im.unetCorr ? im.unetModel || 'U-Net' : undefined, reviewed: rev, validated_at: rev ? im.validatedAt : null, contributor: im.contributor || undefined, panel_version: 'web ' + APP_VERSION, exported: date, classes: Object.fromEntries(classes.map((c, i) => [i, c])) }, null, 2));
+  await z.file('meta/' + id + '.json', JSON.stringify({ format: 3, id, sha1: im.sha1 || null, stack: sn.name, condition: cond, test_condition: im.tc || undefined, sample: (im.sample || '').trim(), source_image: im.name, px_per_um: r.pxumOrig, rotation_deg: im.rot, width: w, height: h, aged_mode: builtin ? r.aged : undefined, corrections: im.corr.length, unet_model: im.unetCorr ? im.unetModel || 'U-Net' : undefined, reviewed: rev, validated_at: rev ? im.validatedAt : null, contributor: im.contributor || undefined, panel_version: 'web ' + APP_VERSION, exported: date, classes: Object.fromEntries(classes.map((c, i) => [i, c])) }, null, 2));
   await z.file('meta/' + id + '.imcstack', IMC.stackToText(sn));
   return [id, cond, im.name, r.pxumOrig.toFixed(4), im.rot.toFixed(3), w, h, sn.name, im.corr.length, rev, date].map(v => /[",]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',') + '\n';
 }
@@ -544,7 +576,10 @@ $('presets').onclick = async e => { const b = e.target.closest('button'); if (!b
   st.view.eLo = +win[0].toFixed(1); st.view.eHi = +win[1].toFixed(1); $('eLo').value = st.view.eLo; $('eHi').value = st.view.eHi; $('eLo').nextElementSibling.textContent = st.view.eLo; $('eHi').nextElementSibling.textContent = st.view.eHi;
   st.pick = pick; renderLineLists(); $('edgeInfo').textContent = `Showing ${label} (grey ${Math.round(win[0])}–${Math.round(win[1])}). Line '${lineNames()[pick].n}' selected: trace it, then Snap.`;
   st.view.mode = 'edges'; refreshView(); };
-$('snapBtn').onclick = () => useDraft(true); $('asDrawnBtn').onclick = () => useDraft(false); $('cancelDraw').onclick = () => { st.draft = null; draftChanged(); draw(); };
+$('exclOut').onchange = e => { const im = cur(); if (!im) return; im.exclOut = e.target.checked; updateAll(); wkSave(im); };
+$('showBox').onchange = () => { LS.set('imc.box', $('showBox').checked); updateAll(); }; $('showOutImg').onchange = () => draw(); $('showBox').checked = LS.get('imc.box', true);
+$('autoContBtn').onclick = async () => { const im = cur(); if (!im || !im.res) return; setState('Finding the contour…', true); try { const r = await call({ op: 'autoContour', key: im.key, k: st.pick }); if (!r.pts) { setState('Done'); toast('No contour found: the two layers are too alike in grey here'); return; } im.corr.push({ boundary: st.pick, xs: r.pts.map(p => +p[0].toFixed(2)), ys: r.pts.map(p => +p[1].toFixed(2)), guided: false, contour: true, auto: true }); renderCorr(); analyse(im); } catch (e) { setState('Done'); toast(e.message); } };
+$('snapBtn').onclick = () => useDraft(true); $('asDrawnBtn').onclick = () => useDraft(false); $('cancelDraw').onclick = () => { st.draft = null; st.pend = []; draftChanged(); draw(); }; $('undoStroke').onclick = () => { (st.pend || []).pop(); draftChanged(); draw(); };
 $('undoBtn').onclick = () => { const im = cur(); if (im && im.corr.length) { im.corr.pop(); analyse(im); renderCorr(); } };
 $('clearBtn').onclick = () => { const im = cur(); if (im && im.corr.length) { im.corr = []; analyse(im); renderCorr(); } };
 $('measClear').onclick = () => { const im = cur(); if (im) { im.measures = []; renderMeasures(); draw(); } };
@@ -701,7 +736,7 @@ function wkRecord(im) {
   return { sha1: im.sha1, app: 'IMC layer studio', version: 2, appVersion: APP_VERSION, name: im.name, w: im.w, h: im.h, savedAt: new Date().toISOString(),
     rot: im.rot, barUm: im.barUm, pxTyped: im.pxTyped, removeGreen: st.removeGreen, stackId: s.id, stackName: s.name, stackText: s.builtin ? null : IMC.stackToText(s),
     params: s.builtin ? st.params : null, corr: im.corr, ann: im.ann || [], measures: im.measures.map(m => ({ x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, len: m.len, auto: m.auto })),
-    cond: im.cond || '', tc: im.tc || null, sample: im.sample || '', reviewed: !!im.reviewed, validatedAt: im.validatedAt || null, toCheck: !!im.toCheck, stackChosen: !!im.stackChosen, contributor: im.contributor || null, slice: im.slice || null, unetCorr: im.unetCorr || null, unetModel: im.unetModel || null,
+    cond: im.cond || '', tc: im.tc || null, sample: im.sample || '', reviewed: !!im.reviewed, validatedAt: im.validatedAt || null, toCheck: !!im.toCheck, exclOut: !!im.exclOut, stackChosen: !!im.stackChosen, contributor: im.contributor || null, slice: im.slice || null, unetCorr: im.unetCorr || null, unetModel: im.unetModel || null,
     results: im.res ? { pxum: im.res.pxumOrig, aged: im.res.kind === 'builtin' ? im.res.aged : undefined, rows: rows.map(r => ({ layer: r.name.replace(/\s+/g, ' '), mean: +r.st[0].toFixed(3), sd: +r.st[1].toFixed(3), median: +r.st[2].toFixed(3), p10: +r.st[3].toFixed(3), p90: +r.st[4].toFixed(3), estimate: r.est })) } : null };
 }
 function wkSave(im) { if (!im || !im.sha1 || !im.restored) return; clearTimeout(WK.timers.get(im.sha1)); WK.timers.set(im.sha1, setTimeout(async () => { im.saved = wkRecord(im); im.saved.thumb = im.thumb; await wkPut(im.saved); await folderSave(im, im.saved, false); await trainingSync(im); if (im === cur()) wkStatus(); if ($('tab-lib').classList.contains('on')) renderLibrary(); }, 800)); }
@@ -712,7 +747,7 @@ function wkSummary(r) { const p = []; if (r.corr && r.corr.length) p.push(r.corr
 // apply a saved record to an open image (before its detection runs)
 async function wkApply(im, r) {
   im.rot = +r.rot || 0; im.corr = Array.isArray(r.corr) ? r.corr : []; im.ann = Array.isArray(r.ann) ? r.ann : []; im.measures = Array.isArray(r.measures) ? r.measures : [];
-  if (r.barUm > 0) im.barUm = r.barUm; im.pxTyped = r.pxTyped > 0 ? r.pxTyped : 0; im.cond = r.cond || ''; im.tc = r.tc || null; im.reviewed = !!r.reviewed; im.wasReviewed = im.reviewed; im.sample = r.sample || ''; im.validatedAt = r.validatedAt || null; im.toCheck = !!r.toCheck; im.stackChosen = !!(r.stackChosen || r.reviewed); im.contributor = r.contributor || null; im.annHist = [];
+  if (r.barUm > 0) im.barUm = r.barUm; im.pxTyped = r.pxTyped > 0 ? r.pxTyped : 0; im.cond = r.cond || ''; im.tc = r.tc || null; im.reviewed = !!r.reviewed; im.wasReviewed = im.reviewed; im.sample = r.sample || ''; im.validatedAt = r.validatedAt || null; im.toCheck = !!r.toCheck; im.exclOut = !!r.exclOut; im.stackChosen = !!(r.stackChosen || r.reviewed); im.contributor = r.contributor || null; im.annHist = [];
   let s = st.stacks.find(x => x.id === r.stackId);
   if (!s && r.stackText) { s = fromText(r.stackText, r.stackId || 'u' + Date.now().toString(36)); if (s) { if (st.stacks.some(x => x.name.toLowerCase() === s.name.toLowerCase())) s.name += ' (restored)'; st.stacks.push(s); await persistStack(s); renderStackSel(); } }
   if (s) im.stackId = s.id;
@@ -843,7 +878,7 @@ async function renderCompile() {
   $('cp_layer').innerHTML = layers.map(k => `<option ${k === CP.layer ? 'selected' : ''}>${esc(k)}</option>`).join('');
   const lv = cpItems.map(r => tcLevel(r.tc)).filter(l => l && l[1]); if (lv.length && (!CP.xName || CP.xName === 'Number of reflows') && !cpItems.some(r => r.slice && r.slice.x !== '' && r.slice.x != null)) { CP.xName = lv[0][1]; CP.xUnit = lv[0][2] || ''; saveCP(); for (const k of ['xName', 'xUnit']) $('cp_' + k).value = CP[k]; }
   $('cpList').innerHTML = cpItems.length ? cpItems.map(r => { const l0 = tcLevel(r.tc), s = Object.assign({ label: l0 ? l0[3] : '', x: l0 ? l0[0] : '', notes: [r.tc ? tcSummary(r.tc) : r.cond || '', r.sample || ''].filter(Boolean).join(', ') }, Object.fromEntries(Object.entries(r.slice || {}).filter(([, v]) => v !== '' && v != null)));
-    return `<div class="cps" data-s="${esc(r.sha1)}"><label class="ck"><input type="checkbox" data-f="on" ${s.on ? 'checked' : ''}><b>${esc(r.name)}</b></label><span class="hint">${esc(short(r.stackName || ''))}</span>
+    return `<div class="cps" data-s="${esc(r.sha1)}"><label class="ck"><input type="checkbox" data-f="on" ${s.on ? 'checked' : ''}><b>${esc(r.name)}</b></label><span class="hint">${esc(short(r.stackName || ''))}${(r.tc ? tcSummary(r.tc) : r.cond) ? ' · ' + esc(r.tc ? tcSummary(r.tc) : r.cond) : ''}${r.sample ? ' · ' + esc(r.sample) : ''}</span>
       <div class="grid3"><label class="hint">Label<input type="text" data-f="label" value="${esc(s.label || '')}" placeholder="e.g. R10"></label><label class="hint">Value (${esc(CP.xName || 'x')})<input type="number" step="any" data-f="x" value="${esc(s.x ?? '')}"></label></div>
       <label class="hint">Context for this slice (sample, condition, remarks)<textarea data-f="notes" rows="2">${esc(s.notes || '')}</textarea></label></div>`; }).join('') : '<p class="hint">No processed image yet.</p>';
   cpChart();
@@ -1097,9 +1132,10 @@ async function runUnet(im) {
   setState('U-Net: tracing lines…', true);
   let maxUm = s.builtin ? [0, 12, 12, 45, 12, 12] : s.layers.map(l => Math.max(2, (l.maxUm || 10) * 1.5));
   if (Array.isArray(inf.search_um) && inf.search_um.length >= nc - 1) maxUm = inf.search_um.map((v, k) => v == null || !(+v > 0) ? (k ? maxUm[k] : 0) : +v);
-  const L = (await call({ op: 'unetLines', buf: P.buffer, nc, h: H, w: W, u: U, maxUm }, [P.buffer])).lines; const uc = [], stepX = Math.max(1, Math.round(sc * 2));
+  const UL = await call({ op: 'unetLines', buf: P.buffer, nc, h: H, w: W, u: U, maxUm }, [P.buffer]), L = UL.lines; const uc = [], stepX = Math.max(1, Math.round(sc * 2));
   L.forEach((ln, k) => { let b = k; if (s.builtin) { if (k === 4 && !im.res.aged) return; b = k === 4 ? 5 : k === 5 ? 4 : k; }
     const xs = [], ys = []; for (let xq = 0; xq < W; xq += 1) { xs.push((xq + 0.5) / sc); ys.push(ln[xq] / sc); } uc.push({ boundary: b, xs, ys, guided: false, unet: true }); });
+  for (const c of UL.contours || []) { let b = c.k; if (s.builtin) { if (c.k === 4 && !im.res.aged) continue; b = c.k === 4 ? 5 : c.k === 5 ? 4 : c.k; } uc.push({ boundary: b, xs: c.pts.map(p => +(p[0] / sc).toFixed(2)), ys: c.pts.map(p => +(p[1] / sc).toFixed(2)), guided: false, unet: true, contour: true }); }
   im.unetCorr = uc; im.unetModel = UN.model.name; im.unetSec = Math.round((performance.now() - t0) / 1000); setState(`U-Net done in ${im.unetSec} s`); analyse(im); unetUi();
   } catch (e) { setState('U-Net failed: ' + e.message, false, true); }
 }
@@ -1138,10 +1174,13 @@ async function importContrib(file) {
     let stackId = null, stackText = null; const bi = st.stacks.find(x => x.builtin && x.name === meta.stack);
     if (bi || meta.aged_mode !== undefined) stackId = (bi || st.stacks.find(x => x.builtin)).id;
     else { const same = st.stacks.find(x => x.name === meta.stack); const sf = z.file(root + 'meta/' + id + '.imcstack'); if (same) stackId = same.id; else if (sf) { stackText = await sf.async('string'); stackId = 'c' + sha1.slice(0, 10); } }
-    const builtin = !!(stackId && st.stacks.find(x => x.id === stackId && x.builtin)), corr = [], bf = z.file(root + 'boundaries/' + id + '.csv');
+    const builtin = !!(stackId && st.stacks.find(x => x.id === stackId && x.builtin)), corr = [], bf = z.file(root + 'boundaries/' + id + '.csv'), kf = z.file(root + 'contours/' + id + '.json');
+    let contours = []; if (kf) try { contours = JSON.parse(await kf.async('string')).boundaries || []; } catch (e) { }
     if (bf) { const rows = (await bf.async('string')).trim().split(/\r?\n/), nl = rows[0].split(',').length - 1, step = Math.max(1, Math.round(rows.length / 600)), ord = [0, 1, 2, 3, 5, 4];
       for (let j = 0; j < nl; j++) { const xs = [], ys = []; for (let i = 1; i < rows.length; i += step) { const c = rows[i].split(','); const x = +c[0], y = +c[j + 1]; if (isFinite(x) && isFinite(y)) { xs.push(x); ys.push(y); } }
-        if (xs.length > 1) corr.push({ boundary: builtin ? (ord[j] ?? j) : j, xs, ys, guided: false, imported: true }); } }
+        const C = contours[j] && contours[j].contour ? contours[j].final : null; // a line that turns back is only complete in contours/ (format 3)
+        if (C && C.length > 1) corr.push({ boundary: builtin ? (ord[j] ?? j) : j, xs: C.map(q => q[0]), ys: C.map(q => q[1]), guided: false, contour: true, imported: true });
+        else if (xs.length > 1) corr.push({ boundary: builtin ? (ord[j] ?? j) : j, xs, ys, guided: false, imported: true }); } }
     const rec = { sha1, app: 'IMC layer studio', version: 2, appVersion: APP_VERSION, name, w, h, savedAt: new Date().toISOString(), rot: 0, barUm: 7.5, pxTyped: +meta.px_per_um > 0 ? +meta.px_per_um : 0, stackId, stackName: meta.stack || '', stackText,
       params: null, corr, ann: [], measures: [], cond: meta.condition || '', tc: meta.test_condition || null, sample: meta.sample || '', reviewed: false, validatedAt: null, toCheck: true, contributor: who, slice: null, unetCorr: null, unetModel: null, results: null, thumb: t.toDataURL('image/jpeg', 0.7) };
     await imgPut(sha1, name, 'image/png', new File([blob], name, { type: 'image/png' })); await wkPut(rec); added++;
@@ -1167,8 +1206,9 @@ $('unetUse').onclick = async () => { const m = (UN.folderModels || [])[+$('unetM
 metaGet('unetModel').then(m => { if (m && m.bytes) UN.model = m; unetUi(); });
 
 // ------------------------------------------------------------------ test condition
-const TC_KEYS = { T0: [], aged: ['temp', 'dur', 'durUnit'], cycling: ['tmin', 'tmax', 'cycles', 'dwell', 'ramp'], reflow: ['n', 'peak'], other: ['text'] };
-function tcSummary(tc) { if (!tc || !tc.type) return ''; const v = k => tc[k] !== '' && tc[k] != null;
+const TC_KEYS = { T0: ['note'], aged: ['temp', 'dur', 'durUnit', 'note'], cycling: ['tmin', 'tmax', 'cycles', 'dwell', 'ramp', 'note'], reflow: ['n', 'peak', 'note'], other: ['text', 'note'] };
+function tcSummary(tc) { if (!tc || !tc.type) return ''; const b = tcBase(tc); return tc.note ? (b ? b + ' — ' : '') + tc.note : b; }
+function tcBase(tc) { const v = k => tc[k] !== '' && tc[k] != null;
   if (tc.type === 'T0') return 'T0';
   if (tc.type === 'aged') return 'aged' + (v('dur') ? ` ${tc.dur} ${tc.durUnit === 'd' ? 'd' : 'h'}` : '') + (v('temp') ? ` at ${tc.temp} °C` : '');
   if (tc.type === 'cycling') return 'thermal cycling' + (v('tmin') || v('tmax') ? ` ${v('tmin') ? tc.tmin : '?'}/${v('tmax') ? tc.tmax : '?'} °C` : '') + (v('cycles') ? `, ${tc.cycles} cycles` : '') + (v('dwell') ? `, dwell ${tc.dwell} min` : '') + (v('ramp') ? `, ${tc.ramp} K/min` : '');
@@ -1182,7 +1222,7 @@ function tcLevel(tc) { // the level that usually varies in a series: [value, axi
   if (tc.type === 'reflow') { const r = n('n'); return isNaN(r) ? null : [r, 'Number of reflows', '', 'R' + r]; }
   return null; }
 function tcUi() { const im = cur(), tc = (im && im.tc) || { type: '' }; $('tcType').value = tc.type || ''; $('tcType').disabled = !im;
-  document.querySelectorAll('.tcf [data-tc]').forEach(l => { l.style.display = l.dataset.tc === tc.type ? '' : 'none'; const i = l.querySelector('[data-k]'); });
+  document.querySelectorAll('.tcf [data-tc]').forEach(l => { l.style.display = l.dataset.tc === tc.type || (l.dataset.tc === 'all' && tc.type) ? '' : 'none'; const i = l.querySelector('[data-k]'); });
   document.querySelectorAll('.tcf [data-k]').forEach(i => { const k = i.dataset.k; i.value = tc[k] ?? (k === 'durUnit' ? 'h' : ''); i.disabled = !im; });
   const r = im && im.res, warn = r && r.kind === 'builtin' && tc.type && (tc.type === 'T0' ? r.aged : (tc.type === 'aged' || tc.type === 'cycling') ? !r.aged : false);
   $('tcInfo').innerHTML = warn ? `<span class="est">The detector found this image ${r.aged ? 'aged (Cu3Sn + Cu6Sn5)' : 'as made (one Cu-Sn layer)'}. If that is wrong, set "Sample" below; this field does not change the detection.</span>` : 'Saved with the image; used in Library, training data and Compile. It never changes the measurements.'; }

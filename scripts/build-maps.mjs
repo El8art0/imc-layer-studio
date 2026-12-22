@@ -30,7 +30,7 @@ const HISTORY = [
   ['Library', 'v0.3.0', ['saved work, one', 'folder per image'], 'done'],
   ['Compile mode', 'v0.4.0', ['a report from', 'several images'], 'done'],
   ['U-Net', 'v0.5.0', ['your own model,', 'validated images'], 'done'],
-  ['Shape tool', 'v0.5.1', ['pull or smooth', 'a line by hand'], 'done']
+  ['Contours', 'v0.6.0', ['undercuts, Shape', 'tool, outliers'], 'done']
 ];
 const latest = HISTORY.filter(h => h[3] === 'done').at(-1)[1];
 if (latest !== 'v' + version) throw new Error(`HISTORY ends at ${latest} but package.json says ${version}: update scripts/build-maps.mjs`);
@@ -110,7 +110,7 @@ function codeMap() {
 
   // build
   zone(30, 836, 1140, 142, 'From the source to the download', TOOL);
-  [['app/ + vendor/', ['source files and JSZip'], 246], ['build-offline.mjs', ['puts all in one file'], 246], ['dist/', ['one offline HTML file'], 246], ['package-release.mjs', ['adds folders, sample pack'], 258]]
+  [['app/ + vendor/', ['source files and JSZip'], 246], ['build-offline.mjs', ['puts all in one file'], 246], ['dist/', ['one offline HTML file'], 246], ['package-release.mjs', ['app file, sample pack'], 258]]
     .reduce((x, [n, l, w], i) => { file(x, 884, w, 74, n, l); if (i) out.push(arrow(`M${x - 33} 921 H${x - 4}`)); return x + w + 36; }, 48);
   return page(1200, 1002, `Map of the code of IMC layer studio ${version}: page, worker, storage and build`, out);
 }

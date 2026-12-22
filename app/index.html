@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <title>IMC layer studio</title>
-<meta name="imc-version" content="0.5.1">
+<meta name="imc-version" content="0.6.0">
 <meta name="imc-release-date" content="2026-12-22">
 <meta name="claude:search" content="A browser tool that measures intermetallic and metal layer thicknesses on optical cross-section micrographs, such as Ni, IMC, Cu6Sn5 and Cu3Sn on copper. You open micrographs, the layer lines are detected, you correct them by drawing, and you read and export the thickness statistics. It looks like a compact image-analysis workstation with a dark image stage, coloured boundary lines and a results sidebar; similar to an ImageJ or Fiji plugin panel.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
@@ -49,6 +49,8 @@ header .grow{flex:1}
 .lib{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.lib img,.lib .ph{width:72px;height:54px;object-fit:cover;border-radius:6px;background:var(--stage)}.lib .col{display:flex;flex-direction:column;gap:4px}.lib .vals{font-variant-numeric:tabular-nums}
 .tcf label{min-width:0}.tcf label input,.tcf label select{width:100%;min-width:0;box-sizing:border-box}.tcf .row select{width:auto}
 .logo{color:var(--acc);display:inline-flex;align-items:center;flex:none;margin-left:-4px}.logo svg{height:36px;width:auto;display:block}
+.outrow{gap:10px;margin:2px 0 0}.outrow label{font-size:12px}
+.tcSec{border-left:3px solid var(--acc);padding-left:10px}
 .tag{font-size:11px;background:var(--acc);color:#fff;border-radius:4px;padding:0 5px}
 nav.tabs button{padding-inline:6px;white-space:nowrap;font-size:14px}
 .tpl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;margin:6px 0;padding:10px 12px}.tpl b{font-size:15px}.tpl span{font-size:13px}.tpl:hover{border-color:var(--acc)}
@@ -189,10 +191,30 @@ svg text{fill:var(--mute);font-size:11px}
     <div class="head"><span class="img" id="resName">No image yet</span><span class="meta" id="resStack"></span></div>
     <div class="meta" id="resMeta">Open a micrograph to start.</div>
     <table id="rt"><thead><tr><th>Layer</th><th>Mean ± SD (µm)</th><th>Median</th></tr></thead><tbody></tbody></table>
+    <canvas id="boxPlot" style="width:100%;display:none"></canvas>
+    <div class="row outrow"><label class="ck hint"><input type="checkbox" id="showBox"> Box plot</label><label class="ck hint" title="Outliers: values beyond 1.5 × the interquartile range of the box plot. Real scallops can be outliers too: look before you exclude."><input type="checkbox" id="exclOut"> Exclude outliers</label><label class="ck hint"><input type="checkbox" id="showOutImg"> Show them on the image</label></div>
   </div>
   <nav class="tabs" id="tabs"><button data-tab="setup" class="on">1 Set up</button><button data-tab="view">2 View</button><button data-tab="fix">3 Fix</button><button data-tab="save">4 Results</button><button data-tab="lib">Library</button><button data-tab="comp">Compile</button></nav>
 
   <div class="tab on" id="tab-setup">
+    <section class="tcSec">
+      <h3>Test condition of this image</h3>
+      <select id="tcType" style="width:100%"><option value="">Not set</option><option value="T0">T0 (as made)</option><option value="aged">Aged (storage at temperature)</option><option value="cycling">Thermal cycling</option><option value="reflow">Reflow</option><option value="other">Other</option></select>
+      <div class="grid2 tcf" style="margin-top:6px">
+        <label class="hint" data-tc="aged">Temperature (°C)<br><input type="number" step="any" data-k="temp"></label>
+        <label class="hint" data-tc="aged">Duration<br><span class="row" style="flex-wrap:nowrap"><input type="number" step="any" min="0" data-k="dur" style="flex:1;min-width:0"><select data-k="durUnit"><option value="h">h</option><option value="d">days</option></select></span></label>
+        <label class="hint" data-tc="cycling">T min (°C)<br><input type="number" step="any" data-k="tmin"></label>
+        <label class="hint" data-tc="cycling">T max (°C)<br><input type="number" step="any" data-k="tmax"></label>
+        <label class="hint" data-tc="cycling">Number of cycles<br><input type="number" step="1" min="0" data-k="cycles"></label>
+        <label class="hint" data-tc="cycling">Dwell (min)<br><input type="number" step="any" min="0" data-k="dwell"></label>
+        <label class="hint" data-tc="cycling">Ramp (K/min)<br><input type="number" step="any" min="0" data-k="ramp"></label>
+        <label class="hint" data-tc="reflow">Number of reflows<br><input type="number" step="1" min="0" data-k="n"></label>
+        <label class="hint" data-tc="reflow">Peak temperature (°C)<br><input type="number" step="any" data-k="peak"></label>
+        <label class="hint" data-tc="other" style="grid-column:1/-1">Description<br><input type="text" data-k="text"></label>
+        <label class="hint" data-tc="all" style="grid-column:1/-1">Notes (any condition)<br><input type="text" data-k="note" placeholder="e.g. N2 atmosphere, batch 12, polished 1 µm"></label>
+      </div>
+      <p class="hint" id="tcInfo">Saved with the image; used in Library, training data and Compile. It never changes the measurements.</p>
+    </section>
     <section>
       <h3>Layer stack</h3>
       <select id="stackSel" style="width:100%"></select>
@@ -207,23 +229,6 @@ svg text{fill:var(--mute);font-size:11px}
         <label class="hint">Scale bar (µm)<br><input type="number" id="barUm" value="7.5" step="0.1" min="0.1" style="width:100%"></label>
         <label class="hint">Or type px/µm<br><input type="number" id="pxTyped" step="0.01" min="0" placeholder="read from bar" style="width:100%"></label>
       </div>
-    </section>
-    <section>
-      <h3>Test condition</h3>
-      <select id="tcType" style="width:100%"><option value="">Not set</option><option value="T0">T0 (as made)</option><option value="aged">Aged (storage at temperature)</option><option value="cycling">Thermal cycling</option><option value="reflow">Reflow</option><option value="other">Other</option></select>
-      <div class="grid2 tcf" style="margin-top:6px">
-        <label class="hint" data-tc="aged">Temperature (°C)<br><input type="number" step="any" data-k="temp"></label>
-        <label class="hint" data-tc="aged">Duration<br><span class="row" style="flex-wrap:nowrap"><input type="number" step="any" min="0" data-k="dur" style="flex:1;min-width:0"><select data-k="durUnit"><option value="h">h</option><option value="d">days</option></select></span></label>
-        <label class="hint" data-tc="cycling">T min (°C)<br><input type="number" step="any" data-k="tmin"></label>
-        <label class="hint" data-tc="cycling">T max (°C)<br><input type="number" step="any" data-k="tmax"></label>
-        <label class="hint" data-tc="cycling">Number of cycles<br><input type="number" step="1" min="0" data-k="cycles"></label>
-        <label class="hint" data-tc="cycling">Dwell (min)<br><input type="number" step="any" min="0" data-k="dwell"></label>
-        <label class="hint" data-tc="cycling">Ramp (K/min)<br><input type="number" step="any" min="0" data-k="ramp"></label>
-        <label class="hint" data-tc="reflow">Number of reflows<br><input type="number" step="1" min="0" data-k="n"></label>
-        <label class="hint" data-tc="reflow">Peak temperature (°C)<br><input type="number" step="any" data-k="peak"></label>
-        <label class="hint" data-tc="other" style="grid-column:1/-1">Description<br><input type="text" data-k="text"></label>
-      </div>
-      <p class="hint" id="tcInfo">Saved with the image; used in Library, training data and Compile. It never changes the measurements.</p>
     </section>
     <section>
       <h3>Detection method</h3>
@@ -278,11 +283,14 @@ svg text{fill:var(--mute);font-size:11px}
   <div class="tab" id="tab-fix">
     <section><h3>Which line?</h3><div class="grid2 lines" id="pickLines"></div></section>
     <section><h3>Correct it</h3>
-      <p class="hint">Choose <b>Draw line</b> (click points, double-click to finish) or <b>Freehand</b> in the toolbar, draw over the line, then:</p>
-      <div class="row"><button class="pri" id="snapBtn" disabled>Snap to the edge</button><button id="asDrawnBtn" disabled>Use my line as drawn</button><button id="cancelDraw" disabled>Cancel</button></div>
+      <p class="hint">Choose <b>Draw line</b> (click points, double-click to finish) or <b>Freehand</b> in the toolbar, draw over the line. Strokes add up: draw several pieces (move and zoom in between, even on different lines), then:</p>
+      <div class="row"><button class="pri" id="snapBtn" disabled>Snap to the edge</button><button id="asDrawnBtn" disabled>Use as drawn</button><button id="undoStroke" disabled>Undo stroke</button><button id="cancelDraw" disabled>Cancel all</button></div>
       <div class="row"><button id="undoBtn">Undo</button><button id="clearBtn">Clear all</button><span class="hint" id="corrCount">No corrections</span></div>
       <ol id="corrList"></ol>
       <p class="hint">Snap moves your line to the nearest edge within ±0.4 µm, so a rough trace is enough.</p>
+      <h3 style="margin-top:10px">Undercuts and columns: contours</h3>
+      <p class="hint">A Freehand line that turns back is kept as a contour, so overhangs and undercuts are measured as they are. <b>Find contour</b> lets the lower layer of the chosen line grow into the upper one where the grey matches it and stays connected (columns, overhangs); isolated spots stay out. Check it, then remove what you don't want with Undo or by drawing over it. Thickness at each position = total height of the layer there, pockets included.</p>
+      <div class="row"><button id="autoContBtn">Find contour on this line</button></div>
       <h3 style="margin-top:10px">Fine details: Shape</h3>
       <p class="hint">Choose <b>Shape</b> in the toolbar and drag on the chosen line: it follows your pointer (pull a scallop up to its tip, push a step down). Hold Shift, or pick Smooth, to iron out zigzags without moving the line. Each stroke is one correction (Undo removes it). Zoom in for small details.</p>
       <div class="row"><label class="ck"><input type="radio" name="brushMode" value="pull" checked> Pull</label><label class="ck"><input type="radio" name="brushMode" value="smooth"> Smooth</label></div>

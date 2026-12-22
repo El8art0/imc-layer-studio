@@ -4,11 +4,22 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
-## [0.5.1] - 2026-12-22
+## [0.6.0] - 2026-12-22
 
 ### Added
+- Contours in 3 Fix: a line that turns back is kept as it is, so overhangs and undercuts are measured. **Find contour on this line**
+  looks for them (layer stacks only, not the built-in Sample 3 detector), and U-Net detection finds them too.
 - **Shape** tool in 3 Fix: drag on a line to pull it into place, or smooth its zigzags. Each stroke is one correction, with Undo.
+- Strokes add up in 3 Fix: draw several pieces, on one line or several, then apply them together.
+- Box plot under the results, and **Exclude outliers** (beyond 1.5 × IQR) in the results table. All the values stay in the files.
+- Notes in the test condition, for every type.
+- Training data: `contours/` holds the full shape of each line.
 - Procedure and checks to release a U-Net model on its own, without a new version of the app.
+
+### Changed
+- The app is one `.html` file to download, without a zip.
+- A Freehand line that turns back by more than 2 px is now kept as a contour. Before, it was reduced to one height per column.
+- Where a line turns back, thickness is the total height of the layer in the column. Without contours, the values do not change.
 
 ### Fixed
 - In 2 View and 3 Fix, the buttons and boxes to choose a line were cut off from the line names (since 0.5.0).

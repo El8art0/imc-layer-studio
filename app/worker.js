@@ -2,9 +2,10 @@
 importScripts('core.js');
 const store = {};
 function pack(r, isStack) {
-  if (isStack) return { kind: 'stack', W: r.W, H: r.H, f: 1, PX: r.PX, pxumOrig: r.PX, b: r.b, placeholder: r.placeholder, thick: r.thick, xUm: r.xUm, lineTh: r.lineTh };
+  const cont = r.cont ? r.cont.map(P => P ? Float32Array.from(P.flat()) : null) : null;
+  if (isStack) return { kind: 'stack', W: r.W, H: r.H, f: 1, PX: r.PX, pxumOrig: r.PX, b: r.b, placeholder: r.placeholder, thick: r.thick, xUm: r.xUm, lineTh: r.lineTh, cont };
   return { kind: 'builtin', W: r.W, H: r.H, f: r.f, PX: r.PX, pxumOrig: r.pxumOrig, b: r.b, aged: r.aged, thick: r.thick, xUm: r.xUm, tCu: r.tCu, cer: r.cer, tNiB: r.tNiB, tIMC: r.tIMC,
-    tVoid: r.tVoid, tDark: r.tDark, voidFrac: r.voidFrac, darkFrac: r.darkFrac, cu3snContrast: r.cu3snContrast };
+    tVoid: r.tVoid, tDark: r.tDark, voidFrac: r.voidFrac, darkFrac: r.darkFrac, cu3snContrast: r.cu3snContrast, cont };
 }
 onmessage = e => {
   const m = e.data, id = m.id;
@@ -12,7 +13,7 @@ onmessage = e => {
     if (m.op === 'load') { store[m.key] = { src: { w: m.w, h: m.h, px: new Int32Array(m.buf) }, rot: 0, work: null, res: null, srcPx: {} }; postMessage({ id, ok: true }); return; }
     if (m.op === 'unetModel') { self.unetModel = IMC.parseOnnx(new Uint8Array(m.buf)); postMessage({ id, ok: true, nOut: self.unetModel.nOut }); return; }
     if (m.op === 'unetTile') { if (!self.unetModel) throw new Error('No U-Net model loaded'); const r = IMC.unetTile(self.unetModel, new Float32Array(m.buf), m.w, m.h, 0, 0, m.w, m.h); postMessage({ id, ok: true, c: r.c, buf: r.out.buffer }, [r.out.buffer]); return; }
-    if (m.op === 'unetLines') { const lines = IMC.unetLines(new Float32Array(m.buf), m.nc, m.h, m.w, m.u, m.maxUm); postMessage({ id, ok: true, lines: lines.map(l => Array.from(l)) }); return; }
+    if (m.op === 'unetLines') { const P = new Float32Array(m.buf), lines = IMC.unetLines(P, m.nc, m.h, m.w, m.u, m.maxUm); let contours = []; try { contours = IMC.unetContours(P, m.nc, m.h, m.w, lines, m.u); } catch (e) { } postMessage({ id, ok: true, lines: lines.map(l => Array.from(l)), contours }); return; }
     const s = store[m.key]; if (!s) throw new Error('Image not loaded');
     if (m.op === 'drop') { delete store[m.key]; postMessage({ id, ok: true }); return; }
     if (m.op === 'analyse') {
@@ -22,8 +23,12 @@ onmessage = e => {
       let px = m.pxTyped > 0 ? m.pxTyped : (s.srcPx[m.barUm] ?? (s.srcPx[m.barUm] = IMC.scaleBar(s.src, m.barUm)));
       if (!(px > 0)) throw new Error('Scale bar not found: type the px/µm value in Set up.');
       let r, isStack = !!m.stack;
-      if (isStack) r = IMC.analyseStack(s.work, m.stack, px, m.removeGreen, m.corr);
-      else { const p = Object.assign(IMC.defaultParams(), m.params, { pxum: px }); r = IMC.analyse(s.work, p, m.corr); }
+      // contours go last; a later correction of the same line must then follow its contour, otherwise it would have no effect
+      const cc = [], ct = [], withContour = new Set();
+      for (const c of m.corr || []) { if (c.contour) withContour.add(c.boundary); (withContour.has(c.boundary) ? ct : cc).push(c); }
+      if (isStack) r = IMC.analyseStack(s.work, m.stack, px, m.removeGreen, cc);
+      else { const p = Object.assign(IMC.defaultParams(), m.params, { pxum: px }); r = IMC.analyse(s.work, p, cc); }
+      if (ct.length) IMC.applyContours(r, ct, isStack, s.work);
       r.isStack = isStack; if (m.noStore) { postMessage({ id, ok: true, res: pack(r, isStack) }); return; } s.res = r;
       const out = pack(r, isStack), tr = workOut ? [workOut.buf] : [];
       postMessage({ id, ok: true, res: out, work: workOut }, tr); return;
@@ -41,10 +46,12 @@ onmessage = e => {
       }
       const c = Int32Array.from(img.px); postMessage({ id, ok: true, w: img.w, h: img.h, buf: c.buffer }, [c.buffer]); return;
     }
+    if (m.op === 'autoContour') { const r = s.res; if (!r || !r.isStack || !r.grey) throw new Error('Automatic contours work with layer stacks for now (not the built-in sample-3 detector)'); const pts = IMC.autoContour(r, m.k); postMessage({ id, ok: true, pts }); return; }
     if (m.op === 'window') { const r = s.res; postMessage({ id, ok: true, win: r.isStack ? IMC.windowAround(r, m.k) : IMC.traceWindow(r, m.which) }); return; }
     if (m.op === 'labels') {
       const r = s.res, w = s.work.w, h = s.work.h; let lab;
-      if (r.isStack) { lab = new Uint8Array(w * h); for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) { let c = 0; while (c < r.b.length && y >= r.b[c][x]) c++; lab[y * w + x] = c; } }
+      if (r.cont) lab = IMC.contourLabels(r, r.isStack, w, h);
+      else if (r.isStack) { lab = new Uint8Array(w * h); for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) { let c = 0; while (c < r.b.length && y >= r.b[c][x]) c++; lab[y * w + x] = c; } }
       else lab = IMC.labelMap(r, w, h);
       postMessage({ id, ok: true, w, h, buf: lab.buffer }, [lab.buffer]); return;
     }

@@ -17,7 +17,7 @@ The **Library** tab lists every image you have processed, with its date, stack a
 By default, the work is kept in your browser. To keep it on your PC as well:
 
 1. Open the **Library** tab and click **Choose main folder…**
-2. Choose a folder, for example `exports/images` from the zip, and allow the browser to write to it.
+2. Choose a folder, for example a new folder `IMC` in Documents, and allow the browser to write to it.
 
 This works in Chrome and Edge. Each image then gets its own folder:
 

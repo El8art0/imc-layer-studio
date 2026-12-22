@@ -10,7 +10,7 @@ IMC layer studio measures metal and intermetallic (IMC) layers on optical cross-
 
 | Page | What you will find |
 |---|---|
-| [Installation](Installation) | Download, unzip, open |
+| [Installation](Installation) | Download and open |
 | [Quick start](Quick-start) | Your first measurement in five minutes |
 | [1 Set up](Set-up) | Layer stack, scale, levelling |
 | [2 View](View) | Phases, false colour, edges |

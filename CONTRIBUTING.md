@@ -54,7 +54,7 @@ npm run check
 npm ci && npm run compat   # needs Chrome, about 2 minutes
 ```
 
-GitHub Actions runs all of these on every PR, and again before the zip is added to a release.
+GitHub Actions runs all of these on every PR, and again before the app is added to a release.
 
 ## Wiki
 
@@ -66,14 +66,15 @@ The user guide is written in `docs/wiki/`. Edit it there, not on the wiki itself
 `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A version is a `vX.Y.Z` tag on `main`,
 made when Nicolas decides, once `package.json` and `CHANGELOG.md` have the same number
 with the version and date set in `app/index.html` (`imc-version`, `imc-release-date`), and the version added to `HISTORY` in `scripts/build-maps.mjs` (`npm run check` fails otherwise).
-Nicolas publishes the release on GitHub; `.github/workflows/release.yml` then adds `IMC_layer_studio_vX.Y.Z.zip` to it.
+Nicolas publishes the release on GitHub; `.github/workflows/release.yml` then adds the app to it, as the single file
+`IMC_layer_studio_vX.Y.Z.html`.
 
 ## Sample pack
 
 The images of `samples/` are released apart from the app, as `samples-vN`. To make a new version, change the images and the
 version in the title of `samples/README.md`. When Nicolas agrees to publish these images, publish a release with the tag
 `samples-vN` and the label **None** instead of **Latest**. `.github/workflows/samples.yml` adds the zip.
-Then update the links to the pack in `README.md`, `samples/README.md`, `release/README.txt` and `docs/wiki/`.
+Then update the links to the pack in `README.md`, `samples/README.md` and `docs/wiki/`.
 
 ## Models
 

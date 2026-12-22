@@ -21,7 +21,8 @@ If you untick **Validated**, the files stay, but they are marked as not reviewed
 | `images/` | The levelled image |
 | `labels/` | The class map: the layer number of every pixel |
 | `previews/` | The same map in colour |
-| `boundaries/` | The position of each line, corrected and automatic |
+| `boundaries/` | The position of each line, one height per column, corrected and automatic |
+| `contours/` | The full shape of each line, including where it turns back |
 | `meta/` | Scale, stack, condition, sample, validated or not |
 
 ## Import images from other people

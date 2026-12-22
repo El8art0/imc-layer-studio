@@ -655,8 +655,88 @@ function unetDp(cost, H, W, lo, hi, sm, step) { const INF = 1e18; let prev = new
     prev = cur; }
   const p = new Float64Array(W); let m = 0; for (let y = 1; y < H; y++) if (prev[y] < prev[m]) m = y; p[W - 1] = m; for (let x = W - 1; x > 0; x--) p[x - 1] = back[x * H + p[x]]; return p; }
 
+// ---- contour lines (0.6): a boundary may turn back (undercuts). Polylines in result coords (x = column index, y = row).
+function polyCross(P, x) { const ys = []; for (let i = 0; i < P.length - 1; i++) { const x0 = P[i][0], x1 = P[i + 1][0]; if ((x0 <= x && x1 > x) || (x1 <= x && x0 > x)) { const y0 = P[i][1], y1 = P[i + 1][1]; ys.push(y0 + (x - x0) * (y1 - y0) / (x1 - x0)); } } return ys.sort((a, b) => a - b); }
+function basePoly(yb, W) { const P = [[-1, yb[0]]]; for (let x = 0; x < W; x++) P.push([x, yb[x]]); P.push([W, yb[W - 1]]); return P; }
+function snapContour(pts, work, f, pxw) { // pts in work coords; move each point along the path normal to the strongest grey step within ±0.4 µm (DP, smooth)
+  const w = work.w, h = work.h, px = work.px, g = (x, y) => { x = Math.max(0, Math.min(w - 1, x)); y = Math.max(0, Math.min(h - 1, y)); const x0 = Math.floor(x), y0 = Math.floor(y), x1 = Math.min(w - 1, x0 + 1), y1 = Math.min(h - 1, y0 + 1), tx = x - x0, ty = y - y0;
+    const v = q => { const c = px[q]; return ((c >> 16) & 255) + ((c >> 8) & 255) + (c & 255); }; return (1 - ty) * ((1 - tx) * v(y0 * w + x0) + tx * v(y0 * w + x1)) + ty * ((1 - tx) * v(y1 * w + x0) + tx * v(y1 * w + x1)); };
+  const R = []; for (let i = 0; i < pts.length - 1; i++) { const [ax, ay] = pts[i], [bx, by] = pts[i + 1], L = Math.hypot(bx - ax, by - ay), n = Math.max(1, Math.ceil(L)); for (let j = 0; j < n; j++) R.push([ax + (bx - ax) * j / n, ay + (by - ay) * j / n]); } R.push(pts[pts.length - 1]);
+  const N = R.length, T = Math.max(1, Math.round(0.4 * pxw)), S = 2 * T + 1; if (N < 3) return pts;
+  const nrm = R.map((p, i) => { const a = R[Math.max(0, i - 2)], b = R[Math.min(N - 1, i + 2)], dx = b[0] - a[0], dy = b[1] - a[1], l = Math.hypot(dx, dy) || 1; return [-dy / l, dx / l]; });
+  const cost = new Float64Array(N * S); for (let i = 0; i < N; i++) for (let t = 0; t < S; t++) { const o = t - T, x = R[i][0] + nrm[i][0] * o, y = R[i][1] + nrm[i][1] * o; cost[i * S + t] = -Math.abs(g(x + nrm[i][0], y + nrm[i][1]) - g(x - nrm[i][0], y - nrm[i][1])) + 0.5 * Math.abs(o) ; }
+  const acc = new Float64Array(S), back = new Int32Array(N * S); for (let t = 0; t < S; t++) acc[t] = cost[t];
+  for (let i = 1; i < N; i++) { const nx = new Float64Array(S); for (let t = 0; t < S; t++) { let best = Infinity, bi = t; for (let d = -1; d <= 1; d++) { const u = t + d; if (u < 0 || u >= S) continue; const v = acc[u] + 6 * Math.abs(d); if (v < best) { best = v; bi = u; } } nx[t] = best + cost[i * S + t]; back[i * S + t] = bi; } acc.set(nx); }
+  let t = T; { let b = Infinity; for (let u = 0; u < S; u++) if (acc[u] < b) { b = acc[u]; t = u; } } const out = new Array(N);
+  for (let i = N - 1; i >= 0; i--) { const o = (i === 0 || i === N - 1) ? 0 : t - T; out[i] = [R[i][0] + nrm[i][0] * o, R[i][1] + nrm[i][1] * o]; t = back[i * S + t] || t; }
+  return out.filter((p, i) => i % 2 === 0 || i === N - 1);
+}
+function applyContours(r, cs, isStack, work) { // cs: corrections with contour:true; updates r.cont, r.b (top crossing), r.thick
+  if (!cs || !cs.length) return; const f = isStack ? 1 : r.f, W = r.W, nb = r.b.length; r.cont = new Array(nb).fill(null);
+  for (const c of cs) { const k = c.boundary; if (k == null || !r.b[k] || !c.xs || c.xs.length < 2) continue;
+    let pts = c.xs.map((x, i) => [x, c.ys[i]]); if (c.guided && work) pts = snapContour(pts, work, f, r.pxumOrig || r.PX * f);
+    const Q = pts.map(p => [p[0] / f - 0.5, p[1] / f - 0.5]), P = r.cont[k] || basePoly(r.b[k], W);
+    const near = q => { let bi = 0, bd = Infinity; for (let i = 0; i < P.length; i++) { const d = (P[i][0] - q[0]) ** 2 + (P[i][1] - q[1]) ** 2; if (d < bd) { bd = d; bi = i; } } return bi; };
+    let iA = near(Q[0]), iB = near(Q[Q.length - 1]), seg = Q; if (iA > iB) { [iA, iB] = [iB, iA]; seg = Q.slice().reverse(); }
+    r.cont[k] = P.slice(0, iA).concat(seg, P.slice(iB + 1)); }
+  const ord = isStack ? r.b.map((_, k) => k) : [0, 1, 2, 3, 5, 4], polys = ord.map(k => r.cont[k] || basePoly(r.b[k], W));
+  for (let k = 0; k < nb; k++) if (r.cont[k]) for (let x = 0; x < W; x++) { const ys = polyCross(r.cont[k], x); if (ys.length) r.b[k][x] = Math.round(ys[0]); }
+  const colT = x => { const ev = []; polys.forEach((P, j) => { for (const y of polyCross(P, x)) ev.push([y, j]); }); ev.sort((a, b) => a[0] - b[0]); const par = new Uint8Array(polys.length), t = new Float64Array(polys.length + 1); let c = 0, prev = null;
+    for (const [y, j] of ev) { if (prev !== null && c >= 0) t[c] += y - prev; par[j] ^= 1; c += par[j] ? 1 : -1; prev = y; } return t; };
+  if (isStack) { const nL = r.thick.length; for (let x = 0; x < W; x++) { const t = colT(x); for (let i = 1; i < nL - 1; i++) r.thick[i][x] = t[i] / r.PX; } }
+  else { const m = r.xUm.length; for (let i = 0; i < m; i++) { const x = Math.min(W - 1, Math.round(r.xUm[i] * r.PX)), t = colT(x);
+      r.thick[0][i] = t[1] / r.PX; r.thick[1][i] = t[2] / r.PX; r.thick[2][i] = t[3] / r.PX; r.thick[3][i] = (t[4] + t[5]) / r.PX; r.thick[4][i] = (t[1] + t[2] + t[3] + t[4] + t[5]) / r.PX; r.thick[5][i] = t[4] / r.PX; r.thick[6][i] = t[5] / r.PX; } }
+  r.contOrd = ord;
+}
+function traceTop(In, W, h, yTop) { // upper outline of a binary region (rows yTop..), left border to right border; work coords at f = 1
+  // trace the upper outline (Moore neighbour, clockwise) from the left border to the right border
+  const at = (x, y) => x >= 0 && x < W && y >= 0 && y < h && In[y * W + x]; let sy = 0; while (sy < h && !at(0, sy)) sy++; if (sy >= h) return null;
+  const N8 = [[-1, 0], [-1, -1], [0, -1], [1, -1], [1, 0], [1, 1], [0, 1], [-1, 1]]; let cx = 0, cy = sy, bx = 0, by = sy - 1; const pts = [[0, sy]];
+  for (let it = 0; it < 4 * W * h && cx < W - 1; it++) { let s0 = N8.findIndex(v => v[0] === bx - cx && v[1] === by - cy); if (s0 < 0) s0 = 2; let found = false, pbx = bx, pby = by;
+    for (let s2 = 1; s2 <= 8; s2++) { const dd = (s0 + s2) % 8, nx = cx + N8[dd][0], ny = cy + N8[dd][1]; if (at(nx, ny)) { bx = pbx; by = pby; cx = nx; cy = ny; found = true; break; } pbx = nx; pby = ny; }
+    if (!found) break; pts.push([cx, cy]); }
+  if (cx < W - 1) return null;
+  const sm = pts.map((p, i) => { let sx = 0, sy2 = 0, n = 0; for (let j = Math.max(0, i - 2); j <= Math.min(pts.length - 1, i + 2); j++) { sx += pts[j][0]; sy2 += pts[j][1]; n++; } return [sx / n, sy2 / n]; });
+  const out = []; for (let i = 0; i < sm.length; i++) if (i % 2 === 0 || i === sm.length - 1) out.push([sm[i][0] + 0.5, sm[i][1] + yTop + 0.5]);
+  return out;
+}
+function unetContours(P, nc, H, W, lines, u) { // contours where the U-Net region of the lower layers turns back; P at u px/µm; returns [{k, pts}] in that grid
+  const out = [], band = Math.round(6 * u);
+  for (let k = 0; k < lines.length; k++) { const ln = lines[k]; let yTop = H, yBot = 0; for (let x = 0; x < W; x++) { yTop = Math.min(yTop, Math.floor(ln[x]) - band); yBot = Math.max(yBot, Math.ceil(ln[x]) + 2); } yTop = Math.max(0, yTop); yBot = Math.min(H - 1, yBot);
+    const h = yBot - yTop + 1, M = new Uint8Array(W * h), In = new Uint8Array(W * h), q = [];
+    for (let y = yTop; y <= yBot; y++) for (let x = 0; x < W; x++) { let cum = 0; for (let c = 0; c <= k; c++) cum += P[c * H * W + y * W + x]; const i = (y - yTop) * W + x; if (y >= ln[x] + 1) { In[i] = 1; q.push(i); } else if (cum < 0.5) M[i] = 1; }
+    while (q.length) { const i = q.pop(), x = i % W; for (const j of [i - W, i + W, x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1]) if (j >= 0 && j < W * h && !In[j] && M[j]) { In[j] = 1; q.push(j); } }
+    const pts = traceTop(In, W, h, yTop); if (!pts) continue; const C = pts.map(p => [p[0] - 0.5, p[1] - 0.5]); let back = 0; for (let x = 0; x < W && back < 3; x++) if (polyCross(C.concat([[W, C[C.length - 1][1]]]), x).length > 1) back++;
+    if (back >= 3) out.push({ k, pts }); }
+  return out;
+}
+function autoContour(r, k) { // stack result: lower layer of line k rising into the upper one (undercuts, columns). Returns pts in work coords or null.
+  const W = r.W, H = r.H, G = r.grey, yb = r.b[k], px = r.PX, Lb = r.cfg.layers[k + 1], band = Math.ceil(Math.min(Lb.maxUm || 10, 15) * px), d = Math.max(2, Math.round(0.6 * px));
+  const sA = [], sB = []; for (let x = 0; x < W; x += 2) { const y = yb[x]; for (let t = d; t < 2 * d; t++) { if (y - t >= 0) sA.push(G[(y - t) * W + x]); if (y + t < H) sB.push(G[(y + t) * W + x]); } }
+  const ms = v => { const m = v.reduce((a, b) => a + b, 0) / v.length; return [m, Math.sqrt(v.reduce((a, b) => a + (b - m) ** 2, 0) / v.length) + 1]; }, [mA, sdA] = ms(sA), [mB, sdB] = ms(sB);
+  if (Math.abs(mA - mB) < 1.5 * Math.min(sdA, sdB)) return null;
+  let yTop = H, yBot = 0; for (let x = 0; x < W; x++) { yTop = Math.min(yTop, yb[x] - band); yBot = Math.max(yBot, yb[x] + 2); } yTop = Math.max(0, yTop); yBot = Math.min(H - 1, yBot);
+  const h = yBot - yTop + 1, U = new Uint8Array(W * h), likeB = v => Math.abs(v - mB) < 2.5 * sdB && Math.abs(v - mB) * sdA < Math.abs(v - mA) * sdB;
+  for (let x = 0; x < W; x++) for (let y = yTop; y <= yBot; y++) { const i = (y - yTop) * W + x; if (y >= yb[x]) U[i] = 2; else if (y >= yb[x] - band && likeB(G[y * W + x])) U[i] = 1; }
+  // opening (square of side 2·ro+1, ro ≈ 0.2 µm) on candidates: drops specks and thin necks, then keep what is connected to the layer
+  const ro = Math.max(1, Math.round(0.2 * px)), S = new Int32Array((W + 1) * (h + 1));
+  for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < W; x++) { row += U[y * W + x] ? 1 : 0; S[(y + 1) * (W + 1) + x + 1] = S[y * (W + 1) + x + 1] + row; } }
+  const box = (Sa, x0, y0, x1, y1) => Sa[(y1 + 1) * (W + 1) + x1 + 1] - Sa[y0 * (W + 1) + x1 + 1] - Sa[(y1 + 1) * (W + 1) + x0] + Sa[y0 * (W + 1) + x0];
+  const er = new Uint8Array(W * h); for (let y = ro; y < h - ro; y++) for (let x = ro; x < W - ro; x++) { const i = y * W + x; if (U[i] === 1 && box(S, x - ro, y - ro, x + ro, y + ro) === (2 * ro + 1) ** 2) er[i] = 1; }
+  const E = new Int32Array((W + 1) * (h + 1)); for (let y = 0; y < h; y++) { let row = 0; for (let x = 0; x < W; x++) { row += er[y * W + x]; E[(y + 1) * (W + 1) + x + 1] = E[y * (W + 1) + x + 1] + row; } }
+  const C = new Uint8Array(W * h); for (let y = 0; y < h; y++) for (let x = 0; x < W; x++) { const i = y * W + x; if (U[i] === 1 && box(E, Math.max(0, x - ro), Math.max(0, y - ro), Math.min(W - 1, x + ro), Math.min(h - 1, y + ro)) > 0) C[i] = 1; }
+  const In = new Uint8Array(W * h), q = []; for (let i = 0; i < W * h; i++) if (U[i] === 2) { In[i] = 1; q.push(i); }
+  while (q.length) { const i = q.pop(), x = i % W; for (const j of [i - W, i + W, x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1]) if (j >= 0 && j < W * h && !In[j] && C[j]) { In[j] = 1; q.push(j); } }
+  return traceTop(In, W, h, yTop);
+}
+function contourLabels(r, isStack, w, h) { // label map at work resolution when contours exist
+  const f = isStack ? 1 : r.f, W = r.W, ord = r.contOrd, polys = ord.map(k => r.cont[k] || basePoly(r.b[k], W)), o = new Uint8Array(w * h);
+  for (let X = 0; X < w; X++) { const xr = (X + 0.5) / f - 0.5, ev = []; polys.forEach((P, j) => { for (const y of polyCross(P, xr)) ev.push([(y + 0.5) * f, j]); }); ev.sort((a, b) => a[0] - b[0]);
+    const par = new Uint8Array(polys.length); let c = 0, e = 0; for (let Y = 0; Y < h; Y++) { while (e < ev.length && Y + (isStack ? 0 : 0.5) >= ev[e][0] - (isStack ? 0.5 : 0)) { const j = ev[e][1]; par[j] ^= 1; c += par[j] ? 1 : -1; e++; } o[Y * w + X] = Math.max(0, c); } }
+  return o;
+}
 const api = { BOUNDARY_NAMES, LAYER_NAMES, PHASE_COL, PHASE_NAMES, CUES, GR, defaultParams, analyse, analyseStack, scaleBar, rotateCrop, inpaintGreen, stats, median, otsu,
   phaseMap, falseColour, traceColour, traceWindow, labelMap, phaseMapStack, greyWindow, windowAround, turbo, blur,
-  stackSample3, stackReflow, stackSample3Generic, stackBlank, syncLines, lineName, anchorOf, stackProblems, stackSummary, stackToText, parseStack, parseOnnx, unetRun, unetTile, unetLines };
+  stackSample3, stackReflow, stackSample3Generic, stackBlank, syncLines, lineName, anchorOf, stackProblems, stackSummary, stackToText, parseStack, parseOnnx, unetRun, unetTile, unetLines, applyContours, contourLabels, polyCross, autoContour, unetContours };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.IMC = api;
 })(typeof self !== 'undefined' ? self : this);

@@ -7,7 +7,9 @@
 5. **Order.** The clearest line comes first. The next ones are searched only within the minimum and maximum thickness of the layer between them, so the lines cannot cross.
 6. **Thickness.** In every column, thickness is the vertical distance between two lines, divided by the scale. The mean, SD, median and percentiles come from all the columns.
 
-A correction guides the same calculation near your line, or replaces it if you chose **Use my line as drawn**.
+A correction guides the same calculation near your line, or replaces it if you chose **Use as drawn**.
+
+Where a line turns back, such as at an undercut, the thickness is the total height of the layer in that column, pockets included.
 
 ## Limits to keep in mind
 

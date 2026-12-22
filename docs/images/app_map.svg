@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 774" role="img" aria-label="Map of IMC layer studio 0.5.1: from image to series report, and version history">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 774" role="img" aria-label="Map of IMC layer studio 0.6.0: from image to series report, and version history">
 <defs><marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10z" fill="#8b9099"/></marker></defs>
 <g font-family="Archivo, 'Segoe UI', Helvetica, Arial, sans-serif">
 <rect x="0" y="0" width="1200" height="774" rx="18" fill="#141518"/>
@@ -98,9 +98,9 @@
 <text x="865.7142857142857" y="743" font-size="16.5" fill="#c9ccd2">validated images</text>
 <path d="M889.7142857142857 626 H1032.857142857143" stroke="#4cc26e" stroke-width="4"/>
 <circle cx="1044.857142857143" cy="626" r="11" fill="#4cc26e" stroke="#4cc26e" stroke-width="4"/>
-<text x="1032.857142857143" y="670" font-size="21" fill="#ffffff" font-weight="700">Shape tool</text>
-<text x="1032.857142857143" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.5.1</text>
-<text x="1032.857142857143" y="721" font-size="16.5" fill="#c9ccd2">pull or smooth</text>
-<text x="1032.857142857143" y="743" font-size="16.5" fill="#c9ccd2">a line by hand</text>
+<text x="1032.857142857143" y="670" font-size="21" fill="#ffffff" font-weight="700">Contours</text>
+<text x="1032.857142857143" y="695" font-size="17" fill="#4cc26e" font-weight="700">v0.6.0</text>
+<text x="1032.857142857143" y="721" font-size="16.5" fill="#c9ccd2">undercuts, Shape</text>
+<text x="1032.857142857143" y="743" font-size="16.5" fill="#c9ccd2">tool, outliers</text>
 </g>
 </svg>

@@ -26,7 +26,7 @@ This applies to the Sample 3 stack only. Aged samples have a dark Cu₃Sn band o
 
 ## Test condition
 
-Say how the sample was tested: **T0 (as made)**, **Aged**, **Thermal cycling**, **Reflow** or **Other**, with its values, such as the temperature and duration. It is saved with the image, and [Compile](Compile-a-series) uses it to fill in the label, value and context. It never changes the measurements.
+Say how the sample was tested: **T0 (as made)**, **Aged**, **Thermal cycling**, **Reflow** or **Other**, with its values, such as the temperature and duration. **Notes** takes anything else, such as the atmosphere or the batch. It is saved with the image, and [Compile](Compile-a-series) uses it to fill in the label, value and context. It never changes the measurements.
 
 ## Detection method
 

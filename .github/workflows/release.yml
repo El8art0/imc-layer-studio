@@ -1,10 +1,10 @@
 name: Release
 
-# When a vX.Y.Z release is published on GitHub, builds the zip and adds it to the release.
+# When a vX.Y.Z release is published on GitHub, checks the app and adds its HTML file to the release.
 on:
   release:
     types: [published]
-  # By hand, to build the zip of a published release again: the app comes from the tag, the check and the packing from main.
+  # By hand, to add the file of a published release again: the app comes from the tag, the check and the packing from main.
   workflow_dispatch:
     inputs:
       tag:
@@ -16,7 +16,7 @@ permissions:
 
 jobs:
   zip:
-    name: Release zip
+    name: App file
     if: github.event_name == 'workflow_dispatch' || startsWith(github.event.release.tag_name, 'v')   # models: see model.yml
     runs-on: ubuntu-latest
     timeout-minutes: 10
@@ -32,17 +32,14 @@ jobs:
           node-version: "22"
       - name: Take the check and the packing from main
         if: github.event_name == 'workflow_dispatch'
-        run: git checkout origin/main -- scripts/compat.mjs scripts/package-release.mjs release samples/README.md
+        run: git checkout origin/main -- scripts/compat.mjs scripts/package-release.mjs samples/README.md
       - name: The tag matches package.json
         run: test "$TAG" = "v$(node -p "require('./package.json').version")"
       - run: npm run check
       - run: npm test
       - run: npm ci && npm run compat
-      - name: Zip
-        run: |
-          node scripts/package-release.mjs
-          cd build && zip -qr "IMC_layer_studio_$TAG.zip" IMC_layer_studio
-      - name: Add to the release
+      - run: node scripts/package-release.mjs
+      - name: Add the app to the release
         env:
           GH_TOKEN: ${{ github.token }}
-        run: gh release upload "$TAG" "build/IMC_layer_studio_$TAG.zip" --clobber
+        run: gh release upload "$TAG" "build/IMC_layer_studio_$TAG.html" --clobber

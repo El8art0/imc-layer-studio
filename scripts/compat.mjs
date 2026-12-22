@@ -61,7 +61,8 @@ const stored = (p, key) => p.evaluate(k => JSON.parse(localStorage.getItem(k)), 
 async function work(p, has) { // what the user sees of the work on the open image
   return { values: await values(p), stack: await stackName(p), corrections: /(\d+|no) correction/.exec(await p.innerText('#resMeta'))[1],
     annotations: await p.textContent('#annCount'), condition: await p.inputValue('#cond'), validated: await p.isChecked('#reviewed'),
-    ...(has.condition ? { test: await p.$$eval('#tcType, [data-tc=reflow] [data-k]', e => e.map(x => x.value)), sample: await p.inputValue('#sample') } : {}) };
+    ...(has.condition ? { test: await p.$$eval('#tcType, [data-tc=reflow] [data-k]', e => e.map(x => x.value)), sample: await p.inputValue('#sample') } : {}),
+    ...(has.note ? { note: await p.inputValue('[data-k=note]') } : {}) };
 }
 async function download(p, button, dir) {
   const [d] = await Promise.all([p.waitForEvent('download'), p.click(button)]); const path = join(dir, d.suggestedFilename()); await d.saveAs(path); return path;
@@ -80,7 +81,7 @@ async function openFromLibrary(p, name = NAME) { await tab(p, 'lib'); await p.lo
 
 // ---- 1. an old version makes the work
 async function makeWork(p, dir) {
-  const has = { library: await p.locator('#tab-lib').count() > 0, compile: await p.locator('#tab-comp').count() > 0, condition: await p.locator('#tcType').count() > 0 };
+  const has = { library: await p.locator('#tab-lib').count() > 0, compile: await p.locator('#tab-comp').count() > 0, condition: await p.locator('#tcType').count() > 0, note: await p.locator('[data-k=note]').count() > 0 };
   const stackFile = join(dir, 'to_import.imcstack'), s = IMC.stackReflow(); s.name = STACK; writeFileSync(stackFile, IMC.stackToText(s)); await addStack(p, stackFile);
   if (has.library) { await tab(p, 'lib'); await p.click('#libChoose'); }
   await p.setInputFiles('#fileIn', IMAGE); await measured(p);
@@ -90,8 +91,11 @@ async function makeWork(p, dir) {
   for (const x of [.3, .4, .5]) { await p.mouse.click(...at(x, .6)); await p.waitForTimeout(350); }
   await p.keyboard.press('Enter'); await p.waitForTimeout(300); await p.click('#asDrawnBtn'); await p.waitForTimeout(500); await measured(p);
   if (await p.locator('#brushR').count()) { await p.locator('#brushR').fill('3'); await p.click('#toolSeg [data-t=brush]'); await p.mouse.move(...at(.6, .6)); await p.mouse.down(); await p.mouse.move(...at(.7, .6), { steps: 5 }); await p.mouse.up(); await p.waitForTimeout(500); await measured(p); }
+  if (await p.locator('#autoContBtn').count()) { // a line that turns back
+    await p.click('#toolSeg [data-t=free]'); await p.mouse.move(...at(.1, .68)); await p.mouse.down(); for (const q of [[.2, .62], [.16, .59], [.26, .62], [.28, .68]]) await p.mouse.move(...at(...q), { steps: 5 }); await p.mouse.up();
+    await p.click('#asDrawnBtn'); await p.waitForTimeout(500); await measured(p); }
   await p.click('#annBtn'); await p.click('#annSeg [data-t=a-bar]'); await p.mouse.click(...at(.7, .8));
-  if (has.condition) { await tab(p, 'setup'); await p.selectOption('#tcType', 'reflow'); await p.fill('[data-k=n]', '10'); await p.fill('[data-k=peak]', '260'); await p.locator('[data-k=peak]').blur(); await tab(p, 'save'); await p.fill('#sample', 'sample A'); await p.locator('#sample').blur(); }
+  if (has.condition) { await tab(p, 'setup'); await p.selectOption('#tcType', 'reflow'); await p.fill('[data-k=n]', '10'); await p.fill('[data-k=peak]', '260'); await p.locator('[data-k=peak]').blur(); if (has.note) { await p.fill('[data-k=note]', NOTE); await p.locator('[data-k=note]').blur(); } await tab(p, 'save'); await p.fill('#sample', 'sample A'); await p.locator('#sample').blur(); }
   await tab(p, 'save'); await p.fill('#cond', CONDITION); await p.locator('#cond').blur(); await p.check('#reviewed');
   if (has.compile) { await tab(p, 'comp'); await p.waitForSelector('.cps'); await p.fill('#cp_title', NOTE); await p.click('#cpAllOpen'); await p.waitForTimeout(400);
     await p.fill('.cps [data-f=label]', 'R10'); await p.fill('.cps [data-f=x]', '10'); await p.fill('.cps [data-f=notes]', NOTE); await p.locator('.cps [data-f=notes]').blur(); }
