@@ -26,6 +26,8 @@ Open a micrograph, and it finds the lines between the layers. Correct them where
 - **Nothing to install.** One HTML file, which also works without internet.
 - **You keep control.** Every line can be redrawn, by snapping to the edge or exactly as you drew it.
 - **Your own layer stacks.** Describe the layers you expect and how to find each line, then share the stack as a file.
+- **Pick up where you left off.** Open the same image again and your corrections, annotations and settings come back.
+- **One folder per image.** The library lists every image you have processed and can keep each one in its own folder.
 - **From one image to a series.** Compare several micrographs in one table and export to CSV, PNG or zip.
 
 ## Get started
@@ -42,6 +44,7 @@ The [user guide](https://github.com/El8art0/imc-layer-studio/wiki) explains each
 |---|---|
 | ![Phase map](docs/images/phases.jpg) **Phases**: each layer in its own colour | ![False colour](docs/images/false_colour.jpg) **False colour**: small grey differences made visible |
 | ![Correcting a line](docs/images/fix_lines.jpg) **Fix lines**: draw over a line, then snap it to the edge | ![Results](docs/images/results.jpg) **Results**: profile, spread and series table |
+| ![Library](docs/images/library.jpg) **Library**: every processed image, ready to reopen | ![Example stacks](docs/images/stack_examples.jpg) **Example stacks**: start from a common joint |
 | ![Annotations](docs/images/annotate.jpg) **Annotate**: text, arrows, shapes and scale bar on a separate layer | ![Layer stack editor](docs/images/stack_editor.jpg) **Layer stacks**: your layers and detection methods |
 
 > **The scale matters.** Every thickness depends on it. It is read from the green scale bar, or you can type it in px/µm.

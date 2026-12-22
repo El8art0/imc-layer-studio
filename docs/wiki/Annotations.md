@@ -16,4 +16,4 @@ Click **Annotate** to add text, arrows, lines, rectangles, circles and a scale b
 
 The scale bar uses the scale of the image, so its length is correct when the scale is.
 
-Annotations appear on **Image with lines** and in the results zip. To continue later, click **Save layer**, and load the file again with **Load layer…**. They are lost if you close the page without saving.
+Annotations appear on **Image with lines** and in the results zip. They are saved with the image and come back when you open it again. To copy them to another image, use **Save layer** and **Load layer…**.

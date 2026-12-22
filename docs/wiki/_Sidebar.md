@@ -10,6 +10,7 @@
 - [4 Results and exports](Results-and-exports)
 
 **More**
+- [Library and saved work](Library-and-saved-work)
 - [Annotations](Annotations)
 - [Layer stacks](Layer-stacks)
 - [How the measurement works](How-the-measurement-works)

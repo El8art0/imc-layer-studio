@@ -7,18 +7,22 @@ IMC layer studio @VERSION@
 
 Folders
 -------
-samples\                 9 sample micrographs. Expected values: samples\README.txt
-exports\                 A place to keep what the app exports:
-  results\                 one zip per image (..._IMC_results.zip), CSV profiles, annotated PNGs
-  series\                  series table (IMC_series.csv)
-  stacks\                  layer stacks (.imcstack); two examples are included,
-                           load them with "Import file..." in 1 Set up
-  annotations_settings\    annotation layers and settings (.json)
-  training\                training data (..._training.zip)
+samples\            9 sample micrographs. Expected values: samples\README.txt
+exports\            A place to keep your work:
+  images\             one folder per image, filled in by the app (see below)
+  series\             series table (IMC_series.csv)
+  stacks\             layer stacks (.imcstack); two examples are included,
+                      load them with "Import file..." in 1 Set up
+  training\           training data (..._training.zip)
 
-The browser saves exports to your Downloads folder: move them here afterwards.
-To choose the folder each time: Chrome or Edge settings > Downloads >
-turn on the option to ask where to save each file.
+One folder per image
+--------------------
+In the Library tab, click "Choose main folder..." and choose exports\images.
+The app then writes each image, its saved work and its results into its own folder.
+This works in Chrome and Edge.
+
+Files you download, such as the series table, go to your Downloads folder:
+move them here afterwards.
 
 Your images stay on your PC. Nothing is uploaded.
 User guide:    https://github.com/El8art0/imc-layer-studio/wiki

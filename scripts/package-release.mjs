@@ -22,10 +22,9 @@ for (const f of readdirSync(join(root, 'samples')))
   else copyFileSync(join(root, 'samples', f), join(out, 'samples', f));
 
 const keep = {
-  results: 'Results per image: ..._IMC_results.zip, ..._thickness.csv, ..._annotated.png',
+  images: 'Choose this folder with "Choose main folder..." in the Library tab. Each image then gets its own folder here.',
   series: 'Table of all open images: IMC_series.csv',
   stacks: 'Layer stacks (.imcstack). Load them with "Import file..." in 1 Set up. Same format as the Fiji panel.',
-  annotations_settings: 'Annotation layers (..._annotations.json) and settings (IMC_settings.json)',
   training: 'Training data: ..._training.zip'
 };
 for (const [dir, text] of Object.entries(keep)) { mkdirSync(join(out, 'exports', dir), { recursive: true }); writeText(`exports/${dir}/README.txt`, text + '\n'); }

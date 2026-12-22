@@ -44,6 +44,9 @@ header .grow{flex:1}
 #stage.pan{cursor:grab}#stage.draw{cursor:crosshair}#stage.sel{cursor:default}
 #annBar{display:none;flex-basis:100%;flex-wrap:wrap;gap:6px;align-items:center;padding-top:6px;border-top:1px solid #2c2e33}#annBar.on{display:flex}
 #tools .al{display:inline-flex;align-items:center;gap:5px;font-size:13px;color:#cfd2d6}#tools .al select,#tools .al input[type=number]{background:#24262a;border:1px solid #34373c;color:#eee;border-radius:8px;min-height:34px;padding:0 6px}#tools .al input[type=number]{width:64px}#tools input[type=color]{width:38px;height:34px;padding:2px;border:1px solid #34373c;border-radius:8px;background:#24262a}
+.lib{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.lib img,.lib .ph{width:72px;height:54px;object-fit:cover;border-radius:6px;background:var(--stage)}.lib .col{display:flex;flex-direction:column;gap:4px}.lib .vals{font-variant-numeric:tabular-nums}.lib .tag{font-size:11px;background:var(--acc);color:#fff;border-radius:4px;padding:0 5px}
+nav.tabs button{padding-inline:6px;white-space:nowrap;font-size:14px}
+.tpl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;margin:6px 0;padding:10px 12px}.tpl b{font-size:15px}.tpl span{font-size:13px}.tpl:hover{border-color:var(--acc)}
 #annText{position:absolute;display:none;z-index:5;background:rgba(0,0,0,.35);border:1px dashed #00e5ff;padding:0 4px;min-width:160px;outline:none}
 #empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#c9c9c9}
 #empty .big{font-size:clamp(28px,3.4vw,46px);font-weight:800;font-stretch:112%;line-height:1.05;color:#fff;margin:0 0 10px}
@@ -173,7 +176,7 @@ svg text{fill:var(--mute);font-size:11px}
     <div class="meta" id="resMeta">Open a micrograph to start.</div>
     <table id="rt"><thead><tr><th>Layer</th><th>Mean ± SD (µm)</th><th>Median</th></tr></thead><tbody></tbody></table>
   </div>
-  <nav class="tabs" id="tabs"><button data-tab="setup" class="on">1 Set up</button><button data-tab="view">2 View</button><button data-tab="fix">3 Fix lines</button><button data-tab="save">4 Results</button></nav>
+  <nav class="tabs" id="tabs"><button data-tab="setup" class="on">1 Set up</button><button data-tab="view">2 View</button><button data-tab="fix">3 Fix</button><button data-tab="save">4 Results</button><button data-tab="lib">Library</button></nav>
 
   <div class="tab on" id="tab-setup">
     <section>
@@ -262,6 +265,13 @@ svg text{fill:var(--mute);font-size:11px}
       <div class="row"><button id="copyRes">Copy results</button><button id="saveStack">Stack file</button><button id="saveSet">Settings</button><button id="loadSet">Load settings…</button></div>
       <input type="file" id="setIn" accept=".json" hidden>
       <p class="hint" id="dlNote"></p></section>
+    <section><h3>Saved work</h3>
+      <p class="hint" id="wkInfo"></p>
+      <div class="row"><button id="wkExport">Export this image's work</button><button id="wkForget">Forget this image</button></div>
+      <div class="row"><button id="wkExportAll">Export all saved work</button><button id="wkImport">Import saved work…</button></div>
+      <input type="file" id="wkIn" accept=".imcwork,.json" hidden>
+      <p class="hint" id="wkCount"></p>
+      <p class="hint">Each image is recognised by the SHA-1 of its file. Open the same file again (even renamed) and its lines, corrections, annotations, spot checks, scale, stack and settings come back. A cropped or re-saved image is a new file.</p></section>
     <section><h3>Series</h3>
       <div class="scroll"><table id="seriesTable"><thead></thead><tbody></tbody></table></div>
       <div class="row"><button id="seriesCsv">Series CSV</button><button id="seriesCopy">Copy series</button></div></section>
@@ -270,6 +280,17 @@ svg text{fill:var(--mute);font-size:11px}
       <div class="grid2"><label class="hint">Condition<br><input type="text" id="cond" placeholder="e.g. aged 150 d 125 °C"></label><span></span></div>
       <div class="row"><button id="trainBtn">Training data (zip)</button></div>
       <p class="hint">Same folder layout as the Fiji panel: unzip into your training folder.</p></section>
+  </div>
+
+  <div class="tab" id="tab-lib">
+    <section><h3>Processed images</h3>
+      <p class="hint" id="libFolder"></p>
+      <div class="row"><button class="pri" id="libChoose">Choose main folder…</button><button id="libReconnect" style="display:none">Reconnect folder</button></div>
+      <p class="hint">With a main folder, each image gets its own folder: image/, work.json, results/, stacks/, annotations_settings/. "Save everything" then writes there instead of a zip.</p>
+      <input type="search" id="libSearch" placeholder="Search name, stack, condition" style="width:100%">
+      <p class="hint" id="libCount"></p>
+      <div id="libList"></div>
+      <div class="row"><button id="libExportAll">Export all</button><button id="libImport">Import…</button></div></section>
   </div>
 </aside>
 </div>
@@ -288,12 +309,19 @@ svg text{fill:var(--mute);font-size:11px}
   <div class="row" style="justify-content:flex-end"><button id="edExport">Export file</button><button id="edCancel">Cancel</button><button class="pri" id="edSave">Save stack</button></div>
 </div></div>
 
+<div class="modal" id="tplModal"><div class="box" role="dialog" aria-modal="true" aria-labelledby="tplTitle" style="max-width:720px">
+  <h2 id="tplTitle">New layer stack: start from an example</h2>
+  <p class="hint">Every example opens in the editor: rename it, add or remove layers, change the methods and the min–max thicknesses, then save it as your own stack. The thickness limits are typical starting values, not measurements.</p>
+  <div id="tplList"></div>
+  <div class="row" style="justify-content:flex-end"><button id="tplCancel">Cancel</button></div>
+</div></div>
 <div class="modal" id="helpModal"><div class="box" role="dialog" aria-modal="true" aria-labelledby="hTitle">
   <h2 id="hTitle">How it works</h2>
   <p><b>Open</b> one or more RGB micrographs (ceramic or solder at the top, copper at the bottom). The scale is read from the green T-shaped bar; type px/µm if there is none. Detection starts at once and runs in your browser; the images are never uploaded.</p>
   <p><b>1 Set up</b> · choose the layer stack, check the scale, and click <i>Level automatically</i> if the layers are tilted.<br><b>2 View</b> · Image, Phases, False colour, Blend or Edges in the dark toolbar; which lines are shown; brightness (view only).<br><b>3 Fix lines</b> · pick a line, draw over it (Draw line or Freehand), then <i>Snap to the edge</i> or <i>Use my line as drawn</i>. <i>Measure</i> compares a hand measurement with the automatic thickness.<br><b>4 Results</b> · profile, spread, series table across all open images, and exports (zip, CSV, PNG, training data).</p>
+  <p><b>Library</b> · every processed image is saved automatically and recognised by the SHA-1 of its file; reopen it from the Library tab or by opening the same file. Choose a main folder (offline file in Chrome or Edge) to give each image its own folder on your PC.</p>
   <p><b>Annotate</b> · a separate layer above the image and the lines: text, arrows, lines, rectangles, circles and a scale bar. Use <i>Select</i> to move, resize (square handles), recolour or delete an item; double-click a text to change it. The layer can be hidden, saved and loaded again, and it is drawn on <i>Image with lines</i> and in the zip. It never changes the measurements.</p>
-  <p><b>Layer stacks</b> · the sample-3 stack uses the tuned detector of the Fiji panel and gives the same numbers. Other stacks use general methods per line (copper colour, change of grey, sharp edge, thin dark line, colour edge, grey range of the layer already found) or <i>Trace by hand</i>. Stacks are kept for you on claude.ai when available, otherwise in this browser; export them as .imcstack files, the same format as the Fiji panel.</p>
+  <p><b>Layer stacks</b> · the sample-3 stack uses the tuned detector of the Fiji panel and gives the same numbers. Other stacks use general methods per line (copper colour, change of grey, sharp edge, thin dark line, colour edge, grey range of the layer already found) or <i>Trace by hand</i>. Stacks are kept in this browser; export them as .imcstack files, the same format as the Fiji panel.</p>
   <p><b>Mouse</b> · wheel to zoom, drag to move (or hold Space), Esc cancels a drawing, Enter finishes it.</p>
   <div class="row" style="justify-content:flex-end"><button class="pri" id="helpClose">Close</button></div>
 </div></div>

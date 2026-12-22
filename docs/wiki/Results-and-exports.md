@@ -16,7 +16,7 @@ The **Series** table compares all the open images.
 
 | Button | File | Contents |
 |---|---|---|
-| **Save everything (zip)** | `…_IMC_results.zip` | Everything about this image: profile, summary, pictures, stack, settings, annotations, corrections |
+| **Save everything (zip)** | `…_IMC_results.zip` | Everything about this image, in the subfolders `results/`, `stacks/` and `annotations_settings/`, plus `work.json`. With a main folder, the files go there instead |
 | **Thickness CSV** | `…_thickness.csv` | Thickness of each layer along the image |
 | **Image with lines** | `…_annotated.png` | Full-size image with lines and annotations |
 | **Stack file** | `….imcstack` | The layer stack |
@@ -26,4 +26,4 @@ The **Series** table compares all the open images.
 
 **Copy results** and **Copy series** put the tables on the clipboard.
 
-> Corrections are saved in the results zip as a record, but they cannot be loaded back. Export before you close the page.
+Your work on each image is also saved automatically: see [Library and saved work](Library-and-saved-work).

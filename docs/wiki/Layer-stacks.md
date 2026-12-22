@@ -6,11 +6,26 @@ A stack describes your sample: its layers from top to bottom, and how to find ea
 
 ## Make your own
 
-1. In **1 Set up**, click **New…**, or **Duplicate** to start from an existing stack.
+1. In **1 Set up**, click **New…** and pick an example close to your sample, or **Duplicate** to start from an existing stack.
 2. List the layers from top to bottom. Give each one a realistic **Min** and **Max** thickness: the search stays inside this range. The first and last layers are not measured.
 3. Choose a method for each line.
 4. Tick **Start here** for the clearest line, often the copper. The others are found from it, one after the other.
 5. Click **Save stack**.
+
+## Example stacks
+
+![Example stacks](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/stack_examples.jpg)
+
+| Example | Tested on real images? |
+|---|---|
+| Solder on Ni-plated Cu | Yes, on the reflow samples |
+| Al₂O₃ / Ni / IMC / Sn / Cu₆Sn₅ / Cu₃Sn / Cu, general methods | Yes, on sample 3. Ni comes out about 0.8 µm too thick, so use the built-in stack for sample 3 itself |
+| SAC solder on Cu, aged | Only on the copper side of the aged sample 3, where it gives values that are too high |
+| SAC solder on Cu, as reflowed | No |
+| Solder on ENIG | No |
+| Die backside Ti / Ni / Ag, soldered | No |
+
+The thickness limits are typical starting values, not measurements. **Check every line before you use the results of an untested example.**
 
 ## Detection methods
 

@@ -12,14 +12,14 @@ There is nothing to install: the app is one HTML file.
 IMC_layer_studio/
 ├── IMC_layer_studio_offline.html   the app
 ├── samples/                        9 sample micrographs
-└── exports/                        a place to keep your results
-    ├── results/  series/  training/
-    ├── stacks/                     layer stacks, with two examples
-    └── annotations_settings/
+└── exports/                        a place to keep your work
+    ├── images/                     one folder per image
+    ├── series/  training/
+    └── stacks/                     layer stacks, with two examples
 ```
 
-The browser saves exports to your **Downloads** folder, and you move them into `exports` yourself. To choose the folder each time, turn on the option to ask where to save each file in the browser's download settings.
+To have the app fill in `exports/images` by itself, choose it as the main folder: see [Library and saved work](Library-and-saved-work). Other exports go to your browser's **Downloads** folder.
 
 ## Updating
 
-Download the new zip and replace the HTML file. Before you update, export any layer stack you made (see [Layer stacks](Layer-stacks)): they are kept in the browser, not in the folder.
+Download the new zip and unzip it. Your saved work and layer stacks are kept in the browser, not in the app file. As a precaution, first click **Export all** in the **Library** tab, and export the stacks you made (see [Layer stacks](Layer-stacks)).

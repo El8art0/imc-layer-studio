@@ -4,11 +4,23 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-12-22
+
 ### Added
+- Saved work: each image is recognised by the SHA-1 of its file. Open the same file again, even renamed, and its corrections,
+  annotations, spot checks, rotation, scale, stack, settings and results come back.
+- Library tab: browse, search and reopen every image you have processed.
+- Main folder (Chrome and Edge): each image gets its own folder on your PC, with the image, the saved work, results, stack,
+  annotations and settings.
+- Export and import saved work as `.imcwork` files, for one image or all of them.
+- Example stacks behind **New…**: solder on Ni-plated Cu, SAC on Cu (as reflowed and aged), ENIG, Ti/Ni/Ag die backside and others.
+  Each one says whether it was tested on real images.
 - User guide on the GitHub wiki, written in `docs/wiki/`.
 - New front page with screenshots of the sample images.
 
 ### Changed
+- The results zip uses the same subfolders as the main folder: `results/`, `stacks/`, `annotations_settings/`.
+- The release zip has an `exports/images/` folder to choose as the main folder.
 - IMC layer studio is distributed as the offline version only.
 - The repository and the text files in the release zip are now in English.
 

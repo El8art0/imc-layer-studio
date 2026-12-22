@@ -4,7 +4,7 @@
 
 ## Correct a line
 
-1. Open the **3 Fix lines** tab and choose the line under **Which line?**
+1. Open the **3 Fix** tab and choose the line under **Which line?**
 2. Choose **Draw line** (click points, double-click to finish) or **Freehand** (drag).
 3. Draw over the part that is wrong. You do not have to redraw the whole line.
 4. Choose how to use it:

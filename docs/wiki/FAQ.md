@@ -18,8 +18,11 @@ Compare the px/µm. It is the most common cause.
 **Are my images uploaded?**
 No. They are read and calculated in your browser.
 
-**Where are my stacks and settings?**
-In your browser, on this PC. Clearing the browser's data deletes them, so export the stacks you want to keep.
+**Where are my saved work, stacks and settings?**
+In your browser, on this PC, along with a copy of each image you open. Clearing the browser's data deletes them. Choose a main folder or use **Export all** to keep a copy: see [Library and saved work](Library-and-saved-work).
+
+**My image was not recognised.**
+It is recognised by the exact content of its file. A cropped, converted or re-saved image counts as a new one. A different browser or PC does not have your saved work either, unless you import it.
 
 **Can I reuse the app and the images?**
 Yes, under the [MIT license](https://github.com/El8art0/imc-layer-studio/blob/main/LICENSE), if you keep the copyright notice.
