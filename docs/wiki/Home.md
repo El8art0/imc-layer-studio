@@ -17,14 +17,13 @@ IMC layer studio measures metal and intermetallic (IMC) layers on optical cross-
 | [3 Fix lines](Fix-lines) | Correct a line, check it with a hand measurement |
 | [4 Results and exports](Results-and-exports) | Profile, spread, series, files |
 | [Library and saved work](Library-and-saved-work) | Reopen an image, one folder per image |
+| [Compile a series](Compile-a-series) | A Word report from several images |
 | [Annotations](Annotations) | Text, arrows, shapes and scale bar |
 | [Layer stacks](Layer-stacks) | Describe your own layers |
 | [How the measurement works](How-the-measurement-works) | Method and limits |
 | [How the code works](How-the-code-works) | Files and data flow, for developers |
 | [FAQ](FAQ) | Common problems |
 
-## Where it stands
+## Map of the app
 
 ![Map of the app and its development](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/app_map.svg)
-
-Compile and Report are in development and are not in the download yet.

@@ -19,15 +19,15 @@ const STEPS = {
   stacks: ['Stack editor', ['your layers, or an', 'example to start from'], 'done'],
   notes: ['Annotations', ['text, arrows, shapes,', 'scale bar'], 'done'],
   library: ['Library', ['one folder per image,', 'reopen with its work'], 'done'],
-  compile: ['Compile', ['several images, with', 'the condition of each'], 'dev'],
-  report: ['Report', ['charts and growth', 'across the series'], 'dev']
+  compile: ['Compile', ['several images, with', 'the condition of each'], 'done'],
+  report: ['Report', ['charts and growth', 'across the series'], 'done']
 };
 const HISTORY = [
   ['Fiji panel', 'v1.1 to v1.7', ['the original ImageJ', 'plugin'], 'done'],
   ['Web app', 'v0.1.0', ['same detection,', 'in the browser'], 'done'],
   ['Annotations', 'v0.2.0', ['sample images,', 'first release zip'], 'done'],
   ['Library', 'v0.3.0', ['saved work, one', 'folder per image'], 'done'],
-  ['Compile mode', 'next', ['a report from', 'several images'], 'dev']
+  ['Compile mode', 'v0.4.0', ['a report from', 'several images'], 'done']
 ];
 const latest = HISTORY.filter(h => h[3] === 'done').at(-1)[1];
 if (latest !== 'v' + version) throw new Error(`HISTORY ends at ${latest} but package.json says ${version}: update scripts/build-maps.mjs`);
@@ -60,7 +60,8 @@ function appMap() {
   for (const i of [1, 2]) out.push(arrow(`M${X(i) + mid} ${A + H + 3} V${B - 4}`));
   out.push(arrow(`M${X(4) + mid} ${B + H + 3} V${C - 4}`));
   for (const i of [4, 3]) out.push(arrow(`M${X(i) - 3} ${C + H / 2} H${X(i - 1) + W + 4}`));
-  Object.values(STATE).forEach(([c, label], i) => out.push(rect(32, C + 20 + i * 38, 34, 22, { stroke: c, dash: i === 1, r: 5 }), text(80, C + 37 + i * 38, label, { size: 18, fill: TEXT })));
+  const used = [...Object.values(STEPS), ...HISTORY].map(s => s.at(-1));
+  Object.entries(STATE).filter(([k]) => used.includes(k)).map(([, v]) => v).forEach(([c, label], i) => out.push(rect(32, C + 20 + i * 38, 34, 22, { stroke: c, dash: i === 1, r: 5 }), text(80, C + 37 + i * 38, label, { size: 18, fill: TEXT })));
   // development
   const D = 592;
   out.push(`<path d="M30 530 H1170" stroke="#34373e" stroke-width="2"/>`, text(30, D - 14, 'Its development', { size: 27, bold: true, fill: TEXT }));
@@ -68,7 +69,7 @@ function appMap() {
     if (i) out.push(`<path d="M${X(i - 1) + 24} ${y} H${x - 12}" stroke="${c}" stroke-width="4"${state === 'dev' ? ' stroke-dasharray="8 6"' : ''}/>`);
     out.push(`<circle cx="${x}" cy="${y}" r="11" fill="${state === 'dev' ? BG : c}" stroke="${c}" stroke-width="4"/>`,
       text(X(i), y + 44, name, { size: 21, bold: true, fill: TEXT }), text(X(i), y + 69, ver, { size: 17, bold: true, fill: c }), ...lines.map((l, j) => text(X(i), y + 95 + j * 22, l, { size: 16.5 }))); });
-  return page(1200, 774, `Map of IMC layer studio ${version}: from image to library, compile mode in development, and version history`, out);
+  return page(1200, 774, `Map of IMC layer studio ${version}: from image to series report, and version history`, out);
 }
 
 function codeMap() {
@@ -83,8 +84,8 @@ function codeMap() {
   file(48, 122, 554, 66, 'index.html', ['tabs, buttons and styles']);
   out.push(rect(48, 202, 554, 382), text(62, 230, 'app.js', { size: 18, bold: true, fill: TEXT, mono: true }), text(136, 230, 'the interface', { size: 16 }));
   [['Images', 'open, decode, SHA-1'], ['Layer stacks', 'choose, edit, import'], ['Detection', 'ask the worker, keep the lines'], ['Fix lines', 'corrections, spot checks'],
-    ['Views and drawing', 'image, maps, lines, zoom'], ['Annotations', 'a separate layer'], ['Results and exports', 'tables, CSV, PNG, zip'], ['Saved work and library', 'save, recognise, reopen']]
-    .forEach(([n, l], i) => part(62 + (i % 2) * 268, 246 + (i >> 1) * 82, 258, n, l));
+    ['Views and drawing', 'image, maps, lines, zoom'], ['Annotations', 'a separate layer'], ['Results and exports', 'tables, CSV, PNG, zip'], ['Saved work and library', 'save, recognise, reopen'], ['Compile', 'choose the slices, fit the trend, write the Word and HTML report']]
+    .forEach(([n, l], i) => part(62 + (i % 2) * 268, 246 + (i >> 1) * 66, i === 8 ? 526 : 258, n, l, 58));
 
   // worker
   zone(810, 74, 360, 526, 'The worker: calculates', WORK);
@@ -101,7 +102,7 @@ function codeMap() {
   // storage
   out.push(arrow('M325 604 V646', { both: true }), text(342, 631, 'save and restore'));
   zone(30, 650, 1140, 162, 'Where the data stays: in your browser and on your PC', KEEP);
-  [['localStorage', ['your stacks, display', 'and detection settings']], ['IndexedDB', ['saved work and a copy of', 'each image, by SHA-1']], ['Main folder', ['one folder per image', '(Chrome and Edge)']], ['Downloads', ['zip, CSV, PNG,', '.imcstack, .imcwork']]]
+  [['localStorage', ['your stacks, display', 'and detection settings']], ['IndexedDB', ['saved work and a copy of', 'each image, by SHA-1']], ['Main folder', ['one folder per image,', 'and the series reports']], ['Downloads', ['zip, CSV, PNG,', '.imcstack, .imcwork']]]
     .forEach(([n, l], i) => { const x = 48 + i * 279; out.push(rect(x, 698, 267, 98), text(x + 14, 726, n, { size: 18, bold: true, fill: TEXT }), ...l.map((s, j) => text(x + 14, 751 + j * 21, s, { size: 16 }))); });
 
   // build

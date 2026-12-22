@@ -34,7 +34,9 @@ The light files are updated as you work. The pictures are written when you click
 
 After you restart the browser, you may have to click **Reconnect folder** to allow access again.
 
-> If you rename an image file and open it again, the app recognises it but starts a second folder under the new name.
+If you rename an image and open it again, the app keeps using its existing folder, under the first name.
+
+Series reports go to a `compilations/` folder next to the image folders: see [Compile a series](Compile-a-series).
 
 ## Copy your work to another PC
 
@@ -42,4 +44,4 @@ In **4 Results** or in the library, export one image or all of them as an `.imcw
 
 ## Remove saved work
 
-In **4 Results**, under **Saved work**, click **Forget this image** twice. This removes the saved work from the browser. It does not delete the image's folder on your PC, or the copy of the image that the browser keeps for the library. To remove those copies too, clear the browser's site data, which also deletes all your other saved work and stacks.
+In **4 Results**, under **Saved work**, click **Forget this image** twice. This removes the saved work and the copy of the image from the browser. It does not delete the image's folder on your PC. If a main folder is connected, the image stays in the library until you delete that folder.

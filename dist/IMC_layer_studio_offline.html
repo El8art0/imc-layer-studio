@@ -47,6 +47,8 @@ header .grow{flex:1}
 .lib{display:grid;grid-template-columns:72px minmax(0,1fr) auto;gap:10px;align-items:center;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}.lib img,.lib .ph{width:72px;height:54px;object-fit:cover;border-radius:6px;background:var(--stage)}.lib .col{display:flex;flex-direction:column;gap:4px}.lib .vals{font-variant-numeric:tabular-nums}.lib .tag{font-size:11px;background:var(--acc);color:#fff;border-radius:4px;padding:0 5px}
 nav.tabs button{padding-inline:6px;white-space:nowrap;font-size:14px}
 .tpl{display:flex;flex-direction:column;align-items:flex-start;gap:2px;width:100%;text-align:left;margin:6px 0;padding:10px 12px}.tpl b{font-size:15px}.tpl span{font-size:13px}.tpl:hover{border-color:var(--acc)}
+.cps{border-bottom:1px solid var(--line);padding:8px 0}.cps textarea,#tab-comp textarea{width:100%;font:inherit;font-size:14px}.grid3{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px}.cps input[type=text],.cps input[type=number]{width:100%}
+#tab-comp .grid2 input{width:100%;min-width:0}
 #annText{position:absolute;display:none;z-index:5;background:rgba(0,0,0,.35);border:1px dashed #00e5ff;padding:0 4px;min-width:160px;outline:none}
 #empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#c9c9c9}
 #empty .big{font-size:clamp(28px,3.4vw,46px);font-weight:800;font-stretch:112%;line-height:1.05;color:#fff;margin:0 0 10px}
@@ -176,7 +178,7 @@ svg text{fill:var(--mute);font-size:11px}
     <div class="meta" id="resMeta">Open a micrograph to start.</div>
     <table id="rt"><thead><tr><th>Layer</th><th>Mean ± SD (µm)</th><th>Median</th></tr></thead><tbody></tbody></table>
   </div>
-  <nav class="tabs" id="tabs"><button data-tab="setup" class="on">1 Set up</button><button data-tab="view">2 View</button><button data-tab="fix">3 Fix</button><button data-tab="save">4 Results</button><button data-tab="lib">Library</button></nav>
+  <nav class="tabs" id="tabs"><button data-tab="setup" class="on">1 Set up</button><button data-tab="view">2 View</button><button data-tab="fix">3 Fix</button><button data-tab="save">4 Results</button><button data-tab="lib">Library</button><button data-tab="comp">Compile</button></nav>
 
   <div class="tab on" id="tab-setup">
     <section>
@@ -292,6 +294,22 @@ svg text{fill:var(--mute);font-size:11px}
       <div id="libList"></div>
       <div class="row"><button id="libExportAll">Export all</button><button id="libImport">Import…</button></div></section>
   </div>
+
+  <div class="tab" id="tab-comp">
+    <section><h3>Series report</h3>
+      <p class="hint">Tick the processed images of a series, give each slice its label, value and context, then build the report: method, statistics, trend with fits, each interface with its lines, and your own text.</p>
+      <label class="hint">Report title<input type="text" id="cp_title" style="width:100%"></label>
+      <div class="grid2"><label class="hint">Series variable<input type="text" id="cp_xName" placeholder="Number of reflows, ageing time…"></label><label class="hint">Unit<input type="text" id="cp_xUnit" placeholder="h, cycles, empty"></label></div>
+      <label class="hint">Layer for the trend<select id="cp_layer" style="width:100%"></select></label>
+      <div id="cpChart"></div><p class="hint" id="cpCount"></p></section>
+    <section><h3>Slices</h3><div class="row"><button id="cpAllOpen">Tick all open images</button></div><div id="cpList"></div></section>
+    <section><h3>Your text</h3>
+      <label class="hint">Summary (added after the automatic one)<textarea id="cp_summary" rows="3"></textarea></label>
+      <label class="hint">Discussion<textarea id="cp_discussion" rows="4"></textarea></label>
+      <label class="hint">Conclusion<textarea id="cp_conclusion" rows="3"></textarea></label>
+      <div class="row"><button class="pri" id="cpGen">Build the report</button><button id="cpCsv">Series CSV</button></div>
+      <p class="hint">The report is a Word file (plus the same report as HTML), with series.csv and compilation.json. With a main folder it goes to compilations/&lt;title&gt;_&lt;date&gt;/; otherwise it is downloaded as a zip.</p></section>
+  </div>
 </aside>
 </div>
 
@@ -320,6 +338,7 @@ svg text{fill:var(--mute);font-size:11px}
   <p><b>Open</b> one or more RGB micrographs (ceramic or solder at the top, copper at the bottom). The scale is read from the green T-shaped bar; type px/µm if there is none. Detection starts at once and runs in your browser; the images are never uploaded.</p>
   <p><b>1 Set up</b> · choose the layer stack, check the scale, and click <i>Level automatically</i> if the layers are tilted.<br><b>2 View</b> · Image, Phases, False colour, Blend or Edges in the dark toolbar; which lines are shown; brightness (view only).<br><b>3 Fix lines</b> · pick a line, draw over it (Draw line or Freehand), then <i>Snap to the edge</i> or <i>Use my line as drawn</i>. <i>Measure</i> compares a hand measurement with the automatic thickness.<br><b>4 Results</b> · profile, spread, series table across all open images, and exports (zip, CSV, PNG, training data).</p>
   <p><b>Library</b> · every processed image is saved automatically and recognised by the SHA-1 of its file; reopen it from the Library tab or by opening the same file. Choose a main folder (offline file in Chrome or Edge) to give each image its own folder on your PC.</p>
+  <p><b>Compile</b> · tick processed images of a series, give each slice a label, a value (number of reflows, hours…) and its context, and build a report: specimens, method, statistics per slice, trend with linear, square-root and power-law fits, each interface with its lines, and your own summary, discussion and conclusion.</p>
   <p><b>Annotate</b> · a separate layer above the image and the lines: text, arrows, lines, rectangles, circles and a scale bar. Use <i>Select</i> to move, resize (square handles), recolour or delete an item; double-click a text to change it. The layer can be hidden, saved and loaded again, and it is drawn on <i>Image with lines</i> and in the zip. It never changes the measurements.</p>
   <p><b>Layer stacks</b> · the sample-3 stack uses the tuned detector of the Fiji panel and gives the same numbers. Other stacks use general methods per line (copper colour, change of grey, sharp edge, thin dark line, colour edge, grey range of the layer already found) or <i>Trace by hand</i>. Stacks are kept in this browser; export them as .imcstack files, the same format as the Fiji panel.</p>
   <p><b>Mouse</b> · wheel to zoom, drag to move (or hold Space), Esc cancels a drawing, Enter finishes it.</p>
@@ -1948,7 +1967,7 @@ for (const t of [document.body]) { t.addEventListener('dragover', e => { e.preve
 $('thumbs').onclick = e => { const b = e.target.closest('.thumb'); if (b) select(+b.dataset.i); };
 $('seriesTable').onclick = e => { const r = e.target.closest('tr[data-i]'); if (r) select(+r.dataset.i); };
 $('helpBtn').onclick = () => $('helpModal').classList.add('on'); $('helpClose').onclick = () => $('helpModal').classList.remove('on');
-$('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab)); if (b.dataset.tab === 'save') { drawCharts(); updateSeries(); } if (b.dataset.tab === 'lib') renderLibrary(); };
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab)); if (b.dataset.tab === 'save') { drawCharts(); updateSeries(); } if (b.dataset.tab === 'lib') renderLibrary(); if (b.dataset.tab === 'comp') renderCompile(); };
 $('viewSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.view.mode = b.dataset.v; refreshView(); };
 $('toolSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; annCommit(); ann.sel = -1; document.querySelectorAll('#annSeg button').forEach(x => x.classList.remove('on')); st.tool = b.dataset.t; document.querySelectorAll('#toolSeg button').forEach(x => x.classList.toggle('on', x === b)); stage.className = st.tool === 'pan' ? 'pan' : 'draw';
   if (st.tool !== 'pan' && st.tool !== 'measure') { document.querySelector('#tabs [data-tab=fix]').click(); } st.draft = null; draftChanged(); draw(); };
@@ -2155,7 +2174,7 @@ function wkRecord(im) {
   return { sha1: im.sha1, app: 'IMC layer studio', version: 1, name: im.name, w: im.w, h: im.h, savedAt: new Date().toISOString(),
     rot: im.rot, barUm: im.barUm, pxTyped: im.pxTyped, removeGreen: st.removeGreen, stackId: s.id, stackName: s.name, stackText: s.builtin ? null : IMC.stackToText(s),
     params: s.builtin ? st.params : null, corr: im.corr, ann: im.ann || [], measures: im.measures.map(m => ({ x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, len: m.len, auto: m.auto })),
-    cond: im.cond || '', reviewed: !!im.reviewed,
+    cond: im.cond || '', reviewed: !!im.reviewed, slice: im.slice || null,
     results: im.res ? { pxum: im.res.pxumOrig, aged: im.res.kind === 'builtin' ? im.res.aged : undefined, rows: rows.map(r => ({ layer: r.name.replace(/\s+/g, ' '), mean: +r.st[0].toFixed(3), sd: +r.st[1].toFixed(3), median: +r.st[2].toFixed(3), p10: +r.st[3].toFixed(3), p90: +r.st[4].toFixed(3), estimate: r.est })) } : null };
 }
 function wkSave(im) { if (!im || !im.sha1 || !im.restored) return; clearTimeout(WK.timers.get(im.sha1)); WK.timers.set(im.sha1, setTimeout(async () => { im.saved = wkRecord(im); im.saved.thumb = im.thumb; await wkPut(im.saved); await folderSave(im, im.saved, false); if (im === cur()) wkStatus(); if ($('tab-lib').classList.contains('on')) renderLibrary(); }, 800)); }
@@ -2171,7 +2190,7 @@ async function wkApply(im, r) {
   if (!s && r.stackText) { s = fromText(r.stackText, r.stackId || 'u' + Date.now().toString(36)); if (s) { if (st.stacks.some(x => x.name.toLowerCase() === s.name.toLowerCase())) s.name += ' (restored)'; st.stacks.push(s); await persistStack(s); renderStackSel(); } }
   if (s) im.stackId = s.id;
   if (s && s.builtin && r.params) { st.params = Object.assign(IMC.defaultParams(), r.params); for (const k of ['tCu', 'tNiB', 'tIMC', 'tVoid', 'tDark']) if (st.params[k] === null) st.params[k] = NaN; saveParams(); renderAdv(); $('mode').value = st.params.mode; $('normalise').checked = st.params.normalise; }
-  im.saved = r;
+  im.slice = r.slice || null; im.saved = r;
 }
 async function wkStatus() {
   const im = cur(), e = $('wkInfo'); if (!im) { e.textContent = 'Open an image: its work is saved in this browser and comes back when you open the same file again.'; return; }
@@ -2196,7 +2215,7 @@ async function wkImport(file) {
 $('wkExport').onclick = () => wkExport(false); $('wkExportAll').onclick = () => wkExport(true);
 $('wkImport').onclick = () => $('wkIn').click(); $('wkIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) wkImport(f); };
 $('wkForget').onclick = async () => { const im = cur(); if (!im || !im.sha1) return; const b = $('wkForget'); if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'Click again to forget'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'Forget this image'; }, 3000); return; }
-  b.dataset.arm = ''; b.textContent = 'Forget this image'; clearTimeout(WK.timers.get(im.sha1)); await wkDel(im.sha1); im.saved = null; im.wasKnown = null; im.restored = false; toast('Saved work removed for this image (the open view is unchanged until you close the page)'); wkStatus(); };
+  b.dataset.arm = ''; b.textContent = 'Forget this image'; clearTimeout(WK.timers.get(im.sha1)); await wkDel(im.sha1); await idbReq('img', 'readwrite', s => s.delete(im.sha1)); im.saved = null; im.wasKnown = null; im.restored = false; toast('Saved work removed for this image (the open view is unchanged until you close the page)'); wkStatus(); };
 $('reviewed').onchange = e => { const im = cur(); if (im) { im.reviewed = e.target.checked; wkSave(im); } };
 $('cond').onchange = e => { const im = cur(); if (im) { im.cond = e.target.value.trim(); wkSave(im); } };
 
@@ -2212,12 +2231,13 @@ async function dirOk(ask) { const d = LIB.dir; if (!d) return false; try { const
 async function writeFile(dir, path, data) { const parts = path.split('/'); let d = dir; for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
   const fh = await d.getFileHandle(parts[parts.length - 1], { create: true }), w = await fh.createWritable(); await w.write(data); await w.close(); }
 async function readFile(dir, path) { const parts = path.split('/'); let d = dir; for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p); return (await d.getFileHandle(parts[parts.length - 1])).getFile(); }
-async function imgDir(im, create) { return LIB.dir.getDirectoryHandle(folderName(im.name, im.sha1), { create }); }
+async function findDir(sha1, name, create) { const tail = '_' + sha1.slice(0, 8); try { for await (const [n, h] of LIB.dir.entries()) if (h.kind === 'directory' && n.endsWith(tail)) return h; } catch (e) { } return LIB.dir.getDirectoryHandle(folderName(name, sha1), { create }); }
+async function imgDir(im, create) { return findDir(im.sha1, im.name, create); }
 // light files written at every save; heavy images only with "Save everything"
 async function folderSave(im, rec, heavy) {
   if (!LIB.dir || !(await dirOk(false))) return false;
   try { const d = await imgDir(im, true), b = baseName(im);
-    try { await d.getDirectoryHandle('image').then(x => x.getFileHandle(im.name)); } catch (e) { const blob = im.file || (await imgGet(im.sha1) || {}).blob; if (blob) await writeFile(d, 'image/' + im.name, blob); }
+    let has = false; try { for await (const _ of (await d.getDirectoryHandle('image')).keys()) { has = true; break; } } catch (e) { } if (!has) { const blob = im.file || (await imgGet(im.sha1) || {}).blob; if (blob) await writeFile(d, 'image/' + im.name, blob); }
     await writeFile(d, 'work.json', JSON.stringify(rec, null, 1));
     if (im.res) for (const f of await resultFiles(im, heavy)) await writeFile(d, f.path, f.data);
     return true; } catch (e) { toast('Folder not written: ' + (e.message || e)); return false; }
@@ -2256,7 +2276,7 @@ async function libOpen(sha1) {
   const i = st.imgs.findIndex(im => im.sha1 === sha1); if (i >= 0) { select(i); return; }
   const r = libCache.find(x => x.sha1 === sha1); let blob = null, name = r ? r.name : 'image';
   const g = await imgGet(sha1); if (g && g.blob) { blob = g.blob; name = g.name || name; }
-  if (!blob && r && r._folder && LIB.dir && await dirOk(true)) { try { blob = await readFile(await LIB.dir.getDirectoryHandle(r._folder), 'image/' + r.name); } catch (e) { } }
+  if (!blob && r && r._folder && LIB.dir && await dirOk(true)) { try { const idir = await (await LIB.dir.getDirectoryHandle(r._folder)).getDirectoryHandle('image'); for await (const [n, h] of idir.entries()) if (h.kind === 'file') { blob = await h.getFile(); name = n; break; } } catch (e) { } }
   if (!blob) { toast('The image file is not stored here: open ' + name + ' from your PC, its work will be restored'); $('fileIn').click(); return; }
   if (r && !(await wkGet(sha1))) await wkPut(Object.assign({}, r, { _folder: undefined, _browser: undefined }));
   await openFiles([new File([blob], name, { type: blob.type || g && g.type || 'image/png' })]);
@@ -2268,6 +2288,209 @@ $('libChoose').onclick = chooseFolder;
 $('libReconnect').onclick = async () => { if (await dirOk(true)) { toast('Folder connected'); for (const im of st.imgs) if (im.res && im.sha1) await folderSave(im, wkRecord(im), false); } renderLibrary(); };
 $('libExportAll').onclick = () => wkExport(true); $('libImport').onclick = () => $('wkIn').click();
 metaGet('dir').then(d => { if (d && d.kind === 'directory') { LIB.dir = d; LIB.dirName = d.name; } renderLibrary(); });
+
+// ------------------------------------------------------------------ compile mode: a series report across processed images (one slice per image)
+const CP = Object.assign({ title: 'IMC growth series', xName: 'Number of reflows', xUnit: '', layer: '', summary: '', discussion: '', conclusion: '' }, LS.get('imc.compile', {}));
+const saveCP = () => LS.set('imc.compile', CP);
+const layerKey = n => n.replace(/^[0-9+]+\s+/, '').replace(/\s+/g, ' ').trim();
+let cpItems = [];
+async function cpSetSlice(sha1, patch) {
+  const r = cpItems.find(x => x.sha1 === sha1); if (!r) return; r.slice = Object.assign({ on: false, label: '', x: '', notes: '' }, r.slice, patch);
+  const im = st.imgs.find(x => x.sha1 === sha1); if (im) { im.slice = r.slice; if (im.saved) im.saved.slice = r.slice; }
+  const rec = await wkGet(sha1); if (rec) { rec.slice = r.slice; await wkPut(rec); if (LIB.dir && rec._folder !== undefined) { } }
+  if (im) wkSave(im); else if (LIB.dir && await dirOk(false)) { try { const d = await findDir(sha1, r.name, true); const c = Object.assign({}, rec || r); delete c._folder; delete c._browser; c.slice = r.slice; await writeFile(d, 'work.json', JSON.stringify(c, null, 1)); } catch (e) { } }
+  cpChart();
+}
+async function renderCompile() {
+  for (const k of ['title', 'xName', 'xUnit', 'summary', 'discussion', 'conclusion']) if (document.activeElement !== $('cp_' + k)) $('cp_' + k).value = CP[k];
+  cpItems = await libItems(); for (const im of st.imgs) { const r = cpItems.find(x => x.sha1 === im.sha1); if (r && im.slice) r.slice = im.slice; }
+  const layers = []; cpItems.forEach(r => (r.results && r.results.rows || []).forEach(x => { const k = layerKey(x.layer); if (!/total/i.test(k) && !layers.includes(k)) layers.push(k); }));
+  if (!CP.layer || !layers.includes(CP.layer)) CP.layer = layers.find(k => /IMC|Cu6Sn5/.test(k) && !/total|Ni-side/i.test(k)) || layers[0] || '';
+  $('cp_layer').innerHTML = layers.map(k => `<option ${k === CP.layer ? 'selected' : ''}>${esc(k)}</option>`).join('');
+  $('cpList').innerHTML = cpItems.length ? cpItems.map(r => { const s = r.slice || {};
+    return `<div class="cps" data-s="${esc(r.sha1)}"><label class="ck"><input type="checkbox" data-f="on" ${s.on ? 'checked' : ''}><b>${esc(r.name)}</b></label><span class="hint">${esc(short(r.stackName || ''))}</span>
+      <div class="grid3"><label class="hint">Label<input type="text" data-f="label" value="${esc(s.label || '')}" placeholder="e.g. R10"></label><label class="hint">Value (${esc(CP.xName || 'x')})<input type="number" step="any" data-f="x" value="${esc(s.x ?? '')}"></label></div>
+      <label class="hint">Context for this slice (sample, condition, remarks)<textarea data-f="notes" rows="2">${esc(s.notes || '')}</textarea></label></div>`; }).join('') : '<p class="hint">No processed image yet.</p>';
+  cpChart();
+}
+function cpSlices() { return cpItems.filter(r => r.slice && r.slice.on).map(r => Object.assign({}, r, { xv: r.slice.x === '' || r.slice.x == null ? NaN : +r.slice.x })).sort((a, b) => (isNaN(a.xv) ? 1e99 : a.xv) - (isNaN(b.xv) ? 1e99 : b.xv)); }
+function rowOf(r, k) { return (r.results && r.results.rows || []).find(x => layerKey(x.layer) === k); }
+function fitAll(xs, ys) {
+  const out = [], lin = (X, Y) => { const n = X.length, mx = X.reduce((a, b) => a + b, 0) / n, my = Y.reduce((a, b) => a + b, 0) / n; let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (X[i] - mx) * (Y[i] - my); sxx += (X[i] - mx) ** 2; } const b = sxx ? sxy / sxx : 0; return [my - b * mx, b]; };
+  const r2 = f => { const my = ys.reduce((a, b) => a + b, 0) / ys.length; let ss = 0, st2 = 0; ys.forEach((y, i) => { ss += (y - f(xs[i])) ** 2; st2 += (y - my) ** 2; }); return st2 ? 1 - ss / st2 : NaN; };
+  if (xs.length < 3) return out;
+  { const [a, b] = lin(xs, ys); out.push({ name: 'Linear', eq: `y = ${a.toFixed(3)} + ${b.toFixed(4)}·x`, f: x => a + b * x, r2: r2(x => a + b * x) }); }
+  if (xs.every(x => x >= 0)) { const [a, b] = lin(xs.map(Math.sqrt), ys); out.push({ name: 'Square root (diffusion)', eq: `y = ${a.toFixed(3)} + ${b.toFixed(4)}·√x`, f: x => a + b * Math.sqrt(x), r2: r2(x => a + b * Math.sqrt(x)) }); }
+  if (xs.every(x => x > 0) && ys.every(y => y > 0)) { const [la, n] = lin(xs.map(Math.log), ys.map(Math.log)), a = Math.exp(la); out.push({ name: 'Power law', eq: `y = ${a.toFixed(3)}·x^${n.toFixed(3)}`, f: x => a * x ** n, r2: r2(x => a * x ** n), n }); }
+  return out;
+}
+function svgTrend(sl, k, w, h, withFits) {
+  const pts = sl.map(r => ({ x: r.xv, r: rowOf(r, k) })).filter(p => !isNaN(p.x) && p.r); if (!pts.length) return '<p class="hint">Enter a value for each selected slice to draw the trend.</p>';
+  const xmax = Math.max(...pts.map(p => p.x)) * 1.08 || 1, ymax = Math.ceil(Math.max(...pts.map(p => p.r.mean + p.r.sd)) * 1.15 * 2) / 2 || 1;
+  const X = v => 46 + v / xmax * (w - 60), Y = v => h - 34 - v / ymax * (h - 50); let g = '';
+  for (let t = 0; t <= ymax + 1e-9; t += ymax > 8 ? 2 : ymax > 3 ? 1 : 0.5) g += `<line x1="46" x2="${w - 14}" y1="${Y(t)}" y2="${Y(t)}" stroke="#000" opacity=".1"/><text x="40" y="${Y(t) + 4}" text-anchor="end">${t}</text>`;
+  const fits = withFits ? fitAll(pts.map(p => p.x), pts.map(p => p.r.mean)) : [], cols = ['#0b4f8a', '#c1121f', '#2c7a3a'];
+  fits.forEach((f, i) => { let d = ''; for (let j = 0; j <= 60; j++) { const x = xmax * j / 60; if (f.name === 'Power law' && x === 0) continue; d += (d ? 'L' : 'M') + X(x).toFixed(1) + ' ' + Y(Math.max(0, Math.min(ymax, f.f(x)))).toFixed(1); } g += `<path d="${d}" fill="none" stroke="${cols[i]}" stroke-width="1.5" stroke-dasharray="5 3"/><text x="${w - 16}" y="${18 + i * 15}" text-anchor="end" fill="${cols[i]}">${esc(f.name)} R² ${f.r2.toFixed(2)}</text>`; });
+  pts.forEach(p => { g += `<line x1="${X(p.x)}" x2="${X(p.x)}" y1="${Y(p.r.mean - p.r.sd)}" y2="${Y(p.r.mean + p.r.sd)}" stroke="#333"/><line x1="${X(p.x) - 4}" x2="${X(p.x) + 4}" y1="${Y(p.r.p10)}" y2="${Y(p.r.p10)}" stroke="#999"/><line x1="${X(p.x) - 4}" x2="${X(p.x) + 4}" y1="${Y(p.r.p90)}" y2="${Y(p.r.p90)}" stroke="#999"/><circle cx="${X(p.x)}" cy="${Y(p.r.mean)}" r="4.5" fill="#c8542a"/>`; });
+  g += `<text x="${(w + 46) / 2}" y="${h - 6}" text-anchor="middle">${esc(CP.xName)}${CP.xUnit ? ' (' + esc(CP.xUnit) + ')' : ''}</text><text x="12" y="${h / 2}" transform="rotate(-90 12 ${h / 2})" text-anchor="middle">${esc(k)} (µm)</text>`;
+  pts.forEach(p => g += `<text x="${X(p.x)}" y="${h - 20}" text-anchor="middle">${p.x}</text>`);
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px;font:12px sans-serif">${g}</svg>`;
+}
+function cpChart() { const sl = cpSlices(); $('cpCount').textContent = `${sl.length} slice${sl.length !== 1 ? 's' : ''} selected`; $('cpChart').innerHTML = sl.length ? svgTrend(sl, CP.layer, 360, 220, true) : ''; }
+function cpCsv(sl) { const layers = []; sl.forEach(r => (r.results && r.results.rows || []).forEach(x => { const k = layerKey(x.layer); if (!layers.includes(k)) layers.push(k); }));
+  const q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
+  let s = ['label', CP.xName + (CP.xUnit ? ' (' + CP.xUnit + ')' : ''), 'image', 'sha1', 'stack', 'px_per_um', 'corrections', ...layers.flatMap(k => [k + ' mean', k + ' SD', k + ' median', k + ' P10', k + ' P90']), 'context'].map(q).join(',') + '\n';
+  sl.forEach(r => { s += [r.slice.label, isNaN(r.xv) ? '' : r.xv, r.name, r.sha1, r.stackName, r.results ? (+r.results.pxum).toFixed(3) : '', (r.corr || []).length, ...layers.flatMap(k => { const x = rowOf(r, k); return x ? [x.mean, x.sd, x.median, x.p10, x.p90] : ['', '', '', '', '']; }), r.slice.notes].map(q).join(',') + '\n'; }); return s; }
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+async function ensureOpen(r) { let im = st.imgs.find(x => x.sha1 === r.sha1); if (!im) { await libOpen(r.sha1); im = st.imgs.find(x => x.sha1 === r.sha1); } if (!im) return null;
+  for (let t = 0; t < 300 && (im.busy || !im.res); t++) await sleep(200); return im.res ? im : null; }
+async function annotatedJpeg(im, maxW) { const c = document.createElement('canvas'); c.width = im.work.width; c.height = im.work.height; const o = c.getContext('2d'); o.drawImage(im.work, 0, 0);
+  drawLines(o, im, 1, 0, 0, Math.max(2, Math.round(im.res.PX * im.res.f / 10)), false); const sel = ann.sel; ann.sel = -1; drawAnn(o, im, 1, 0, 0); ann.sel = sel;
+  const k = Math.min(1, maxW / c.width), d = document.createElement('canvas'); d.width = Math.round(c.width * k); d.height = Math.round(c.height * k); d.getContext('2d').drawImage(c, 0, 0, d.width, d.height); return d.toDataURL('image/jpeg', 0.82); }
+function svgProfile(im, k) { const rr = resultRows(im).find(x => layerKey(x.name) === k); if (!rr) return ''; const xs = im.res.xUm, n = xs.length, xmax = xs[n - 1] || 1, ymax = Math.ceil(Math.max(1, rr.st[4] * 1.4)), w = 520, h = 120, step = Math.max(1, Math.floor(n / 400));
+  let d = ''; for (let i = 0; i < n; i += step) d += (i ? 'L' : 'M') + (36 + xs[i] / xmax * (w - 46)).toFixed(1) + ' ' + (h - 18 - Math.min(ymax, rr.v[i]) / ymax * (h - 28)).toFixed(1);
+  return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px;font:11px sans-serif"><line x1="36" x2="${w - 10}" y1="${h - 18}" y2="${h - 18}" stroke="#999"/><text x="30" y="${h - 14}" text-anchor="end">0</text><text x="30" y="14" text-anchor="end">${ymax}</text><path d="${d}" fill="none" stroke="#c8542a" stroke-width="1.2"/><text x="${w - 10}" y="${h - 4}" text-anchor="end">µm along the interface (0–${Math.round(xmax)})</text></svg>`; }
+// ---- report charts (drawn on canvas, same figures as the reflow compilation report) and Word / HTML writers
+const PAL = ['#1f5fa8', '#e07b00', '#2c9a4a', '#9b3fb5', '#c1121f', '#6b6b6b'];
+function chartCanvas(w, h, xr, yr, xl, yl, ticksX) {
+  const S = 2, c = document.createElement('canvas'); c.width = w * S; c.height = h * S; const o = c.getContext('2d'); o.scale(S, S); o.fillStyle = '#fff'; o.fillRect(0, 0, w, h);
+  const L = 62, R = 18, T = 30, B = 50, X = v => L + (v - xr[0]) / (xr[1] - xr[0] || 1) * (w - L - R), Y = v => h - B - (v - yr[0]) / (yr[1] - yr[0] || 1) * (h - T - B);
+  o.font = '13px Arial'; o.fillStyle = '#222'; o.strokeStyle = '#ddd'; o.lineWidth = 1;
+  const span = yr[1] - yr[0], st = span > 16 ? 4 : span > 8 ? 2 : span > 3 ? 1 : span > 1.2 ? 0.5 : 0.2;
+  o.textAlign = 'right'; for (let t = Math.ceil(yr[0] / st) * st; t <= yr[1] + 1e-9; t += st) { o.beginPath(); o.moveTo(L, Y(t)); o.lineTo(w - R, Y(t)); o.stroke(); o.fillText(+t.toFixed(2), L - 6, Y(t) + 4); }
+  o.textAlign = 'center'; (ticksX || []).forEach(t => o.fillText(t[1], X(t[0]), h - B + 18));
+  o.strokeStyle = '#333'; o.beginPath(); o.moveTo(L, T - 6); o.lineTo(L, h - B); o.lineTo(w - R, h - B); o.stroke();
+  o.font = '14px Arial'; o.fillText(xl, (L + w - R) / 2, h - 10); o.save(); o.translate(16, (T + h - B) / 2); o.rotate(-Math.PI / 2); o.fillText(yl, 0, 0); o.restore();
+  return { c, o, X, Y, L, R, T, B, w, h };
+}
+const done = ch => ({ url: ch.c.toDataURL('image/png'), w: ch.w, h: ch.h });
+function legend(ch, items) { let x = ch.L + 8; ch.o.font = '12px Arial'; ch.o.textAlign = 'left'; items.forEach(([lab, col, kind]) => { ch.o.fillStyle = col; ch.o.strokeStyle = col; if (kind === 'line') { ch.o.setLineDash([6, 3]); ch.o.beginPath(); ch.o.moveTo(x, 14); ch.o.lineTo(x + 18, 14); ch.o.stroke(); ch.o.setLineDash([]); } else if (kind === 'band') { ch.o.globalAlpha = .25; ch.o.fillRect(x, 8, 18, 12); ch.o.globalAlpha = 1; } else { ch.o.beginPath(); ch.o.arc(x + 9, 14, 5, 0, 7); ch.o.fill(); }
+  ch.o.fillStyle = '#222'; ch.o.fillText(lab, x + 24, 18); x += 30 + ch.o.measureText(lab).width + 14; }); }
+const pct = (a, q) => { const i = q * (a.length - 1), lo = Math.floor(i), hi = Math.ceil(i); return a[lo] + (a[hi] - a[lo]) * (i - lo); };
+function distOf(v) { const a = Float64Array.from(v).filter(x => isFinite(x)).sort(); let m = 0; for (const x of a) m += x; return { mean: m / a.length, p5: pct(a, .05), p10: pct(a, .1), p25: pct(a, .25), p50: pct(a, .5), p75: pct(a, .75), p90: pct(a, .9), p95: pct(a, .95), max: a[a.length - 1], sd: Math.sqrt(a.reduce((s, x) => s + (x - m / a.length) ** 2, 0) / a.length) }; }
+function figTrend(S, k, fits, xl) { // Figure: mean ± SD, median, P10–P90 band, fits
+  const P = S.filter(s => s.d[k] && !isNaN(s.xv)); if (!P.length) return null; const xmax = Math.max(...P.map(s => s.xv)), ymax = Math.max(...P.map(s => Math.max(s.d[k].p90, s.d[k].mean + s.d[k].sd))) * 1.12;
+  const ch = chartCanvas(900, 440, [0, xmax * 1.06 || 1], [0, ymax], xl, k + ' thickness (µm)', P.map(s => [s.xv, String(s.xv)])), o = ch.o;
+  o.fillStyle = 'rgba(31,95,168,.15)'; o.beginPath(); P.forEach((s, i) => (i ? o.lineTo : o.moveTo).call(o, ch.X(s.xv), ch.Y(s.d[k].p90))); P.slice().reverse().forEach(s => o.lineTo(ch.X(s.xv), ch.Y(s.d[k].p10))); o.closePath(); o.fill();
+  const fc = ['#c1121f', '#2c9a4a', '#9b3fb5']; fits.forEach((f, i) => { o.strokeStyle = fc[i]; o.lineWidth = 1.6; o.setLineDash([7, 4]); o.beginPath(); let m = false; for (let j = 0; j <= 100; j++) { const x = xmax * 1.03 * j / 100; if (f.n != null && x <= 0) continue; const y = f.f(x); if (!isFinite(y)) continue; m ? o.lineTo(ch.X(x), ch.Y(Math.max(0, Math.min(ymax, y)))) : o.moveTo(ch.X(x), ch.Y(Math.max(0, Math.min(ymax, y)))); m = true; } o.stroke(); o.setLineDash([]); });
+  P.forEach(s => { const d = s.d[k], x = ch.X(s.xv); o.strokeStyle = '#1f5fa8'; o.lineWidth = 1.5; o.beginPath(); o.moveTo(x, ch.Y(d.mean - d.sd)); o.lineTo(x, ch.Y(d.mean + d.sd)); o.moveTo(x - 6, ch.Y(d.mean - d.sd)); o.lineTo(x + 6, ch.Y(d.mean - d.sd)); o.moveTo(x - 6, ch.Y(d.mean + d.sd)); o.lineTo(x + 6, ch.Y(d.mean + d.sd)); o.stroke();
+    o.fillStyle = '#1f5fa8'; o.beginPath(); o.arc(x, ch.Y(d.mean), 5.5, 0, 7); o.fill(); o.fillStyle = '#e07b00'; o.fillRect(x - 5, ch.Y(d.p50) - 1.5, 10, 3); });
+  legend(ch, [['Mean ± 1 SD', '#1f5fa8'], ['Median', '#e07b00'], ['P10–P90', '#1f5fa8', 'band'], ...fits.map((f, i) => [`${f.name} (R² ${f.r2.toFixed(2)})`, fc[i], 'line'])]); return done(ch);
+}
+function figBox(S, k, xl) { // Figure: box P25–P75, median, whiskers P5–P95, diamond mean
+  const P = S.filter(s => s.d[k]); if (!P.length) return null; const ymax = Math.max(...P.map(s => s.d[k].p95)) * 1.12, n = P.length;
+  const ch = chartCanvas(900, 400, [0, n + 1], [0, ymax], xl, k + ' thickness (µm)', P.map((s, i) => [i + 1, s.lab])), o = ch.o;
+  P.forEach((s, i) => { const d = s.d[k], x = ch.X(i + 1), bw = Math.min(60, (ch.w - ch.L - ch.R) / (n + 1) * 0.5); o.strokeStyle = '#333'; o.lineWidth = 1.2; o.beginPath(); o.moveTo(x, ch.Y(d.p5)); o.lineTo(x, ch.Y(d.p25)); o.moveTo(x, ch.Y(d.p75)); o.lineTo(x, ch.Y(d.p95)); o.moveTo(x - bw / 4, ch.Y(d.p5)); o.lineTo(x + bw / 4, ch.Y(d.p5)); o.moveTo(x - bw / 4, ch.Y(d.p95)); o.lineTo(x + bw / 4, ch.Y(d.p95)); o.stroke();
+    o.fillStyle = 'rgba(31,95,168,.3)'; o.fillRect(x - bw / 2, ch.Y(d.p75), bw, ch.Y(d.p25) - ch.Y(d.p75)); o.strokeRect(x - bw / 2, ch.Y(d.p75), bw, ch.Y(d.p25) - ch.Y(d.p75)); o.strokeStyle = '#e07b00'; o.lineWidth = 2.5; o.beginPath(); o.moveTo(x - bw / 2, ch.Y(d.p50)); o.lineTo(x + bw / 2, ch.Y(d.p50)); o.stroke();
+    o.fillStyle = '#c1121f'; o.beginPath(); const y = ch.Y(d.mean); o.moveTo(x, y - 6); o.lineTo(x + 6, y); o.lineTo(x, y + 6); o.lineTo(x - 6, y); o.closePath(); o.fill(); });
+  legend(ch, [['P25–P75', '#1f5fa8', 'band'], ['Median', '#e07b00'], ['Mean', '#c1121f']]); return done(ch);
+}
+function figMean(S, k, xl, col) { const P = S.filter(s => s.d[k] && !isNaN(s.xv)); if (!P.length) return null; const xmax = Math.max(...P.map(s => s.xv)), ymax = Math.max(...P.map(s => s.d[k].mean + s.d[k].sd)) * 1.2;
+  const ch = chartCanvas(900, 340, [0, xmax * 1.06 || 1], [0, ymax], xl, k + ' thickness (µm)', P.map(s => [s.xv, String(s.xv)])), o = ch.o; o.strokeStyle = col; o.fillStyle = col; o.lineWidth = 1.5;
+  o.beginPath(); P.forEach((s, i) => (i ? o.lineTo : o.moveTo).call(o, ch.X(s.xv), ch.Y(s.d[k].mean))); o.stroke();
+  P.forEach(s => { const d = s.d[k], x = ch.X(s.xv); o.beginPath(); o.moveTo(x, ch.Y(d.mean - d.sd)); o.lineTo(x, ch.Y(d.mean + d.sd)); o.stroke(); o.beginPath(); o.arc(x, ch.Y(d.mean), 5.5, 0, 7); o.fill(); });
+  legend(ch, [['Mean ± 1 SD', col]]); return done(ch); }
+function figProfiles(S, layers) { // one panel per slice, all measured layers along the interface
+  const n = S.length, ph = 150, w = 900, h = 40 + n * ph, c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const o = c.getContext('2d'); o.scale(2, 2); o.fillStyle = '#fff'; o.fillRect(0, 0, w, h);
+  const ymax = Math.max(1, ...S.flatMap(s => layers.filter(k => s.d[k]).map(k => s.d[k].p95))) * 1.15;
+  o.font = '12px Arial'; let lx = 70; layers.forEach((k, i) => { o.fillStyle = PAL[i % PAL.length]; o.fillRect(lx, 12, 18, 3); o.fillStyle = '#222'; o.fillText(k, lx + 24, 17); lx += 40 + o.measureText(k).width; });
+  S.forEach((s, j) => { const y0 = 30 + j * ph, X = (v, xm) => 62 + v / xm * (w - 80), Y = v => y0 + ph - 24 - Math.min(ymax, v) / ymax * (ph - 34);
+    o.strokeStyle = '#ccc'; o.beginPath(); o.moveTo(62, Y(0)); o.lineTo(w - 18, Y(0)); o.moveTo(62, Y(ymax)); o.lineTo(62, Y(0)); o.stroke(); o.fillStyle = '#222'; o.textAlign = 'right'; o.fillText('0', 56, Y(0) + 4); o.fillText(ymax.toFixed(0) + ' µm', 56, Y(ymax) + 8); o.textAlign = 'left'; o.font = 'bold 12px Arial'; o.fillText(s.lab, 70, y0 + 6); o.font = '12px Arial';
+    layers.forEach((k, i) => { const v = s.v[k]; if (!v) return; const xm = s.xUm[s.xUm.length - 1] || 1, step = Math.max(1, Math.floor(v.length / 900)); o.strokeStyle = PAL[i % PAL.length]; o.lineWidth = 1; o.beginPath(); for (let q = 0; q < v.length; q += step) (q ? o.lineTo : o.moveTo).call(o, X(s.xUm[q], xm), Y(v[q])); o.stroke(); });
+    o.fillStyle = '#666'; o.textAlign = 'right'; o.fillText(`${Math.round(s.xUm[s.xUm.length - 1])} µm along the interface`, w - 18, y0 + ph - 8); o.textAlign = 'left'; });
+  return { url: c.toDataURL('image/png'), w, h };
+}
+function cropBand(im, srcCanvas) { const r = im.res, f = r.f; let lo = 1e9, hi = -1e9; r.b.forEach(b => { for (let x = 0; x < b.length; x++) { if (b[x] < lo) lo = b[x]; if (b[x] > hi) hi = b[x]; } });
+  const H = im.work.height, m = Math.max(4 * r.PX, (hi - lo) * 0.35) * f, y0 = Math.max(0, Math.floor(lo * f - m)), y1 = Math.min(H, Math.ceil(hi * f + m)), k = Math.min(1, 1600 / im.work.width);
+  const d = document.createElement('canvas'); d.width = Math.round(im.work.width * k); d.height = Math.round((y1 - y0) * k); d.getContext('2d').drawImage(srcCanvas, 0, y0, im.work.width, y1 - y0, 0, 0, d.width, d.height); return { url: d.toDataURL('image/jpeg', 0.85), w: d.width, h: d.height }; }
+function rawThumb(im) { const k = Math.min(1, 700 / im.w), d = document.createElement('canvas'); d.width = Math.round(im.w * k); d.height = Math.round(im.h * k); d.getContext('2d').drawImage(im.src, 0, 0, d.width, d.height); return { url: d.toDataURL('image/jpeg', 0.82), w: d.width, h: d.height }; }
+function gridFig(items, cols) { const cw = 600, ims = items.map(x => x.img), ch = Math.round(cw * ims[0].h / ims[0].w), rows = Math.ceil(items.length / cols), c = document.createElement('canvas'); c.width = cols * cw; c.height = rows * (ch + 34); const o = c.getContext('2d'); o.fillStyle = '#fff'; o.fillRect(0, 0, c.width, c.height);
+  return Promise.all(ims.map(m => new Promise(r => { const i = new Image(); i.onload = () => r(i); i.src = m.url; }))).then(I => { I.forEach((img, n) => { const x = (n % cols) * cw, y = Math.floor(n / cols) * (ch + 34); o.drawImage(img, x + 4, y + 30, cw - 8, ch - 4); o.fillStyle = '#111'; o.font = 'bold 22px Arial'; o.fillText(items[n].lab, x + 8, y + 24); }); return { url: c.toDataURL('image/jpeg', 0.85), w: c.width, h: c.height }; }); }
+async function falseCrop(im) { const o = await call({ op: 'render', key: im.key, view: 'false', lo: st.view.eLo, hi: st.view.eHi, bands: st.view.eBands, sigma: st.view.eSig, fc: st.view.fc }); const c = toCanvas(o.w, o.h, new Int32Array(o.buf)), big = document.createElement('canvas'); big.width = im.work.width; big.height = im.work.height; big.getContext('2d').drawImage(c, 0, 0, big.width, big.height); return cropBand(im, big); }
+function annotatedCanvas(im) { const c = document.createElement('canvas'); c.width = im.work.width; c.height = im.work.height; const o = c.getContext('2d'); o.drawImage(im.work, 0, 0); drawLines(o, im, 1, 0, 0, Math.max(2, Math.round(im.res.PX * im.res.f / 10)), false); const sel = ann.sel; ann.sel = -1; drawAnn(o, im, 1, 0, 0); ann.sel = sel; return c; }
+// ---- the report model is a list of blocks rendered both to HTML and to Word
+function toHtml(title, blocks) { const B = blocks.map(b => b.h1 ? `<h2>${esc(b.h1)}</h2>` : b.h2 ? `<h3>${esc(b.h2)}</h3>` : b.p != null ? `<p class="${b.you ? 'you' + (b.empty ? ' empty' : '') : b.meta ? 'meta' : ''}">${esc(b.p).replace(/\n/g, '<br>')}</p>`
+  : b.table ? `<table><tr>${b.table[0].map(c => `<th>${esc(c)}</th>`).join('')}</tr>${b.table.slice(1).map(r => `<tr>${r.map(c => `<td>${esc(c)}</td>`).join('')}</tr>`).join('')}</table>` : b.img ? `<figure><img src="${b.img.url}" alt=""><figcaption>${esc(b.cap || '')}</figcaption></figure>` : '').join('\n');
+  return `<!DOCTYPE html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${esc(title)}</title><style>body{font:15px/1.5 Calibri,Arial,sans-serif;color:#111;max-width:980px;margin:0 auto;padding:28px 24px}h1{font-size:28px;margin:0 0 4px}h2{font-size:20px;border-bottom:2px solid #111;padding-bottom:3px;margin-top:30px}h3{font-size:16px;margin:18px 0 6px}table{border-collapse:collapse;width:100%;font-size:13px;margin:6px 0 12px}th,td{border:1px solid #ccc;padding:4px 7px;text-align:left}th{background:#eef2f7}figure{margin:12px 0;break-inside:avoid}figure img{width:100%;border:1px solid #ddd}figcaption{font-size:13px;color:#444;font-style:italic}.meta{color:#555;font-size:13px}.you{border:1px dashed #999;padding:8px 10px}.you.empty{color:#999;font-style:italic}</style></head><body><h1>${esc(title)}</h1>\n${B}</body></html>`; }
+const xe = s => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+async function toDocx(title, blocks) {
+  const z = new JSZip(), media = []; let body = '';
+  const run = (t, o = {}) => String(t).split('\n').map((line, i) => `${i ? '<w:r><w:br/></w:r>' : ''}<w:r><w:rPr>${o.b ? '<w:b/>' : ''}${o.i ? '<w:i/>' : ''}${o.color ? `<w:color w:val="${o.color}"/>` : ''}${o.sz ? `<w:sz w:val="${o.sz}"/>` : ''}</w:rPr><w:t xml:space="preserve">${xe(line)}</w:t></w:r>`).join('');
+  const para = (t, style, o) => `<w:p>${style ? `<w:pPr><w:pStyle w:val="${style}"/></w:pPr>` : ''}${run(t, o)}</w:p>`;
+  body += para(title, 'Title');
+  for (const b of blocks) {
+    if (b.h1) body += para(b.h1, 'Heading1'); else if (b.h2) body += para(b.h2, 'Heading2');
+    else if (b.p != null) body += b.you ? `<w:p><w:pPr><w:pBdr><w:top w:val="dashed" w:sz="4" w:space="4" w:color="999999"/><w:left w:val="dashed" w:sz="4" w:space="4" w:color="999999"/><w:bottom w:val="dashed" w:sz="4" w:space="4" w:color="999999"/><w:right w:val="dashed" w:sz="4" w:space="4" w:color="999999"/></w:pBdr></w:pPr>${run(b.p, b.empty ? { i: true, color: '888888' } : {})}</w:p>` : para(b.p, null, b.meta ? { sz: 18, color: '555555' } : {});
+    else if (b.table) { const n = b.table[0].length, cw = Math.floor(9600 / n); body += `<w:tbl><w:tblPr><w:tblStyle w:val="TableGrid"/><w:tblW w:w="5000" w:type="pct"/></w:tblPr><w:tblGrid>${b.table[0].map(() => `<w:gridCol w:w="${cw}"/>`).join('')}</w:tblGrid>` +
+      b.table.map((r, i) => `<w:tr>${r.map(c => `<w:tc><w:tcPr><w:tcW w:w="${cw}" w:type="dxa"/>${i ? '' : '<w:shd w:val="clear" w:color="auto" w:fill="EEF2F7"/>'}</w:tcPr><w:p><w:pPr><w:spacing w:after="0"/></w:pPr>${run(c, { b: !i, sz: 18 })}</w:p></w:tc>`).join('')}</w:tr>`).join('') + '</w:tbl>' + para('', null); }
+    else if (b.img) { const id = media.length + 1, ext = b.img.url.startsWith('data:image/png') ? 'png' : 'jpeg'; media.push({ id, ext, data: b.img.url.split(',')[1] }); const cx = Math.round(16.5 * 360000), cy = Math.round(cx * b.img.h / b.img.w);
+      body += `<w:p><w:pPr><w:jc w:val="center"/></w:pPr><w:r><w:drawing><wp:inline><wp:extent cx="${cx}" cy="${cy}"/><wp:docPr id="${id}" name="Figure ${id}"/><a:graphic xmlns:a="http://schemas.openxmlformats.org/drawingml/2006/main"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:pic xmlns:pic="http://schemas.openxmlformats.org/drawingml/2006/picture"><pic:nvPicPr><pic:cNvPr id="${id}" name="img${id}.${ext}"/><pic:cNvPicPr/></pic:nvPicPr><pic:blipFill><a:blip r:embed="rImg${id}"/><a:stretch><a:fillRect/></a:stretch></pic:blipFill><pic:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm><a:prstGeom prst="rect"><a:avLst/></a:prstGeom></pic:spPr></pic:pic></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>`;
+      if (b.cap) body += para(b.cap, 'Caption'); }
+  }
+  z.file('[Content_Types].xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Override PartName="/word/document.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.document.main+xml"/><Override PartName="/word/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.styles+xml"/></Types>`);
+  z.file('_rels/.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="word/document.xml"/></Relationships>`);
+  z.file('word/_rels/document.xml.rels', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rSty" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/>${media.map(m => `<Relationship Id="rImg${m.id}" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/image" Target="media/img${m.id}.${m.ext}"/>`).join('')}</Relationships>`);
+  media.forEach(m => z.file(`word/media/img${m.id}.${m.ext}`, m.data, { base64: true }));
+  const sty = (id, name, rpr, ppr, extra) => `<w:style w:type="paragraph" w:styleId="${id}"><w:name w:val="${name}"/><w:basedOn w:val="Normal"/><w:next w:val="Normal"/>${extra || ''}<w:pPr>${ppr || ''}</w:pPr><w:rPr>${rpr}</w:rPr></w:style>`;
+  z.file('word/styles.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:styles xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main"><w:docDefaults><w:rPrDefault><w:rPr><w:rFonts w:ascii="Calibri" w:hAnsi="Calibri" w:cs="Calibri"/><w:sz w:val="21"/></w:rPr></w:rPrDefault><w:pPrDefault><w:pPr><w:spacing w:after="120" w:line="264" w:lineRule="auto"/></w:pPr></w:pPrDefault></w:docDefaults>
+<w:style w:type="paragraph" w:default="1" w:styleId="Normal"><w:name w:val="Normal"/></w:style>${sty('Title', 'Title', '<w:b/><w:sz w:val="40"/>', '<w:spacing w:after="240"/>')}${sty('Heading1', 'heading 1', '<w:b/><w:sz w:val="30"/><w:color w:val="1F3864"/>', '<w:keepNext/><w:spacing w:before="360" w:after="120"/><w:outlineLvl w:val="0"/>', '<w:uiPriority w:val="9"/><w:qFormat/>')}${sty('Heading2', 'heading 2', '<w:b/><w:sz w:val="25"/><w:color w:val="2F5496"/>', '<w:keepNext/><w:spacing w:before="240" w:after="80"/><w:outlineLvl w:val="1"/>', '<w:uiPriority w:val="9"/><w:qFormat/>')}${sty('Caption', 'caption', '<w:i/><w:sz w:val="18"/><w:color w:val="444444"/>', '<w:spacing w:after="200"/>')}
+<w:style w:type="table" w:styleId="TableGrid"><w:name w:val="Table Grid"/><w:tblPr><w:tblBorders><w:top w:val="single" w:sz="4" w:color="BBBBBB"/><w:left w:val="single" w:sz="4" w:color="BBBBBB"/><w:bottom w:val="single" w:sz="4" w:color="BBBBBB"/><w:right w:val="single" w:sz="4" w:color="BBBBBB"/><w:insideH w:val="single" w:sz="4" w:color="BBBBBB"/><w:insideV w:val="single" w:sz="4" w:color="BBBBBB"/></w:tblBorders><w:tblCellMar><w:left w:w="80" w:type="dxa"/><w:right w:w="80" w:type="dxa"/></w:tblCellMar></w:tblPr></w:style></w:styles>`);
+  z.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`);
+  return z.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
+}
+async function generateReport() {
+  const sl = cpSlices(); if (!sl.length) { toast('Tick at least one image'); return; } const k = CP.layer; setState('Building the report…', true);
+  const S = []; for (const r of sl) { setState(`Preparing ${r.name}…`, true); const im = await ensureOpen(r); if (!im) { toast(r.name + ': image not available, skipped'); continue; }
+    const rows = resultRows(im), d = {}, v = {}; rows.forEach(x => { const q = layerKey(x.name); d[q] = distOf(x.v); d[q].est = x.est; v[q] = x.v; });
+    const ann = annotatedCanvas(im); S.push({ r, im, xv: r.xv, lab: r.slice.label || r.name.replace(/\.[^.]+$/, ''), d, v, xUm: im.res.kind === 'builtin' ? im.res.xUm : Array.from({ length: im.res.W }, (_, i) => i / im.res.PX), raw: rawThumb(im), band: cropBand(im, ann), fc: await falseCrop(im) }); }
+  if (!S.length) { setState('Done'); return; }
+  const layers = []; S.forEach(s => Object.keys(s.d).forEach(q => { if (!/total/i.test(q) && !layers.includes(q)) layers.push(q); }));
+  const xl = CP.xName + (CP.xUnit ? ' (' + CP.xUnit + ')' : ''), P = S.filter(s => s.d[k] && !isNaN(s.xv)), fits = fitAll(P.map(s => s.xv), P.map(s => s.d[k].mean)), best = fits.slice().sort((a, b) => b.r2 - a.r2)[0], pw = fits.find(f => f.n != null);
+  const now = new Date(), date = now.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }), f2_ = x => x.toFixed(2);
+  const B = []; let fig = 0; const F = (img, cap) => { if (img) B.push({ img, cap: `Figure ${++fig} – ${cap}` }); };
+  B.push({ p: `${date} · ${S.length} slices · generated by IMC layer studio (offline) from the processed images and the context entered.`, meta: true });
+  B.push({ h1: '1. Summary' });
+  B.push({ p: P.length >= 2 ? `${k} goes from ${f2_(P[0].d[k].mean)} µm (${P[0].lab}) to ${f2_(P[P.length - 1].d[k].mean)} µm (${P[P.length - 1].lab}) over ${S.length} slices.` + (best ? ` Best of the three fits: ${best.name.toLowerCase()}, ${best.eq} (R² ${best.r2.toFixed(2)}).` : '') + (pw ? ` Power-law exponent n = ${pw.n.toFixed(2)} (n ≈ 0.5 diffusion-controlled, n < 0.5 decelerating, n ≈ 1 reaction-controlled).` : '') : 'Enter a value for at least two slices to describe the trend.' });
+  B.push(CP.summary ? { p: CP.summary, you: true } : { p: 'Author summary: to be written.', you: true, empty: true });
+  B.push({ h1: '2. Specimens and images' });
+  B.push({ table: [['Slice', xl, 'Image', 'SHA-1', 'Scale (px/µm)', 'Rotation', 'Corrections', 'Context'], ...S.map(s => [s.lab, isNaN(s.xv) ? '' : String(s.xv), s.r.name, s.r.sha1.slice(0, 12), f2_(s.im.res.pxumOrig) + (s.im.pxTyped > 0 ? ' (typed)' : ''), s.im.rot.toFixed(2) + '°', String(s.im.corr.length), s.r.slice.notes || ''])] });
+  F(await gridFig(S.map(s => ({ img: s.raw, lab: s.lab })), S.length > 4 ? 3 : 2), `The ${S.length} micrographs as received (reduced size).`);
+  B.push({ h1: '3. Method (summary)' });
+  B.push({ p: 'Optical cross-sections analysed in IMC layer studio. Each image is levelled (rotation, black corners cropped; the scale is kept from the original bar), the scale is read from the green scale bar unless typed, and every boundary is traced at each pixel column by dynamic programming. Thickness = vertical distance between consecutive boundaries over the full width; statistics: mean, standard deviation, median and percentiles of the per-column values. Values marked ≈ include a line drawn by hand on part of the width only.' });
+  S.map(s => s.im.stackSnap).filter((v, i, a) => a.findIndex(x => x.name === v.name) === i).forEach(sn => B.push({ p: sn.builtin ? `${sn.name}: built-in sample-3 detector (flat-field grey and CIE b*, aged / as-made mode from the Cu3Sn contrast).` : `${sn.name}: ${sn.lines.map((l, i) => `${IMC.lineName(sn, i)} – ${IMC.CUES[l.cue][0].toLowerCase()}${l.anchor ? ' (start line)' : ''}`).join('; ')}. Allowed thickness: ${sn.layers.slice(1, -1).map(x => `${x.name} ${x.minUm}–${x.maxUm} µm`).join(', ')}.` }));
+  B.push({ h1: '4. Results' }); B.push({ h2: `4.1 Statistics per ${CP.xName.toLowerCase() || 'slice'}` });
+  const others = layers.filter(q => q !== k);
+  B.push({ table: [['Slice', `${k} mean ± SD (µm)`, `${k} median`, `${k} P10 – P90`, `${k} max`, ...others.map(q => `${q} mean ± SD`)], ...S.map(s => { const d = s.d[k]; return [s.lab, d ? `${d.est ? '≈ ' : ''}${f2_(d.mean)} ± ${f2_(d.sd)}` : '', d ? f2_(d.p50) : '', d ? `${f2_(d.p10)} – ${f2_(d.p90)}` : '', d ? f2_(d.max) : '', ...others.map(q => s.d[q] ? `${s.d[q].est ? '≈ ' : ''}${f2_(s.d[q].mean)} ± ${f2_(s.d[q].sd)}` : '')]; })] });
+  B.push({ table: [['Statistic', ...S.map(s => s.lab)], ...[['mean', 'mean'], ['SD', 'sd'], ['median', 'p50'], ['P10', 'p10'], ['P90', 'p90'], ['max', 'max']].map(([n, f]) => [`${k} ${n} (µm)`, ...S.map(s => s.d[k] ? f2_(s.d[k][f]) : '')])] });
+  B.push({ h2: '4.2 Interfaces with detected boundaries' });
+  for (const s of S) F(s.band, `${s.lab}${isNaN(s.xv) ? '' : ` (${CP.xName.toLowerCase()} ${s.xv}${CP.xUnit ? ' ' + CP.xUnit : ''})`}: levelled interface with the traced boundaries and annotations.${s.r.slice.notes ? ' ' + s.r.slice.notes : ''}`);
+  for (const s of S) F(s.fc, `${s.lab}: same field in the false-colour check view.`);
+  B.push({ h2: `4.3 ${k} versus ${CP.xName.toLowerCase()}` });
+  F(figTrend(S, k, fits, xl), `Mean ${k} thickness (± 1 SD along the interface), median and P10–P90 band versus ${CP.xName.toLowerCase()}, with linear, √x and power-law fits.`);
+  if (fits.length) B.push({ table: [['Fit', 'Equation', 'R²'], ...fits.map(f => [f.name, f.eq, f.r2.toFixed(3)])] }); else B.push({ p: 'Fits need at least three slices with a value.', meta: true });
+  B.push({ h2: '4.4 Thickness distribution' });
+  F(figBox(S, k, CP.xName || 'Slice'), `Distribution of ${k} thickness along the interface for each slice (box: P25–P75, line: median, whiskers: P5–P95, diamond: mean).`);
+  others.forEach((q, i) => { B.push({ h2: `4.${5 + i} ${q}` }); F(figMean(S, q, xl, PAL[(i + 1) % PAL.length]), `Mean ${q} thickness (± 1 SD) versus ${CP.xName.toLowerCase()}.`); });
+  B.push({ h2: `4.${5 + others.length} Thickness profiles` });
+  F(figProfiles(S, layers), `${layers.join(', ')} thickness profiles along the interface, one value per pixel column.`);
+  B.push({ h1: '5. Discussion' }); B.push(CP.discussion ? { p: CP.discussion, you: true } : { p: 'To be written by the author (growth kinetics, morphology, barrier layer, uncertainty, comparison with literature).', you: true, empty: true });
+  B.push({ h1: '6. Conclusion' }); B.push(CP.conclusion ? { p: CP.conclusion, you: true } : { p: 'To be written by the author.', you: true, empty: true });
+  B.push({ h1: 'Annex – Data files' }); B.push({ p: 'series.csv: compiled values per slice. compilation.json: the slices and their context. Each slice is identified by the SHA-1 of its image file: reopen the image in IMC layer studio to see all its lines, corrections and annotations.' });
+  setState('Writing the report…', true);
+  const html = toHtml(CP.title, B), docx = await toDocx(CP.title, B), d = now, stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`, base = (CP.title.replace(/[^A-Za-z0-9_\- ]+/g, '').trim().replace(/ +/g, '_') || 'series') + '_' + stamp;
+  const sl2 = S.map(s => Object.assign({}, s.r, { results: { pxum: s.im.res.pxumOrig, rows: resultRows(s.im).map(x => ({ layer: x.name.replace(/\s+/g, ' '), mean: x.st[0], sd: x.st[1], median: x.st[2], p10: x.st[3], p90: x.st[4], estimate: x.est })) } }));
+  const csv = cpCsv(sl2), cfg = JSON.stringify({ app: 'IMC layer studio', kind: 'compilation', settings: CP, slices: S.map(s => ({ sha1: s.r.sha1, name: s.r.name, slice: s.r.slice })) }, null, 1);
+  if (LIB.dir && await dirOk(true)) { try { const dd = await (await LIB.dir.getDirectoryHandle('compilations', { create: true })).getDirectoryHandle(base, { create: true });
+    await writeFile(dd, base + '.docx', docx); await writeFile(dd, base + '.html', html); await writeFile(dd, 'series.csv', csv); await writeFile(dd, 'compilation.json', cfg); setState('Done'); toast(`Report saved in ${LIB.dirName}/compilations/${base}`); return; } catch (e) { toast('Folder not written: ' + (e.message || e)); } }
+  const z = new JSZip(); z.file(base + '.docx', docx); z.file(base + '.html', html); z.file('series.csv', csv); z.file('compilation.json', cfg); const blob = await z.generateAsync({ type: 'blob' }); setState('Done'); await saveFile(base + '_report.zip', blob);
+}
+$('cpList').addEventListener('change', e => { const f = e.target.dataset.f, row = e.target.closest('.cps'); if (!f || !row) return; cpSetSlice(row.dataset.s, { [f]: f === 'on' ? e.target.checked : e.target.value }); });
+for (const k of ['title', 'xName', 'xUnit', 'summary', 'discussion', 'conclusion']) $('cp_' + k).addEventListener('input', e => { CP[k] = e.target.value; saveCP(); if (k === 'xName' || k === 'xUnit') cpChart(); });
+$('cp_xName').addEventListener('change', () => renderCompile());
+$('cp_layer').onchange = e => { CP.layer = e.target.value; saveCP(); cpChart(); };
+$('cpAllOpen').onclick = async () => { for (const im of st.imgs) if (im.sha1) await cpSetSlice(im.sha1, { on: true }); renderCompile(); };
+$('cpGen').onclick = generateReport;
+$('cpCsv').onclick = () => { const sl = cpSlices(); if (!sl.length) { toast('Tick at least one image'); return; } saveFile('series.csv', new Blob([cpCsv(sl)], { type: 'text/csv' })); };
 
 // ------------------------------------------------------------------ start
 for (const [id, k] of [['vB', 'B'], ['vC', 'C'], ['vS', 'S']]) { $(id).value = st.view[k]; $(id).nextElementSibling.textContent = st.view[k]; }

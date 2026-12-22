@@ -4,9 +4,19 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
+## [0.4.0] - 2026-12-22
+
 ### Added
+- Compile tab: tick processed images, give each one a label, a value and its context, and build a series report in Word and HTML,
+  with statistics, trend and fits (linear, square root, power law), interfaces, distributions and profiles.
+  Your summary, discussion and conclusion go in it too.
+- Series CSV with every layer of every selected image.
 - Map of the app and its development, on the front page and the wiki.
 - Wiki page "How the code works", with a diagram of the source files.
+
+### Fixed
+- An image that was renamed and opened again uses its existing folder instead of starting a second one.
+- **Forget this image** also removes the copy of the image kept in the browser.
 
 ## [0.3.0] - 2026-12-22
 

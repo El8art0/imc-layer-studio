@@ -20,6 +20,7 @@ One folder per image
 In the Library tab, click "Choose main folder..." and choose exports\images.
 The app then writes each image, its saved work and its results into its own folder.
 This works in Chrome and Edge.
+Reports made in the Compile tab go to exports\images\compilations.
 
 Files you download, such as the series table, go to your Downloads folder:
 move them here afterwards.

@@ -10,7 +10,7 @@
 - **Thickness along the image**: the profile from left to right.
 - **≈** marks a layer that depends on a line you have not drawn yet.
 
-The **Series** table compares all the open images.
+The **Series** table compares all the open images. For a full report on a series, see [Compile a series](Compile-a-series).
 
 ## Files
 

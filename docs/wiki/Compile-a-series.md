@@ -1,0 +1,54 @@
+# Compile a series
+
+![Compile tab](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/compile.jpg)
+
+The **Compile** tab makes one report from several processed images, for example the same joint after 1, 2, 3, 4, 7 and 10 reflows.
+
+## Build a report
+
+1. Open the images of the series and check the lines of each one. Images already in the library can be used too.
+2. In **Compile**, type the report title, the series variable, such as "Number of reflows", and its unit if it has one.
+3. Under **Slices**, tick the images. **Tick all open images** selects them in one click.
+4. For each image, type a label such as "R10", its value such as 10, and its context: sample, condition, remarks.
+5. Choose the **Layer for the trend**. The chart shows the trend as you type.
+6. If you like, write your summary, discussion and conclusion. You can also write them later in Word.
+7. Click **Build the report**.
+
+To try it, open the six `reflow_…` samples with the **Reflow series** stack.
+
+## What the report contains
+
+![Pages of a report made from the reflow samples](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/report.jpg)
+
+- An automatic summary, then yours
+- The images, with their scale, corrections and context
+- The method and the layer stack
+- The thickness of each layer in each image
+- Each interface with its lines, and in false colour
+- The trend with three fits, the distribution and the profiles
+- Your discussion and conclusion
+
+The app only writes what it can calculate. The interpretation is yours: the boxes left empty are marked "to be written".
+
+## Where the files go
+
+With a [main folder](Library-and-saved-work), the report goes to `compilations/<title>_<date>/`. Without one, you get a zip. Both hold:
+
+| File | Contents |
+|---|---|
+| `….docx` | The report, to edit in Word |
+| `….html` | The same report, to read in a browser |
+| `series.csv` | The values of every layer and image |
+| `compilation.json` | The list of images and their context |
+
+**Series CSV** downloads only the table.
+
+> With a main folder, building again on the same day with the same title replaces the files. If you have edited the Word file, rename it first.
+
+## Reading the fits
+
+The app fits a straight line, a square root and a power law to the mean thicknesses, and gives R² for each. It needs at least three images with a value.
+
+- **A high R² does not prove a mechanism.** With a few points, the three fits are often close to each other.
+- **The error bars show the roughness of the layer** along the image, not the error of the measurement.
+- **One image per condition is a small sample.** Several images of each condition make the trend more reliable.
