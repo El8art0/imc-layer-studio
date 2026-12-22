@@ -1,0 +1,20 @@
+name: Idée / amélioration
+description: Une nouvelle fonction ou une amélioration
+labels: [enhancement]
+body:
+  - type: textarea
+    id: besoin
+    attributes:
+      label: Le besoin
+      description: Ce que tu veux pouvoir faire, et pourquoi.
+    validations:
+      required: true
+  - type: textarea
+    id: idee
+    attributes:
+      label: Piste de solution
+  - type: textarea
+    id: fini
+    attributes:
+      label: C'est fini quand…
+      description: Critères d'acceptation vérifiables.

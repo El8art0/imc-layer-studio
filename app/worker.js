@@ -1,0 +1,51 @@
+/* Detection worker: keeps the images and the last result of each, runs the detection and renders the map views. */
+importScripts('core.js');
+const store = {};
+function pack(r, isStack) {
+  if (isStack) return { kind: 'stack', W: r.W, H: r.H, f: 1, PX: r.PX, pxumOrig: r.PX, b: r.b, placeholder: r.placeholder, thick: r.thick, xUm: r.xUm, lineTh: r.lineTh };
+  return { kind: 'builtin', W: r.W, H: r.H, f: r.f, PX: r.PX, pxumOrig: r.pxumOrig, b: r.b, aged: r.aged, thick: r.thick, xUm: r.xUm, tCu: r.tCu, cer: r.cer, tNiB: r.tNiB, tIMC: r.tIMC,
+    tVoid: r.tVoid, tDark: r.tDark, voidFrac: r.voidFrac, darkFrac: r.darkFrac, cu3snContrast: r.cu3snContrast };
+}
+onmessage = e => {
+  const m = e.data, id = m.id;
+  try {
+    if (m.op === 'load') { store[m.key] = { src: { w: m.w, h: m.h, px: new Int32Array(m.buf) }, rot: 0, work: null, res: null, srcPx: {} }; postMessage({ id, ok: true }); return; }
+    const s = store[m.key]; if (!s) throw new Error('Image not loaded');
+    if (m.op === 'drop') { delete store[m.key]; postMessage({ id, ok: true }); return; }
+    if (m.op === 'analyse') {
+      let workOut = null;
+      if (!s.work || s.rot !== m.rot) { s.work = IMC.rotateCrop(s.src, m.rot); s.rot = m.rot; const c = Int32Array.from(s.work.px); workOut = { w: s.work.w, h: s.work.h, buf: c.buffer }; }
+      else if (m.wantWork) { const c = Int32Array.from(s.work.px); workOut = { w: s.work.w, h: s.work.h, buf: c.buffer }; }
+      let px = m.pxTyped > 0 ? m.pxTyped : (s.srcPx[m.barUm] ?? (s.srcPx[m.barUm] = IMC.scaleBar(s.src, m.barUm)));
+      if (!(px > 0)) throw new Error('Scale bar not found: type the px/µm value in Set up.');
+      let r, isStack = !!m.stack;
+      if (isStack) r = IMC.analyseStack(s.work, m.stack, px, m.removeGreen, m.corr);
+      else { const p = Object.assign(IMC.defaultParams(), m.params, { pxum: px }); r = IMC.analyse(s.work, p, m.corr); }
+      r.isStack = isStack; s.res = r;
+      const out = pack(r, isStack), tr = workOut ? [workOut.buf] : [];
+      postMessage({ id, ok: true, res: out, work: workOut }, tr); return;
+    }
+    if (m.op === 'render') {
+      const r = s.res; if (!r) throw new Error('No result'); let img;
+      if (r.isStack) {
+        if (m.view === 'phase') img = IMC.phaseMapStack(r);
+        else if (m.view === 'edges') img = IMC.greyWindow(r.grey, r.W, r.H, m.lo, m.hi, m.bands, m.sigma);
+        else img = IMC.greyWindow(r.grey, r.W, r.H, pct(r.grey, 0.02), pct(r.grey, 0.98), false, 1);
+      } else {
+        if (m.view === 'phase') img = IMC.phaseMap(r);
+        else if (m.view === 'edges') img = IMC.traceColour(r, m.lo, m.hi, m.bands, m.sigma / r.f);
+        else img = IMC.falseColour(r, m.fc[0], m.fc[1], m.fc[2], m.fc[3]);
+      }
+      const c = Int32Array.from(img.px); postMessage({ id, ok: true, w: img.w, h: img.h, buf: c.buffer }, [c.buffer]); return;
+    }
+    if (m.op === 'window') { const r = s.res; postMessage({ id, ok: true, win: r.isStack ? IMC.windowAround(r, m.k) : IMC.traceWindow(r, m.which) }); return; }
+    if (m.op === 'labels') {
+      const r = s.res, w = s.work.w, h = s.work.h; let lab;
+      if (r.isStack) { lab = new Uint8Array(w * h); for (let x = 0; x < w; x++) for (let y = 0; y < h; y++) { let c = 0; while (c < r.b.length && y >= r.b[c][x]) c++; lab[y * w + x] = c; } }
+      else lab = IMC.labelMap(r, w, h);
+      postMessage({ id, ok: true, w, h, buf: lab.buffer }, [lab.buffer]); return;
+    }
+    throw new Error('Unknown op ' + m.op);
+  } catch (err) { postMessage({ id, ok: false, error: String(err && err.message || err) }); }
+};
+function pct(v, q) { const s = new Float32Array(Math.ceil(v.length / 100)); for (let i = 0, j = 0; i < v.length && j < s.length; i += 100, j++) s[j] = v[i]; s.sort(); return s[Math.floor(q * (s.length - 1))]; }

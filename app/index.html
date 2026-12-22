@@ -1,0 +1,289 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>IMC layer studio</title>
+<meta name="claude:search" content="A browser tool that measures intermetallic and metal layer thicknesses on optical cross-section micrographs, such as Ni, IMC, Cu6Sn5 and Cu3Sn on copper. You open micrographs, the layer lines are detected, you correct them by drawing, and you read and export the thickness statistics. It looks like a compact image-analysis workstation with a dark image stage, coloured boundary lines and a results sidebar; similar to an ImageJ or Fiji plugin panel.">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0e0e0e);--panel:light-dark(#ffffff,#151515);--soft:light-dark(#f2f2f0,#1d1d1d);--line:light-dark(#dcdcd8,#2e2e2e);
+--ink:light-dark(#111111,#ededed);--mute:light-dark(#5d6168,#a2a6ad);--acc:#c8542a;--acc2:light-dark(#a8411d,#e07a4f);--stage:#1b1c1f;--warn:light-dark(#b04000,#ff9a5c);--ok:light-dark(#137a3a,#55c486)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html,body{height:100%}
+body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;overflow:hidden}
+button,select,input{font:inherit;color:inherit}
+button{min-height:36px;padding:6px 12px;border:1px solid var(--line);background:var(--panel);border-radius:8px;cursor:pointer}
+button:hover{border-color:var(--ink)}button:focus-visible,select:focus-visible,input:focus-visible,summary:focus-visible{outline:2px solid var(--acc);outline-offset:2px}
+button.pri{background:var(--acc);border-color:var(--acc);color:#fff;font-weight:700}button.pri:hover{background:var(--acc2);border-color:var(--acc2)}
+button:disabled{opacity:.45;cursor:default}
+select,input[type=number],input[type=text]{min-height:36px;padding:5px 8px;border:1px solid var(--line);border-radius:8px;background:var(--panel);font-size:16px}
+input[type=range]{width:100%;accent-color:var(--acc)}input[type=checkbox],input[type=radio]{accent-color:var(--acc);width:17px;height:17px}
+#app{display:grid;grid-template-columns:200px minmax(0,1fr) 390px;grid-template-rows:56px minmax(0,1fr);height:100%}
+header{grid-column:1/-1;display:flex;align-items:center;gap:14px;padding:0 16px;border-bottom:3px solid var(--ink)}
+header h1{font-size:22px;font-weight:800;font-stretch:112%;margin:0;letter-spacing:-.01em;white-space:nowrap}
+header h1 b{color:var(--acc)}
+header .grow{flex:1}
+#series{border-right:1px solid var(--line);overflow:auto;padding:10px;display:flex;flex-direction:column;gap:8px}
+#series h2,.side h2{font-size:13px;font-weight:700;color:var(--mute);margin:4px 0}
+.thumb{width:100%;display:grid;grid-template-columns:56px minmax(0,1fr);gap:8px;align-items:center;padding:6px;border:1px solid var(--line);border-radius:10px;background:var(--panel);text-align:left;min-height:56px}
+.thumb.on{border-color:var(--acc);box-shadow:inset 3px 0 0 var(--acc)}
+.thumb canvas{width:56px;height:42px;border-radius:6px;background:var(--stage);object-fit:cover}
+.thumb .n{font-size:13px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.thumb .s{font-size:12px;color:var(--mute)}
+#drop{border:2px dashed var(--line);border-radius:12px;padding:14px;text-align:center;color:var(--mute);font-size:13px}
+#center{display:grid;grid-template-rows:auto minmax(0,1fr) auto;background:var(--stage);color:#eee}
+#tools{display:flex;flex-wrap:wrap;gap:6px;padding:8px 10px;background:#111214;align-items:center}
+#tools button,#tools select{background:#24262a;border-color:#34373c;color:#eee;min-height:34px}
+#tools button.on{background:var(--acc);border-color:var(--acc);color:#fff}
+.seg{display:inline-flex}.seg button{border-radius:0;margin-left:-1px}.seg button:first-child{border-radius:8px 0 0 8px}.seg button:last-child{border-radius:0 8px 8px 0}
+#stage{position:relative;overflow:hidden;touch-action:none}
+#stage canvas{position:absolute;inset:0;width:100%;height:100%}
+#stage.pan{cursor:grab}#stage.draw{cursor:crosshair}
+#empty{position:absolute;inset:0;display:grid;place-items:center;text-align:center;padding:24px;color:#c9c9c9}
+#empty .big{font-size:clamp(28px,3.4vw,46px);font-weight:800;font-stretch:112%;line-height:1.05;color:#fff;margin:0 0 10px}
+#empty svg{max-width:420px;width:100%;margin:10px auto 16px;display:block}
+#status{display:flex;gap:14px;padding:6px 12px;font-size:13px;background:#111214;color:#b9bcc2;flex-wrap:wrap}
+#status .busy{color:#ffb38f}
+#hint{position:absolute;left:12px;bottom:12px;background:rgba(10,10,12,.82);color:#fff;padding:8px 12px;border-radius:8px;font-size:13px;max-width:min(560px,80%);display:none}
+.side{border-left:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column;min-height:0}
+.side>#res,.side>.tabs{flex:none}.side>.tab.on{flex:1 1 0;min-height:0;overflow:auto}
+#res{padding:12px 14px;border-bottom:1px solid var(--line)}
+#res .head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
+#res .img{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#res .meta{font-size:13px;color:var(--mute)}
+table{border-collapse:collapse;width:100%}
+#rt td,#rt th{padding:5px 4px;border-bottom:1px solid var(--line);font-size:14px;text-align:right;white-space:nowrap}
+#rt th{font-size:12px;color:var(--mute);font-weight:600}
+#rt td:first-child,#rt th:first-child{text-align:left;white-space:normal}
+.sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px;border:1px solid rgba(0,0,0,.25)}
+.big1{font-size:15px;font-weight:700}
+.est{color:var(--warn)}
+nav.tabs{display:flex;border-bottom:1px solid var(--line);position:sticky;top:0;background:var(--panel);z-index:2}
+nav.tabs button{flex:1;border:0;border-radius:0;border-bottom:3px solid transparent;min-height:44px;background:transparent;font-weight:600}
+nav.tabs button.on{border-bottom-color:var(--acc);color:var(--acc2)}
+.tab{display:none;padding:10px 14px 24px}.tab.on{display:block}
+section{padding:10px 0;border-bottom:1px solid var(--line)}section:last-child{border-bottom:0}
+section h3{font-size:14px;margin:0 0 8px;font-weight:700}
+.row{display:flex;gap:6px;flex-wrap:wrap;align-items:center;margin:6px 0}
+.grid2{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:4px 10px}
+.sl{display:grid;grid-template-columns:minmax(0,9.5em) minmax(0,1fr) 3.4em;gap:8px;align-items:center;font-size:13px;margin:2px 0}
+.sl output{text-align:right;font-variant-numeric:tabular-nums}
+.hint{font-size:13px;color:var(--mute);margin:4px 0}
+label.ck{display:flex;gap:7px;align-items:center;font-size:14px;min-height:30px}
+details summary{cursor:pointer;color:var(--acc2);font-weight:600;font-size:14px;padding:6px 0;list-style:none}
+details summary::before{content:"▸ ";}details[open] summary::before{content:"▾ "}
+.lines label{display:flex;gap:7px;align-items:center;font-size:14px;min-height:32px}
+.dot{width:12px;height:12px;border-radius:50%;flex:none;border:1px solid rgba(0,0,0,.3)}
+.byhand{color:var(--warn);font-size:12px}
+#corrList{font-size:13px;color:var(--mute);margin:4px 0;padding-left:18px}
+.bars .b{display:grid;grid-template-columns:minmax(0,7em) minmax(0,1fr) 6.2em;gap:8px;align-items:center;font-size:13px;margin:5px 0}
+.bars .tr{position:relative;height:14px;background:var(--soft);border-radius:4px}
+.bars .rg{position:absolute;top:2px;bottom:2px;border-radius:3px;opacity:.85}
+.bars .md{position:absolute;top:-2px;bottom:-2px;width:2px;background:var(--ink)}
+svg text{fill:var(--mute);font-size:11px}
+#prof{width:100%;height:190px;display:block}
+.modal{position:fixed;inset:0;background:rgba(0,0,0,.5);display:none;place-items:center;z-index:20;padding:16px}
+.modal.on{display:grid}
+.modal .box{background:var(--panel);color:var(--ink);border-radius:14px;max-width:980px;width:100%;max-height:92vh;overflow:auto;padding:18px 20px;border-top:6px solid var(--acc)}
+.modal h2{margin:0 0 10px;font-size:24px;font-stretch:112%;font-weight:800}
+.ed td,.ed th{padding:4px;border-bottom:1px solid var(--line);font-size:13px;text-align:left;vertical-align:middle}
+.ed th{color:var(--mute);font-weight:600}
+.ed input[type=text]{width:100%}.ed input[type=number]{width:6.5em}.ed select{width:100%}
+.ed tr.sel{background:var(--soft)}
+.scroll{overflow-x:auto}
+#toast{position:fixed;left:50%;bottom:18px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;display:none;z-index:30;max-width:90vw}
+#seriesTable td,#seriesTable th{padding:4px 6px;border-bottom:1px solid var(--line);font-size:13px;text-align:right;white-space:nowrap}
+#seriesTable td:first-child,#seriesTable th:first-child{text-align:left}
+@media(max-width:1100px){#app{grid-template-columns:170px minmax(0,1fr) 340px}}
+@media(max-width:860px){body{overflow:auto}#app{display:block;height:auto}header{height:auto;padding:10px 14px;flex-wrap:wrap}#series{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line)}.thumb{min-width:190px}#center{height:72vh}.side{border-left:0;overflow:visible}.side>.tab.on{overflow:visible}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div id="app">
+<header>
+  <h1>IMC layer <b>studio</b></h1>
+  <span class="hint" id="privacy">Images stay in this browser; nothing is uploaded.</span>
+  <span class="grow"></span>
+  <button class="pri" id="openBtn">Open micrographs</button>
+  <input type="file" id="fileIn" accept="image/*" multiple hidden>
+  <button id="helpBtn">Help</button>
+</header>
+
+<aside id="series">
+  <h2>Images</h2>
+  <div id="thumbs"></div>
+  <div id="drop">Drop micrographs here<br>(PNG, JPG, TIFF from the browser)</div>
+</aside>
+
+<main id="center">
+  <div id="tools">
+    <div class="seg" id="viewSeg">
+      <button data-v="image" class="on">Image</button><button data-v="phase">Phases</button><button data-v="false">False col.</button><button data-v="blend">Blend</button><button data-v="edges">Edges</button>
+    </div>
+    <div class="seg" id="toolSeg">
+      <button data-t="pan" class="on" title="Drag to move, wheel to zoom">Move</button><button data-t="poly" title="Click points, double-click to finish">Draw line</button><button data-t="free" title="Drag to draw">Freehand</button><button data-t="measure" title="Drag a straight line across a layer">Measure</button>
+    </div>
+    <button id="fitBtn">Fit</button><button id="oneBtn">1:1</button>
+  </div>
+  <div id="stage" class="pan">
+    <canvas id="base"></canvas><canvas id="ov"></canvas>
+    <div id="empty"><div>
+      <p class="big">Open a cross-section to measure its layers</p>
+      <svg viewBox="0 0 420 150" aria-label="Layer stack">
+        <rect x="0" y="0" width="420" height="34" fill="#2a1f2e"/>
+        <path d="M0 34 H420 V52 C380 56 330 49 290 53 S200 50 150 54 S60 49 0 53Z" fill="#3aa9e8"/>
+        <path d="M0 53 C60 49 150 54 150 54 S200 50 290 53 S380 56 420 52 V62 C360 66 300 58 240 63 S120 60 0 64Z" fill="#b14ad6"/>
+        <path d="M0 64 C120 60 240 63 240 63 S360 66 420 62 V104 C380 96 350 112 300 100 S230 92 190 104 S110 96 70 106 S20 98 0 104Z" fill="#d8d8d8"/>
+        <path d="M0 104 C20 98 70 106 70 106 S150 96 190 104 S260 92 300 100 S380 96 420 104 V122 C330 126 250 119 160 124 S40 120 0 123Z" fill="#f0c419"/>
+        <path d="M0 123 C40 120 160 124 160 124 S330 126 420 122 V132 H0Z" fill="#2c9a4a"/>
+        <rect x="0" y="132" width="420" height="18" fill="#a85a2a"/>
+        <g stroke="#fff" stroke-width="1.2" fill="none" opacity=".9"><path d="M0 104 C20 98 70 106 70 106 S150 96 190 104 S260 92 300 100 S380 96 420 104"/></g>
+      </svg>
+      <button class="pri" id="openBtn2">Open micrographs</button>
+      <p class="hint" style="color:#aaa">Or drop them anywhere. Several images make a series.</p>
+    </div></div>
+    <div id="hint"></div>
+  </div>
+  <div id="status"><span id="stZoom">–</span><span id="stPos">–</span><span id="stState">Ready</span></div>
+</main>
+
+<aside class="side">
+  <div id="res">
+    <div class="head"><span class="img" id="resName">No image yet</span><span class="meta" id="resStack"></span></div>
+    <div class="meta" id="resMeta">Open a micrograph to start.</div>
+    <table id="rt"><thead><tr><th>Layer</th><th>Mean ± SD (µm)</th><th>Median</th></tr></thead><tbody></tbody></table>
+  </div>
+  <nav class="tabs" id="tabs"><button data-tab="setup" class="on">1 Set up</button><button data-tab="view">2 View</button><button data-tab="fix">3 Fix lines</button><button data-tab="save">4 Results</button></nav>
+
+  <div class="tab on" id="tab-setup">
+    <section>
+      <h3>Layer stack</h3>
+      <select id="stackSel" style="width:100%"></select>
+      <div class="row"><button id="stNew">New…</button><button id="stEdit">Edit…</button><button id="stDup">Duplicate</button><button id="stDel">Delete</button><button id="stImp">Import file…</button></div>
+      <input type="file" id="stackIn" accept=".imcstack,.txt" hidden>
+      <div class="hint" id="stackInfo"></div>
+    </section>
+    <section>
+      <h3>Scale</h3>
+      <div id="scaleInfo" class="big1">–</div>
+      <div class="grid2" style="margin-top:6px">
+        <label class="hint">Scale bar (µm)<br><input type="number" id="barUm" value="7.5" step="0.1" min="0.1" style="width:100%"></label>
+        <label class="hint">Or type px/µm<br><input type="number" id="pxTyped" step="0.01" min="0" placeholder="read from bar" style="width:100%"></label>
+      </div>
+    </section>
+    <section id="sampleSec">
+      <h3>Sample type</h3>
+      <select id="mode" style="width:100%"><option value="0">Detect automatically</option><option value="1">As-made (T0): one Cu-Sn layer</option><option value="2">Aged: Cu3Sn + Cu6Sn5</option></select>
+      <p class="hint">Aged samples show a dark Cu3Sn band on the copper; they get the extra green line.</p>
+    </section>
+    <section>
+      <h3>Level the image</h3>
+      <div class="row"><button class="pri" id="autoLevel">Level automatically</button><button id="resetRot">Reset</button></div>
+      <div class="sl"><span>Fine turn</span><input type="range" id="rot" min="-5" max="5" step="0.01" value="0"><output id="rotOut">0.00°</output></div>
+      <p class="hint">Turning crops the black corners away; the scale stays the one read on the original bar.</p>
+    </section>
+    <section id="advSec">
+      <details><summary>Advanced detection settings</summary><div id="adv"></div>
+        <div class="row"><button id="advReset">Reset to defaults</button></div></details>
+    </section>
+    <section>
+      <label class="ck"><input type="checkbox" id="removeGreen" checked> Remove the green overlay (scale bar, labels, markers)</label>
+      <label class="ck" id="normRow"><input type="checkbox" id="normalise" checked> Normalise levels to the reference field (sample-3 detector)</label>
+      <div class="row"><button id="runAll">Detect on every open image</button></div>
+    </section>
+  </div>
+
+  <div class="tab" id="tab-view">
+    <section><h3>Lines</h3><div class="grid2 lines" id="showLines"></div>
+      <div class="sl"><span>Line width</span><input type="range" id="lineW" min="0" max="6" step="0.5" value="1"><output id="lineWOut">1</output></div>
+      <label class="ck"><input type="checkbox" id="nums" checked> Layer numbers</label></section>
+    <section><h3>Brightness and colour (view only)</h3>
+      <div class="sl"><span>Brightness</span><input type="range" id="vB" min="40" max="200" value="100"><output>100</output></div>
+      <div class="sl"><span>Contrast</span><input type="range" id="vC" min="40" max="300" value="100"><output>100</output></div>
+      <div class="sl"><span>Saturation</span><input type="range" id="vS" min="0" max="300" value="100"><output>100</output></div>
+      <div class="row"><button id="vReset">Reset view</button></div></section>
+    <section id="fcSec"><details><summary>False colour ranges</summary>
+      <div class="sl"><span>Ni side low</span><input type="range" id="fc0" min="100" max="220" value="150"><output>150</output></div>
+      <div class="sl"><span>Ni side high</span><input type="range" id="fc1" min="100" max="240" value="178"><output>178</output></div>
+      <div class="sl"><span>Alloy/IMC low</span><input type="range" id="fc2" min="100" max="240" value="176"><output>176</output></div>
+      <div class="sl"><span>Alloy/IMC high</span><input type="range" id="fc3" min="120" max="255" value="212"><output>212</output></div></details></section>
+  </div>
+
+  <div class="tab" id="tab-fix">
+    <section><h3>Which line?</h3><div class="grid2 lines" id="pickLines"></div></section>
+    <section><h3>Correct it</h3>
+      <p class="hint">Choose <b>Draw line</b> (click points, double-click to finish) or <b>Freehand</b> in the toolbar, draw over the line, then:</p>
+      <div class="row"><button class="pri" id="snapBtn" disabled>Snap to the edge</button><button id="asDrawnBtn" disabled>Use my line as drawn</button><button id="cancelDraw" disabled>Cancel</button></div>
+      <div class="row"><button id="undoBtn">Undo</button><button id="clearBtn">Clear all</button><span class="hint" id="corrCount">No corrections</span></div>
+      <ol id="corrList"></ol>
+      <p class="hint">Snap moves your line to the nearest edge within ±0.4 µm, so a rough trace is enough.</p></section>
+    <section><h3>Hard to see the edge?</h3>
+      <div class="row" id="presets"></div>
+      <div class="hint" id="edgeInfo">Colours a narrow grey window so faint edges stand out, and selects the matching line.</div>
+      <details><summary>Adjust the colour window</summary>
+        <div class="sl"><span>Window low</span><input type="range" id="eLo" min="0" max="255" step="0.5" value="140"><output>140</output></div>
+        <div class="sl"><span>Window high</span><input type="range" id="eHi" min="0" max="255" step="0.5" value="152"><output>152</output></div>
+        <div class="sl"><span>Smoothing (px)</span><input type="range" id="eSig" min="0" max="6" step="0.1" value="2"><output>2</output></div>
+        <label class="ck"><input type="checkbox" id="eBands"> 8 hard colour bands</label></details></section>
+    <section><h3>Measure and spot check</h3>
+      <p class="hint">Choose <b>Measure</b> and drag across a layer: the panel compares your length with the automatic thickness at that place.</p>
+      <table id="meas"><tbody></tbody></table><div class="row"><button id="measClear">Clear measurements</button></div></section>
+    <section><details><summary>Import a U-Net class map</summary>
+      <p class="hint">A PNG or TIFF of classes (0 = top layer, 1, 2 … from top to bottom), same size as the image, e.g. the DeepImageJ output. Each line becomes a correction.</p>
+      <label class="ck"><input type="checkbox" id="cmSnap"> Snap each imported line to the edge</label>
+      <div class="row"><button id="cmBtn">Choose class map…</button></div><input type="file" id="cmIn" accept="image/*" hidden></details></section>
+  </div>
+
+  <div class="tab" id="tab-save">
+    <section><h3>Thickness along the image</h3><svg id="prof"></svg></section>
+    <section><h3>Spread (P10 – P90, median line)</h3><div class="bars" id="bars"></div></section>
+    <section><h3>Save</h3>
+      <div class="row"><button class="pri" id="saveAll">Save everything (zip)</button><button id="saveCsv">Thickness CSV</button><button id="savePng">Image with lines</button></div>
+      <div class="row"><button id="copyRes">Copy results</button><button id="saveStack">Stack file</button><button id="saveSet">Settings</button><button id="loadSet">Load settings…</button></div>
+      <input type="file" id="setIn" accept=".json" hidden>
+      <p class="hint" id="dlNote"></p></section>
+    <section><h3>Series</h3>
+      <div class="scroll"><table id="seriesTable"><thead></thead><tbody></tbody></table></div>
+      <div class="row"><button id="seriesCsv">Series CSV</button><button id="seriesCopy">Copy series</button></div></section>
+    <section><h3>U-Net training data</h3>
+      <label class="ck"><input type="checkbox" id="reviewed"> I checked every line on this image (reviewed)</label>
+      <div class="grid2"><label class="hint">Condition<br><input type="text" id="cond" placeholder="e.g. aged 150 d 125 °C"></label><span></span></div>
+      <div class="row"><button id="trainBtn">Training data (zip)</button></div>
+      <p class="hint">Same folder layout as the Fiji panel: unzip into your training folder.</p></section>
+  </div>
+</aside>
+</div>
+
+<div class="modal" id="edModal"><div class="box" role="dialog" aria-modal="true" aria-labelledby="edTitle">
+  <h2 id="edTitle">Layer stack</h2>
+  <div class="grid2"><label class="hint">Name<br><input type="text" id="edName" style="width:100%"></label><label class="hint">Description<br><input type="text" id="edDesc" style="width:100%"></label></div>
+  <h3 style="margin:14px 0 6px">1 · Layers, from the top of the image to the bottom</h3>
+  <div class="scroll"><table class="ed" id="edLayers"><thead><tr><th>#</th><th>Layer</th><th>Colour</th><th>Min µm</th><th>Max µm</th></tr></thead><tbody></tbody></table></div>
+  <div class="row"><button id="edAdd">Add layer below</button><button id="edRem">Remove layer</button><button id="edUp">Move up</button><button id="edDown">Move down</button></div>
+  <h3 style="margin:14px 0 6px">2 · How each line between two layers is found</h3>
+  <div class="scroll"><table class="ed" id="edLines"><thead><tr><th>Line</th><th>Method</th><th>Smooth</th><th>Rough</th><th>Keep even</th><th>Start here</th></tr></thead><tbody></tbody></table></div>
+  <p class="hint" id="edHelp"></p>
+  <p class="hint">The "Start here" line is searched in the whole image (pick the clearest, e.g. the copper). The others are found one after the other, inside the min–max thickness of the layer between them and the line already found. "Trace by hand" lines are dashed placeholders until you draw them; their layers show ≈. Smooth: higher = flatter. Rough: allows steep steps (scallops). Keep even: pulls the line to the layer's typical thickness (0 = off).</p>
+  <p class="hint est" id="edErr"></p>
+  <div class="row" style="justify-content:flex-end"><button id="edExport">Export file</button><button id="edCancel">Cancel</button><button class="pri" id="edSave">Save stack</button></div>
+</div></div>
+
+<div class="modal" id="helpModal"><div class="box" role="dialog" aria-modal="true" aria-labelledby="hTitle">
+  <h2 id="hTitle">How it works</h2>
+  <p><b>Open</b> one or more RGB micrographs (ceramic or solder at the top, copper at the bottom). The scale is read from the green T-shaped bar; type px/µm if there is none. Detection starts at once and runs in your browser; the images are never uploaded.</p>
+  <p><b>1 Set up</b> · choose the layer stack, check the scale, and click <i>Level automatically</i> if the layers are tilted.<br><b>2 View</b> · Image, Phases, False colour, Blend or Edges in the dark toolbar; which lines are shown; brightness (view only).<br><b>3 Fix lines</b> · pick a line, draw over it (Draw line or Freehand), then <i>Snap to the edge</i> or <i>Use my line as drawn</i>. <i>Measure</i> compares a hand measurement with the automatic thickness.<br><b>4 Results</b> · profile, spread, series table across all open images, and exports (zip, CSV, PNG, training data).</p>
+  <p><b>Layer stacks</b> · the sample-3 stack uses the tuned detector of the Fiji panel and gives the same numbers. Other stacks use general methods per line (copper colour, change of grey, sharp edge, thin dark line, colour edge, grey range of the layer already found) or <i>Trace by hand</i>. Stacks are kept for you on claude.ai when available, otherwise in this browser; export them as .imcstack files, the same format as the Fiji panel.</p>
+  <p><b>Mouse</b> · wheel to zoom, drag to move (or hold Space), Esc cancels a drawing, Enter finishes it.</p>
+  <div class="row" style="justify-content:flex-end"><button class="pri" id="helpClose">Close</button></div>
+</div></div>
+<div id="toast"></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>
+<script src="core.js"></script>
+<script src="app.js"></script>
+</body>
+</html>

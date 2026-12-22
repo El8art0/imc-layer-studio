@@ -1,2 +1,53 @@
 # imc-layer-studio
-Mesure des couches intermétalliques (IMC) sur micrographies, dans le navigateur
+
+Mesure des couches intermétalliques (IMC) et métalliques sur des micrographies de coupes : Ni, IMC, Cu₆Sn₅, Cu₃Sn…
+On ouvre les images, les lignes entre couches sont détectées, on les corrige à la main si besoin,
+puis on lit et on exporte les épaisseurs.
+
+Tout le calcul se fait dans le navigateur : **les images ne quittent pas le PC**. Ni Fiji ni Java ne sont nécessaires.
+
+## Utilisation
+
+**Hors ligne** : télécharger [`dist/IMC_layer_studio_offline.html`](dist/IMC_layer_studio_offline.html)
+(bouton « Download raw file »), puis double-cliquer dessus. Il s'ouvre dans Chrome ou Edge, sans internet.
+
+**En ligne** : [page IMC layer studio](https://claude.ai/artifact/9cXMZ23EzmyyqsxzTWCZce) sur claude.ai,
+réservée aux personnes avec qui elle est partagée.
+
+| Étape | Ce qu'on y fait |
+|---|---|
+| **1 Set up** | Choisir la pile de couches, vérifier l'échelle (lue sur la barre verte en T, ou px/µm saisis), redresser l'image. |
+| **2 View** | Image, phases, fausses couleurs, mélange ou contours ; lignes affichées ; luminosité (affichage seulement). |
+| **3 Fix lines** | Dessiner par-dessus une ligne, puis l'accrocher au contour ou la garder telle quelle ; mesure manuelle de contrôle. |
+| **4 Results** | Profil, dispersion, tableau de série, exports (zip, CSV, PNG, données d'entraînement). |
+
+Les piles de couches s'exportent en fichiers `.imcstack`, au même format que le panneau Fiji.
+
+**Échelle** : toutes les épaisseurs en dépendent. Pour comparer avec un rapport, saisir le même px/µm que lui.
+
+## Contenu
+
+| Dossier | Rôle |
+|---|---|
+| `app/` | L'application : `index.html`, `app.js` (interface), `core.js` (détection), `worker.js` (calcul en arrière-plan). |
+| `dist/` | Version hors ligne en un seul fichier, **générée** : ne pas la modifier à la main. |
+| `scripts/` | `build-offline.mjs`, qui génère `dist/`. |
+| `tests/` | Tests de la détection sur des micrographies de synthèse. |
+| `vendor/` | JSZip 3.10.1, intégré à la version hors ligne. |
+| `docs/adr/` | Décisions d'architecture. |
+
+Les micrographies, mesures et rapports réels **ne sont pas dans ce dépôt** et ne doivent pas y être ajoutés.
+
+## Développement
+
+Node 22 ou plus récent, aucune dépendance à installer.
+
+```bash
+npm test         # tests de la détection
+npm run build    # régénère dist/ après toute modification de app/
+npm run check    # syntaxe, et dist/ à jour
+```
+
+Pour essayer une modification, lancer `npm run build` puis ouvrir le fichier de `dist/`.
+
+Voir [CONTRIBUTING.md](CONTRIBUTING.md), [ROADMAP.md](ROADMAP.md) et [CHANGELOG.md](CHANGELOG.md).

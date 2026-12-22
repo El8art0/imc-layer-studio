@@ -1,0 +1,14 @@
+node_modules/
+.DS_Store
+Thumbs.db
+
+# Données de travail : jamais dans le dépôt
+samples/
+*.png
+*.jpg
+*.jpeg
+*.tif
+*.tiff
+*.csv
+*.docx
+*.zip

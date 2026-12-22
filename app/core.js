@@ -1,0 +1,545 @@
+/* IMC layer detection, JavaScript port of the Fiji IMC Layer Panel 1.7 (IMCCore + StackEngine + StackConfig).
+ * Images are {w, h, px} with px an Int32Array of 0xRRGGBB values. Runs in a Web Worker or in Node. */
+(function (root) {
+'use strict';
+const BIG = 1e12;
+
+// ------------------------------------------------------------------ small helpers
+const clamp01 = t => t < 0 ? 0 : (t > 1 ? 1 : t);
+const clampI = (v, lo, hi) => v < lo ? lo : (v > hi ? hi : v);
+const jround = v => Math.floor(v + 0.5);            // Java Math.round
+const trunc = v => (v < 0 ? Math.ceil(v) : Math.floor(v));
+function median(v) { const s = Float64Array.from(v); s.sort(); return s[s.length >> 1]; }
+function mean(v) { let s = 0; for (const a of v) s += a; return s / v.length; }
+function mad(v) { const m = median(v); return 1.4826 * median(Array.from(v, a => Math.abs(a - m))); }
+function stats(v) { // mean, sd, median, p10, p90, min, max
+  const s = Float64Array.from(v); s.sort(); const n = s.length; if (!n) return [NaN, NaN, NaN, NaN, NaN, NaN, NaN];
+  let m = 0; for (const a of v) m += a; m /= n; let q = 0; for (const a of v) q += (a - m) * (a - m);
+  return [m, Math.sqrt(q / n), s[n >> 1], s[trunc(0.1 * n)], s[Math.min(n - 1, trunc(0.9 * n))], s[0], s[n - 1]];
+}
+function medFilt(v, k) { const n = v.length, h = k >> 1, o = new Int32Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.max(0, i - h), b = Math.min(n - 1, i + h); const s = Array.prototype.slice.call(v, a, b + 1).sort((p, q) => p - q); o[i] = s[s.length >> 1]; } return o; }
+function medFiltD(v, k) { const n = v.length, h = k >> 1, o = new Float64Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.max(0, i - h), b = Math.min(n - 1, i + h); const s = Float64Array.from(v.subarray ? v.subarray(a, b + 1) : v.slice(a, b + 1)); s.sort(); o[i] = s[s.length >> 1]; } return o; }
+function boxMean(v, k) { const n = v.length, h = k >> 1, o = new Int32Array(n);
+  for (let i = 0; i < n; i++) { const a = Math.max(0, i - h), b = Math.min(n - 1, i + h); let s = 0; for (let j = a; j <= b; j++) s += v[j]; o[i] = jround(s / (b - a + 1)); } return o; }
+function otsu(v) {
+  if (!v.length) return 0; let mn = Infinity, mx = -Infinity; for (const a of v) { if (a < mn) mn = a; if (a > mx) mx = a; }
+  const nb = 256, wb = (mx - mn) / nb; if (wb === 0) return mn; const hs = new Float64Array(nb);
+  for (const a of v) hs[Math.min(nb - 1, trunc((a - mn) / wb))]++;
+  const tot = v.length; let sum = 0; for (let i = 0; i < nb; i++) sum += i * hs[i];
+  let sB = 0, wB = 0, best = -1, bi = 0;
+  for (let i = 0; i < nb; i++) { wB += hs[i]; if (wB === 0) continue; const wF = tot - wB; if (wF === 0) break;
+    sB += i * hs[i]; const mB = sB / wB, mF = (sum - sB) / wF, bc = wB * wF * (mB - mF) * (mB - mF); if (bc > best) { best = bc; bi = i; } }
+  return mn + (bi + 1) * wb;
+}
+function otsu3(v) {
+  if (!v.length) return [80, 170]; let mn = Infinity, mx = -Infinity; for (const a of v) { if (a < mn) mn = a; if (a > mx) mx = a; }
+  const nb = 128, wb = (mx - mn) / nb; const hs = new Float64Array(nb); for (const a of v) hs[Math.min(nb - 1, trunc((a - mn) / wb))]++;
+  const P = new Float64Array(nb + 1), S = new Float64Array(nb + 1); for (let i = 0; i < nb; i++) { P[i + 1] = P[i] + hs[i]; S[i + 1] = S[i] + i * hs[i]; }
+  let best = -1, t1 = 0, t2 = 0;
+  for (let a = 1; a < nb - 1; a++) for (let b = a + 1; b < nb; b++) { let bc = 0, w;
+    w = P[a]; if (w > 0) bc += S[a] * S[a] / w; w = P[b] - P[a]; if (w > 0) bc += (S[b] - S[a]) ** 2 / w; w = P[nb] - P[b]; if (w > 0) bc += (S[nb] - S[b]) ** 2 / w;
+    if (bc > best) { best = bc; t1 = a; t2 = b; } }
+  return [mn + t1 * wb, mn + t2 * wb];
+}
+/** Gaussian blur (edge pixels extended), like ImageJ GaussianBlur with accuracy 0.002. */
+function blur(a, W, H, s) {
+  if (s < 0.05) return Float32Array.from(a);
+  const r = Math.ceil(s * Math.sqrt(-2 * Math.log(0.002))) + 1, k = new Float32Array(2 * r + 1); let ks = 0;
+  for (let i = -r; i <= r; i++) { k[i + r] = Math.exp(-i * i / (2 * s * s)); ks += k[i + r]; } for (let i = 0; i < k.length; i++) k[i] /= ks;
+  const t = new Float32Array(W * H), o = new Float32Array(W * H);
+  for (let y = 0; y < H; y++) { const row = y * W; for (let x = 0; x < W; x++) { let v = 0; for (let i = -r; i <= r; i++) { const xx = x + i < 0 ? 0 : (x + i >= W ? W - 1 : x + i); v += k[i + r] * a[row + xx]; } t[row + x] = v; } }
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let v = 0; for (let i = -r; i <= r; i++) { const yy = y + i < 0 ? 0 : (y + i >= H ? H - 1 : y + i); v += k[i + r] * t[yy * W + x]; } o[y * W + x] = v; }
+  return o;
+}
+function colAvg(a, W, H, w) {   // horizontal running mean over w columns (clipped at the edges)
+  const o = new Float32Array(W * H), h = w >> 1, c = new Float64Array(W + 1);
+  for (let y = 0; y < H; y++) { const row = y * W; c[0] = 0; for (let x = 0; x < W; x++) c[x + 1] = c[x] + a[row + x];
+    for (let x = 0; x < W; x++) { const x0 = Math.max(0, x - h), x1 = Math.min(W - 1, x + h); o[row + x] = (c[x1 + 1] - c[x0]) / (x1 - x0 + 1); } }
+  return o;
+}
+function boxF(a, W, H, r) {   // square running mean, radius r
+  const t = new Float32Array(W * H), o = new Float32Array(W * H), c = new Float64Array(Math.max(W, H) + 1);
+  for (let y = 0; y < H; y++) { const row = y * W; c[0] = 0; for (let x = 0; x < W; x++) c[x + 1] = c[x] + a[row + x];
+    for (let x = 0; x < W; x++) { const x0 = Math.max(0, x - r), x1 = Math.min(W - 1, x + r); t[row + x] = (c[x1 + 1] - c[x0]) / (x1 - x0 + 1); } }
+  for (let x = 0; x < W; x++) { c[0] = 0; for (let y = 0; y < H; y++) c[y + 1] = c[y] + t[y * W + x];
+    for (let y = 0; y < H; y++) { const y0 = Math.max(0, y - r), y1 = Math.min(H - 1, y + r); o[y * W + x] = (c[y1 + 1] - c[y0]) / (y1 - y0 + 1); } }
+  return o;
+}
+function turbo(t) {
+  const r = 0.13572138 + t * (4.61539260 + t * (-42.66032258 + t * (132.13108234 + t * (-152.94239396 + t * 59.28637943))));
+  const g = 0.09140261 + t * (2.19418839 + t * (4.84296658 + t * (-14.18503333 + t * (4.27729857 + t * 2.82956604))));
+  const b = 0.10667330 + t * (12.64194608 + t * (-60.58204836 + t * (110.36276771 + t * (-89.90310912 + t * 27.34824973))));
+  return rgb(clamp01(r), clamp01(g), clamp01(b));
+}
+const rgb = (r, g, b) => (trunc(255 * r) << 16) | (trunc(255 * g) << 8) | trunc(255 * b);
+function yAt(xv, yv, x) {
+  for (let i = 0; i < xv.length - 1; i++) { const lo = Math.min(xv[i], xv[i + 1]), hi = Math.max(xv[i], xv[i + 1]);
+    if (x >= lo && x <= hi) { if (xv[i + 1] === xv[i]) return yv[i]; return yv[i] + (yv[i + 1] - yv[i]) * (x - xv[i]) / (xv[i + 1] - xv[i]); } }
+  return NaN;
+}
+
+/** Minimum-cost left-to-right path, y in [lo[x], hi[x]), |dy| <= maxStep per column, penalty sm*dy^2. */
+function dpBand(W, H, lo, hi, maxStep, sm, cost) {
+  let minLo = Infinity, maxHi = -Infinity;
+  for (let x = 0; x < W; x++) { lo[x] = Math.max(0, lo[x]); hi[x] = Math.min(H, Math.max(hi[x], lo[x] + 1)); if (lo[x] < minLo) minLo = lo[x]; if (hi[x] > maxHi) maxHi = hi[x]; }
+  const nb = maxHi - minLo; let prev = new Float64Array(nb).fill(BIG), cur = new Float64Array(nb); const back = new Int16Array(W * nb);
+  for (let y = lo[0]; y < hi[0]; y++) prev[y - minLo] = cost(0, y);
+  for (let x = 1; x < W; x++) {
+    cur.fill(BIG); let gMin = BIG, gArg = 0; for (let jj = 0; jj < nb; jj++) if (prev[jj] < gMin) { gMin = prev[jj]; gArg = jj; }
+    for (let y = lo[x]; y < hi[x]; y++) {
+      const j = y - minLo; let best = BIG, bj = j;
+      for (let d = -maxStep; d <= maxStep; d++) { const jj = j + d; if (jj < 0 || jj >= nb) continue; const v = prev[jj] + sm * d * d; if (v < best) { best = v; bj = jj; } }
+      if (best >= BIG) { best = gMin + 50; bj = gArg; }
+      cur[j] = cost(x, y) + best; back[x * nb + j] = bj;
+    }
+    const t = prev; prev = cur; cur = t;
+  }
+  const path = new Int32Array(W); let best = BIG, bj = 0; for (let j = 0; j < nb; j++) if (prev[j] < best) { best = prev[j]; bj = j; }
+  path[W - 1] = bj; for (let x = W - 1; x > 0; x--) path[x - 1] = back[x * nb + path[x]];
+  for (let x = 0; x < W; x++) path[x] += minLo;
+  return path;
+}
+
+// ------------------------------------------------------------------ image preparation
+function scaleBar(img, um) {
+  const w = img.w, h = img.h, px = img.px, x1 = trunc(0.25 * w), y1 = trunc(0.2 * h);
+  const g = new Uint8Array(x1 * y1), rowCount = new Int32Array(y1);
+  for (let y = 0; y < y1; y++) for (let x = 0; x < x1; x++) { const c = px[y * w + x], R = (c >> 16) & 255, G = (c >> 8) & 255, B = c & 255; if (G - Math.max(R, B) > 50) { g[y * x1 + x] = 1; rowCount[y]++; } }
+  let row = 0; for (let y = 0; y < y1; y++) if (rowCount[y] > rowCount[row]) row = y;
+  if (rowCount[row] < 10) return NaN;
+  const half = Math.max(6, trunc(h / 80)), cap = new Uint8Array(x1);
+  for (let x = 0; x < x1; x++) { let n = 0; for (let y = Math.max(0, row - half); y < Math.min(y1, row + half); y++) if (g[y * x1 + x]) n++; cap[x] = n >= half ? 1 : 0; }
+  let l0 = -1, l1 = -1, r0 = -1, r1 = -1;
+  for (let x = 0; x < x1; x++) if (cap[x]) { if (l0 < 0) l0 = x; if (l1 < 0 || x === l1 + 1) l1 = x; }
+  for (let x = x1 - 1; x >= 0; x--) if (cap[x]) { if (r1 < 0) r1 = x; if (r0 < 0 || x === r0 - 1) r0 = x; }
+  if (l0 < 0 || r1 <= l1) { let first = -1, last = -1; for (let x = 0; x < x1; x++) if (g[row * x1 + x]) { if (first < 0) first = x; last = x; } return (last - first + 1) * 0.978 / um; }
+  const outer = r1 - l0 + 1; return (outer - jround(0.025 * outer)) / um;
+}
+function inpaintGreen(img) {
+  const w = img.w, h = img.h, px = img.px; let d = new Uint8Array(w * h), cnt = 0;
+  for (let i = 0; i < w * h; i++) { const c = px[i], R = (c >> 16) & 255, G = (c >> 8) & 255, B = c & 255; if (G - Math.max(R, B) > 50) { cnt++;
+    const x = i % w, y = (i - x) / w; for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx >= 0 && yy >= 0 && xx < w && yy < h) d[yy * w + xx] = 1; } } }
+  if (!cnt) return;
+  let list = []; for (let i = 0; i < w * h; i++) if (d[i]) list.push(i);
+  for (let it = 0; it < 60 && list.length; it++) {
+    const nd = Uint8Array.from(d), keep = [];
+    for (const i of list) { const x = i % w, y = (i - x) / w; let sr = 0, sg = 0, sb = 0, n = 0;
+      for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) { const xx = x + dx, yy = y + dy; if (xx < 0 || yy < 0 || xx >= w || yy >= h || d[yy * w + xx]) continue; const c = px[yy * w + xx]; sr += (c >> 16) & 255; sg += (c >> 8) & 255; sb += c & 255; n++; }
+      if (n >= 3) { px[i] = (trunc(sr / n) << 16) | (trunc(sg / n) << 8) | trunc(sb / n); nd[i] = 0; } else keep.push(i); }
+    d = nd; list = keep;
+  }
+}
+const REF_CER = [81, 88, 101], REF_SN = [190, 211, 224];
+function normaliseLevels(img) {
+  const w = img.w, h = img.h, px = img.px, a = [0, 0, 0], b = [0, 0, 0];
+  for (let c = 0; c < 3; c++) { const sh = 16 - 8 * c, cer = [], al = [];
+    for (let y = trunc(0.10 * h); y < trunc(0.16 * h); y++) for (let x = trunc(0.25 * w); x < w; x += 2) cer.push((px[y * w + x] >> sh) & 255);
+    for (let y = trunc(0.35 * h); y < trunc(0.65 * h); y += 2) for (let x = 0; x < w; x += 2) al.push((px[y * w + x] >> sh) & 255);
+    const cm = median(cer); al.sort((p, q) => p - q); const sn = al[trunc(0.95 * al.length)];
+    a[c] = (REF_SN[c] - REF_CER[c]) / Math.max(1, sn - cm); b[c] = REF_CER[c] - cm * a[c]; }
+  for (let i = 0; i < w * h; i++) { const v = px[i]; let o = 0; for (let c = 0; c < 3; c++) { const sh = 16 - 8 * c; const t = ((v >> sh) & 255) * a[c] + b[c]; o |= jround(Math.max(0, Math.min(255, t))) << sh; } px[i] = o; }
+}
+function labB(px) {   // CIE b* (D65), as ImageJ ColorSpaceConverter.RGBToLab
+  const n = px.length, o = new Float32Array(n), lin = new Float64Array(256);
+  for (let i = 0; i < 256; i++) { const v = i / 255; lin[i] = 100 * (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); }
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  for (let i = 0; i < n; i++) { const c = px[i], r = lin[(c >> 16) & 255], g = lin[(c >> 8) & 255], b = lin[c & 255];
+    const Y = 0.2126 * r + 0.7152 * g + 0.0722 * b, Z = 0.0193 * r + 0.1192 * g + 0.9505 * b; o[i] = 200 * (f(Y / 100) - f(Z / 108.89)); }
+  return o;
+}
+function downsample(img, f) {
+  const W = trunc(img.w / f), H = trunc(img.h / f), o = new Int32Array(W * H), n = f * f;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let r = 0, g = 0, b = 0;
+    for (let dy = 0; dy < f; dy++) for (let dx = 0; dx < f; dx++) { const c = img.px[(y * f + dy) * img.w + x * f + dx]; r += (c >> 16) & 255; g += (c >> 8) & 255; b += c & 255; }
+    o[y * W + x] = (jround(r / n) << 16) | (jround(g / n) << 8) | jround(b / n); }
+  return { w: W, h: H, px: o };
+}
+/** Rotate (bilinear, + = removes a clockwise tilt) and crop to the area with image on every side. */
+function rotateCrop(img, deg) {
+  const w = img.w, h = img.h; if (Math.abs(deg) < 1e-6) return { w, h, px: Int32Array.from(img.px) };
+  const ar = deg * Math.PI / 180, ca = Math.cos(ar), sa = Math.sin(ar), xc = (w - 1) / 2, yc = (h - 1) / 2, t = Math.abs(ar);
+  let dx = Math.ceil(w / 2 * (1 - Math.cos(t)) + h / 2 * Math.sin(t)) + 2, dy = Math.ceil(h / 2 * (1 - Math.cos(t)) + w / 2 * Math.sin(t)) + 2;
+  if (2 * dx >= w - 10 || 2 * dy >= h - 10) { dx = 0; dy = 0; }
+  const W = w - 2 * dx, H = h - 2 * dy, o = new Int32Array(W * H), p = img.px;
+  for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
+    const X = x + dx - xc, Y = y + dy - yc, xs = X * ca - Y * sa + xc, ys = X * sa + Y * ca + yc;
+    if (xs < 0 || ys < 0 || xs > w - 1 || ys > h - 1) { o[y * W + x] = 0; continue; }
+    const x0 = Math.min(w - 2, Math.floor(xs)), y0 = Math.min(h - 2, Math.floor(ys)), fx = xs - x0, fy = ys - y0;
+    const c00 = p[y0 * w + x0], c10 = p[y0 * w + x0 + 1], c01 = p[(y0 + 1) * w + x0], c11 = p[(y0 + 1) * w + x0 + 1]; let v = 0;
+    for (let sh = 16; sh >= 0; sh -= 8) { const a = ((c00 >> sh) & 255) * (1 - fx) + ((c10 >> sh) & 255) * fx, b = ((c01 >> sh) & 255) * (1 - fx) + ((c11 >> sh) & 255) * fx; v |= jround(a * (1 - fy) + b * fy) << sh; }
+    o[y * W + x] = v;
+  }
+  return { w: W, h: H, px: o };
+}
+
+// ------------------------------------------------------------------ built-in sample-3 detector (IMCCore)
+const BOUNDARY_NAMES = ['Al2O3 / Ni', 'Ni / IMC', 'IMC / alloy', 'alloy / Cu6Sn5', 'Cu-Sn IMC / Cu', 'Cu6Sn5 / Cu3Sn'];
+const LAYER_NAMES = ['2 Ni', '3 IMC Ni side', '4 Sn-rich alloy', '5+6 Cu-Sn IMC total', 'Total Al2O3-Cu', '5 Cu6Sn5', '6 Cu3Sn'];
+const PHASE_COL = [0x231626, 0x00aaff, 0xc800ff, 0xff3c3c, 0x737373, 0x000000, 0xffdc00, 0xa85a2a, 0x00a000];
+const PHASE_NAMES = ['1 Al2O3', '2 Ni', '3 IMC Ni side', '4 Sn-rich', '4 dark phase', '4 void/pull-out', '5 Cu6Sn5 (T0: Cu-Sn IMC)', '7 Cu', '6 Cu3Sn'];
+function defaultParams() {
+  return { pxum: 0, barUm: 7.5, targetPx: 15, tCu: NaN, cerOffset: 35, tNiB: NaN, tIMC: NaN, tVoid: NaN, tDark: NaN,
+    hp: 1.2, cap: 8, dk: 0.7, sm: 0.6, imcMaxUm: 2.8, niImcMaxUm: 2.8, stepUm: 0.2, mode: 0, imc6MaxUm: 8, hp6: 0.2,
+    niBiasT0: 1.0, niBiasAged: -1.0, niBias: 0, sm6: 1.0, smImc: 1.5, smNi: 3.0, niPrior: 1.0, niMaxUm: 3.5, removeGreen: true, normalise: true };
+}
+function cuEdge(A, W, H, x, t) { let y = H - 1 - jround(0.08 * H); while (y > 0.5 * H && !(A[y * W + x] < t && A[(y - 1) * W + x] < t && A[(y - 2) * W + x] < t)) y--; return y + 1; }
+
+function analyse(src, p, corr) {
+  const r = { W: 0, H: 0, f: 1, b: [], aged: false };
+  let cp = { w: src.w, h: src.h, px: Int32Array.from(src.px) };
+  const pxum = p.pxum > 0 ? p.pxum : scaleBar(cp, p.barUm); r.pxumOrig = pxum;
+  if (!(pxum > 0)) throw new Error('Scale bar not found: type the px/µm value.');
+  if (p.removeGreen) inpaintGreen(cp);
+  const f = Math.max(1, jround(pxum / p.targetPx)); if (f > 1) cp = downsample(cp, f);
+  const bstar = labB(cp.px);
+  if (p.normalise) normaliseLevels(cp);
+  r.f = f; r.PX = pxum / f; const W = cp.w, H = cp.h; r.W = W; r.H = H; const PX = r.PX; r.work = cp;
+  const n = W * H, gray = new Float32Array(n), RB = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const c = cp.px[i], R = (c >> 16) & 255, G = (c >> 8) & 255, B = c & 255; gray[i] = (R + G + B) / 3; RB[i] = R - B; }
+  const RBs = blur(RB, W, H, 1.9), RBc = colAvg(RBs, W, H, 11); const RB12 = r.RB12 = blur(RB, W, H, 1.2);
+  let yc0 = new Int32Array(W); for (let x = 0; x < W; x++) yc0[x] = cuEdge(RBc, W, H, x, 12); yc0 = medFilt(yc0, 5);
+  let tCu = p.tCu;
+  if (isNaN(tCu)) { const v = []; for (let x = 0; x < W; x += 3) for (let y = Math.max(0, yc0[x] - 40); y < Math.min(H, yc0[x] + 40); y++) v.push(RBc[y * W + x]); tCu = otsu(v); }
+  r.tCu = tCu; for (let x = 0; x < W; x++) yc0[x] = cuEdge(RBc, W, H, x, tCu); yc0 = medFilt(yc0, 5);
+  let gain = new Float64Array(W);
+  for (let x = 0; x < W; x++) { const v = []; for (let y = yc0[x] + 20; y < Math.min(H, yc0[x] + 150); y++) v.push(gray[y * W + x]); gain[x] = v.length ? median(v) : 1; }
+  gain = medFiltD(gain, 51); const gm = median(gain);
+  const flat = new Float32Array(n); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) flat[y * W + x] = gray[y * W + x] * gm / gain[x];
+  const FL = r.FL = colAvg(blur(flat, W, H, 1.9), W, H, 11), F12 = r.F12 = blur(flat, W, H, 1.2);
+  const BS = r.BS = colAvg(blur(bstar, W, H, 1.9), W, H, 11), B12 = r.B12 = blur(bstar, W, H, 1.2);
+  const cv = []; for (let y = trunc(0.10 * H); y < trunc(0.16 * H); y++) for (let x = trunc(0.25 * W); x < W; x += 2) cv.push(FL[y * W + x]);
+  r.cer = median(cv);
+  let ya = new Int32Array(W);
+  for (let x = 0; x < W; x++) { ya[x] = trunc(0.45 * H); for (let y = trunc(0.12 * H); y < trunc(0.45 * H); y++) if (FL[y * W + x] > r.cer + p.cerOffset) { ya[x] = y; break; } }
+  ya = medFilt(ya, 15);
+  const lo = new Int32Array(W), hi = new Int32Array(W);
+  const rc = 8; for (let x = 0; x < W; x++) { lo[x] = yc0[x] - rc; hi[x] = yc0[x] + rc + 1; }
+  const yc = dpBand(W, H, lo, hi, 2, p.sm, (x, y) => { if (y < 2 || y > H - 3) return 1e6;
+    const d = Math.max(0, RB12[(y + 1) * W + x] - RB12[(y - 1) * W + x]); const near = Math.abs(RB12[y * W + x] - tCu) < 12 ? 1 : 0; return -d - 0.5 * near; });
+  const loC = jround(0.3 * PX), hiC = jround(p.imcMaxUm * PX);
+  for (let x = 0; x < W; x++) { lo[x] = yc[x] - hiC; hi[x] = yc[x] - loC; }
+  let yt = dpBand(W, H, lo, hi, 2, p.sm, (x, y) => { if (y < 3 || y > H - 3) return 1e6;
+    const dg = F12[(y - 2) * W + x] - F12[(y + 2) * W + x]; const e = Math.min(Math.max(dg, -p.dk * dg), p.cap); return -e + p.hp * (yc[x] - y) / PX; });
+  yt = medFilt(yt, 3);
+  const dd = new Float64Array(W);
+  for (let x = 0; x < W; x++) { let lo1 = 0, hi1 = 0, n1 = 0, n2 = 0;
+    for (let y = yt[x] + 1; y < yc[x] - 1; y++) { lo1 += F12[y * W + x]; n1++; }
+    for (let y = Math.max(0, yt[x] - trunc(1.5 * PX)); y < yt[x] - trunc(0.3 * PX); y++) { hi1 += F12[y * W + x]; n2++; }
+    dd[x] = (n1 > 0 && n2 > 0) ? hi1 / n2 - lo1 / n1 : 0; }
+  r.cu3snContrast = median(dd);
+  r.aged = p.mode === 2 || (p.mode === 0 && r.cu3snContrast > 12);
+  let y3 = Int32Array.from(yt);
+  if (r.aged) {
+    const lo6 = jround(0.5 * PX), hi6 = jround(p.imc6MaxUm * PX);
+    const y3s = boxMean(y3, 2 * jround(1.5 * PX) + 1);
+    for (let x = 0; x < W; x++) { lo[x] = y3s[x] - hi6; hi[x] = Math.max(y3s[x], y3[x]) - lo6; }
+    const y3F = y3;
+    yt = dpBand(W, H, lo, hi, 1, Math.max(p.sm, p.sm6), (x, y) => { if (y < 3 || y > H - 3) return 1e6;
+      const dg = F12[(y - 2) * W + x] - F12[(y + 2) * W + x]; const e = Math.min(Math.max(dg, -p.dk * dg), p.cap); return -e + p.hp6 * (y3F[x] - y) / PX; });
+    yt = medFilt(yt, 3);
+  } else y3 = Int32Array.from(yc);
+  const ba = [], ga = [];
+  for (let x = 0; x < W; x += 3) for (let y = ya[x] + 4; y < Math.min(H, ya[x] + trunc(4 * PX)); y++) if (FL[y * W + x] > 140) { ba.push(BS[y * W + x]); ga.push(FL[y * W + x]); }
+  if (isNaN(p.tNiB)) { const t0 = otsu(ba); let su = 0, sl = 0, nu = 0, nl = 0; for (const v of ba) { if (v >= t0) { su += v; nu++; } else { sl += v; nl++; } }
+    r.tNiB = (nu > 0 && nl > 0) ? (su / nu + sl / nl) / 2 + (r.aged ? p.niBiasAged : p.niBiasT0) + p.niBias : t0; } else r.tNiB = p.tNiB;
+  const g2 = []; for (let i = 0; i < ba.length; i++) if (ba[i] < r.tNiB && ga[i] > 150) g2.push(ga[i]);
+  r.tIMC = isNaN(p.tIMC) ? otsu(g2) : p.tIMC;
+  const im = g2.filter(g => g < r.tIMC); r.imcMean = im.length ? mean(im) : r.tIMC - 8;
+  const isNi = (x, y) => { if (y >= H) return false; const i = y * W + x; return BS[i] >= r.tNiB && FL[i] > 140; };
+  const isIMC = (x, y) => { if (y >= H) return false; const i = y * W + x, g = FL[i]; return BS[i] < r.tNiB && g > 150 && g < r.tIMC; };
+  let yn = new Int32Array(W), yi = new Int32Array(W); const maxK = trunc(6 * PX);
+  for (let x = 0; x < W; x++) { const c = ya[x]; let st = -1; for (let k = 0; k < 16 && st < 0; k++) if (isNi(x, c + k)) st = k; if (st < 0) st = 6;
+    let last = st, gap = 0; for (let k = st; k < maxK; k++) { if (isNi(x, c + k)) { last = k; gap = 0; } else if (++gap > 3) break; }
+    yn[x] = c + last + 1; let lastI = last; gap = 0;
+    for (let k = last + 1; k < maxK; k++) { if (isIMC(x, c + k)) { lastI = k; gap = 0; } else if (++gap > 3) break; }
+    yi[x] = c + lastI + 1; }
+  yn = medFilt(yn, 21); yi = medFilt(yi, 21); yn = boxMean(yn, 2 * jround(1.5 * PX) + 1);
+  const minNi = jround(0.8 * PX), maxNi = Math.max(minNi + 3, jround(p.niMaxUm * PX));
+  const off = new Float64Array(W); for (let x = 0; x < W; x++) off[x] = Math.max(minNi, Math.min(maxNi, yn[x] - ya[x]));
+  const d0 = median(off);
+  for (let x = 0; x < W; x++) { lo[x] = minNi; hi[x] = maxNi + 1; }
+  const dN = dpBand(W, maxNi + 1, lo, hi, 1, Math.max(p.sm, p.smNi), (x, d) => { const y = ya[x] + d; if (y < 2 || y > H - 3) return 1e6;
+    const e = B12[(y - 2) * W + x] - B12[(y + 2) * W + x]; return -Math.max(0, Math.min(e, 6)) + p.niPrior * Math.abs(d - d0) / PX; });
+  for (let x = 0; x < W; x++) yn[x] = ya[x] + dN[x];
+  let noImc = new Int32Array(W);
+  for (let x = 0; x < W; x++) { let s = 0; for (let k = 0; k < 3; k++) s += F12[Math.min(H - 1, yn[x] + k) * W + x]; noImc[x] = Math.abs(s / 3 - r.imcMean) > 12 ? 1 : 0; }
+  noImc = medFilt(noImc, 2 * jround(0.75 * PX) + 1);
+  const hiN = Math.max(2, jround(p.niImcMaxUm * PX));
+  for (let x = 0; x < W; x++) { lo[x] = 0; hi[x] = hiN + 1; }
+  const dI = dpBand(W, hiN + 1, lo, hi, 1, Math.max(p.sm, p.smImc), (x, d) => { const y = yn[x] + d; if (y < 3 || y > H - 3) return 1e6;
+    const dg = F12[(y + 2) * W + x] - F12[(y - 2) * W + x]; const e = Math.min(Math.max(dg, 0.7 * -dg), 8); return -e + (noImc[x] === 1 ? 12.0 : 1.2) * d / PX; });
+  for (let x = 0; x < W; x++) yi[x] = yn[x] + dI[x];
+  yi = medFilt(yi, 5);
+  r.b = [ya, yn, yi, yt, yc, y3];
+  if (corr) for (const c of corr) applyCorrection(r, c);
+  for (let x = 0; x < W; x++) { const b = r.b;
+    if (b[1][x] <= b[0][x]) b[1][x] = b[0][x] + 1; if (b[2][x] < b[1][x]) b[2][x] = b[1][x]; if (b[3][x] <= b[2][x]) b[3][x] = b[2][x] + 1; if (b[4][x] <= b[3][x]) b[4][x] = b[3][x] + 1;
+    if (!r.aged) b[5][x] = b[4][x]; if (b[5][x] > b[4][x]) b[5][x] = b[4][x]; if (b[5][x] < b[3][x]) b[5][x] = b[3][x]; }
+  const av = []; for (let x = 0; x < W; x += 3) for (let y = r.b[2][x] + 5; y < r.b[3][x] - 5; y += 2) av.push(FL[y * W + x]);
+  const t3 = otsu3(av); r.tVoid = isNaN(p.tVoid) ? t3[0] : p.tVoid; r.tDark = isNaN(p.tDark) ? t3[1] : p.tDark;
+  computeThickness(r, p);
+  return r;
+}
+function computeThickness(r, p) {
+  const step = Math.max(1, jround(p.stepUm * r.PX)), m = trunc((r.W - 1) / step) + 1;
+  r.thick = Array.from({ length: 7 }, () => new Float64Array(m)); r.xUm = new Float64Array(m); let vf = 0, df = 0;
+  for (let i = 0; i < m; i++) { const x = i * step; r.xUm[i] = x / r.PX;
+    for (let L = 0; L < 4; L++) r.thick[L][i] = (r.b[L + 1][x] - r.b[L][x]) / r.PX;
+    r.thick[4][i] = (r.b[4][x] - r.b[0][x]) / r.PX; r.thick[5][i] = (r.b[5][x] - r.b[3][x]) / r.PX; r.thick[6][i] = (r.b[4][x] - r.b[5][x]) / r.PX;
+    let nv = 0, nd = 0, tot = 0; for (let y = r.b[2][x]; y < r.b[3][x]; y++) { const v = r.FL[y * r.W + x]; if (v < r.tVoid) nv++; else if (v < r.tDark) nd++; tot++; }
+    if (tot > 0) { vf += nv / tot; df += nd / tot; } }
+  r.voidFrac = vf / m; r.darkFrac = df / m;
+}
+function applyCorrection(r, c) {
+  const W = r.W, f = r.f, yb = r.b[c.boundary]; if (!yb) return;
+  const xs = c.xs.map(v => v / f), ys = c.ys.map(v => v / f);
+  const a = Math.max(0, Math.ceil(Math.min(...xs))), b = Math.min(W - 1, Math.floor(Math.max(...xs))); if (b <= a) return;
+  const nseg = b - a + 1, guide = new Int32Array(nseg);
+  for (let x = a; x <= b; x++) { const y = yAt(xs, ys, x); guide[x - a] = isNaN(y) ? yb[x] : jround(y); }
+  if (!c.guided) { for (let x = a; x <= b; x++) yb[x] = guide[x - a]; return; }
+  const rr = Math.max(2, jround(0.4 * r.PX)), lo = new Int32Array(nseg), hi = new Int32Array(nseg);
+  for (let i = 0; i < nseg; i++) { lo[i] = guide[i] - rr; hi[i] = guide[i] + rr + 1; }
+  const H = r.H, F = r.F12, B = r.B12, RBq = r.RB12;
+  const path = dpBand(nseg, H, lo, hi, 2, 0.6, (i, y) => { const x = i + a; if (y < 3 || y > H - 3) return 1e6; let e;
+    switch (c.boundary) {
+      case 0: e = Math.max(0, F[(y + 2) * W + x] - F[(y - 2) * W + x]); break;
+      case 1: e = Math.max(0, Math.min(6, B[(y - 2) * W + x] - B[(y + 2) * W + x])) * 3; break;
+      case 4: e = Math.max(0, RBq[(y + 1) * W + x] - RBq[(y - 1) * W + x]); break;
+      case 5: e = Math.max(0, F[(y - 2) * W + x] - F[(y + 2) * W + x]); break;
+      default: e = Math.abs(F[(y + 2) * W + x] - F[(y - 2) * W + x]);
+    } return -Math.min(e, 25); });
+  for (let i = 0; i < nseg; i++) yb[i + a] = path[i];
+}
+function phaseMap(r) {
+  const o = new Int32Array(r.W * r.H);
+  for (let x = 0; x < r.W; x++) for (let y = 0; y < r.H; y++) { let k;
+    if (y < r.b[0][x]) k = 0; else if (y < r.b[1][x]) k = 1; else if (y < r.b[2][x]) k = 2;
+    else if (y < r.b[3][x]) { const v = r.FL[y * r.W + x]; k = v < r.tVoid ? 5 : (v < r.tDark ? 4 : 3); }
+    else if (y < r.b[5][x]) k = 6; else if (y < r.b[4][x]) k = 8; else k = 7;
+    o[y * r.W + x] = PHASE_COL[k]; }
+  return { w: r.W, h: r.H, px: o };
+}
+function falseColour(r, lo1, hi1, lo2, hi2) {
+  const o = new Int32Array(r.W * r.H);
+  for (let x = 0; x < r.W; x++) for (let y = 0; y < r.H; y++) { const g = r.F12[y * r.W + x]; let c;
+    if (y < r.b[0][x] - 3) c = 0x261623; else if (y >= r.b[4][x]) c = 0xa85a2a;
+    else if (y < r.b[2][x] + 8) { const t = clamp01((g - lo1) / (hi1 - lo1)); c = rgb(t, 1 - t, 1); }
+    else if (g < lo2 - 26) c = 0x3c3c3c; else c = turbo(clamp01((g - lo2) / (hi2 - lo2)));
+    o[y * r.W + x] = c; }
+  return { w: r.W, h: r.H, px: o };
+}
+function traceColour(r, lo, hi, bands, sigma) {
+  const o = new Int32Array(r.W * r.H), w = Math.max(0.5, hi - lo), G = sigma > 0.05 ? blur(r.F12, r.W, r.H, sigma) : r.F12;
+  for (let x = 0; x < r.W; x++) for (let y = 0; y < r.H; y++) { const g = G[y * r.W + x]; let c;
+    if (y < r.b[0][x] - 3) c = 0x1a1020; else if (y >= r.b[4][x] + 3) c = 0x8a4a22;
+    else if (g < lo) { const v = trunc(Math.max(0, Math.min(90, 90 * g / Math.max(1, lo)))); c = (v << 16) | (v << 8) | v; }
+    else if (g > hi) { const v = trunc(Math.min(255, 215 + (g - hi) * 2)); c = (v << 16) | (v << 8) | v; }
+    else { let t = (g - lo) / w; if (bands) t = (Math.min(7, Math.floor(t * 8)) + 0.5) / 8; c = turbo(t); }
+    o[y * r.W + x] = c; }
+  return { w: r.W, h: r.H, px: o };
+}
+function traceWindow(r, which) {
+  const a = [], b = [], d2 = jround(2 * r.PX), m = Math.max(1, jround(0.15 * r.PX));
+  for (let x = 0; x < r.W; x += 2) { let A, Bb;
+    if (which === 0) { A = [r.b[3][x] + m, r.b[5][x] - m]; Bb = [r.b[3][x] - d2, r.b[3][x] - m]; }
+    else if (which === 1) { A = [r.b[0][x] + m, r.b[1][x] - m]; Bb = [r.b[1][x], r.b[2][x]]; }
+    else { A = [r.b[5][x] + m, r.b[4][x] - m]; Bb = [r.b[3][x] + m, r.b[5][x] - m]; }
+    for (let y = Math.max(0, A[0]); y < Math.min(r.H, A[1]); y++) a.push(r.F12[y * r.W + x]);
+    for (let y = Math.max(0, Bb[0]); y < Math.min(r.H, Bb[1]); y++) b.push(r.F12[y * r.W + x]); }
+  if (a.length < 20 || b.length < 20) return [140, 152];
+  let bv = b; if (which === 0) { const ma = median(a); const br = b.filter(v => v > ma); if (br.length > 20) bv = br; }
+  const ma = median(a), mb = median(bv), sa = mad(a), sb = mad(bv);
+  let lo = Math.min(ma, mb) - 1.5 * (ma < mb ? sa : sb), hi = Math.max(ma, mb) + 1.5 * (ma < mb ? sb : sa);
+  if (hi - lo < 4) { const c = (hi + lo) / 2; lo = c - 2; hi = c + 2; } return [lo, hi];
+}
+/** Class map at original resolution: 0 Al2O3, 1 Ni, 2 Ni-side IMC, 3 Sn alloy, 4 Cu6Sn5, 5 Cu3Sn, 6 Cu. */
+function labelMap(r, w, h) {
+  const o = new Uint8Array(w * h), f = r.f, ord = [0, 1, 2, 3, 5, 4], cls = [1, 2, 3, 4, 5, 6];
+  for (let x = 0; x < w; x++) { const xw = Math.min(r.W - 1, (x + 0.5) / f - 0.5), x0 = Math.max(0, Math.floor(xw)), x1 = Math.min(r.W - 1, x0 + 1), t = Math.max(0, xw - x0);
+    const yb = ord.map(k => ((1 - t) * r.b[k][x0] + t * r.b[k][x1] + 0.5) * f);
+    for (let y = 0; y < h; y++) { let c = 0; for (let k = 0; k < 6; k++) if (y + 0.5 >= yb[k]) c = cls[k]; o[y * w + x] = c; } }
+  return o;
+}
+
+// ------------------------------------------------------------------ layer stacks (StackConfig)
+const CUES = {
+  COPPER: ['Copper colour starts (layer below is copper)', 'Region of copper-coloured pixels (red minus blue), threshold found automatically. Very reliable.'],
+  COPPER_ABOVE: ['Copper colour ends (layer above is copper)', 'Same as above, copper on the upper side.'],
+  REGION_BRIGHTER: ['Change of grey: brighter below', 'Pixels are split into a darker and a brighter class (automatic threshold in the search band); the line separates them.'],
+  REGION_DARKER: ['Change of grey: darker below', 'As above, the lower layer is the darker one.'],
+  GREY_RANGE: ['End of the grey range of the layer already found', 'Learns the grey range of the layer next to the line already found, and stops where that range ends. Good for an IMC against solder with dark particles.'],
+  STEP_BRIGHTER: ['Sharp edge: brighter below', 'Strongest grey step from dark (above) to bright (below).'],
+  STEP_DARKER: ['Sharp edge: darker below', 'Strongest grey step from bright (above) to dark (below).'],
+  DARK_LINE: ['Thin dark line', 'A thin line darker than both sides (e.g. the IMC/Ni contact).'],
+  YELLOW_ABOVE: ['Colour edge: yellower above', 'Yellowness ((R+G)/2 - B) drops below the line (e.g. Ni over its IMC).'],
+  YELLOW_BELOW: ['Colour edge: yellower below', 'Yellowness rises below the line.'],
+  MANUAL: ['Trace by hand (no automatic detection)', 'Placed at the typical thickness as a placeholder. You must draw it in Fix lines; the results flag it until you do.']
+};
+const L = (name, colour, minUm, maxUm) => ({ name, colour, minUm, maxUm });
+const N = (cue, o) => Object.assign({ cue, smooth: 1, rough: false, even: 0, anchor: false }, o || {});
+function stackSample3() { return { id: 'builtin-sample3', builtin: true, name: 'Sample 3: Al2O3 / Ni / IMC / Sn alloy / Cu6Sn5 / Cu3Sn / Cu', description: 'Built-in detector tuned on sample 3 (as-made and aged 150 d at 125 °C).',
+  layers: [L('Al2O3', '#231626', 0, 0), L('Ni', '#00aaff', 0.5, 5), L('Ni-side IMC', '#c800ff', 0, 3), L('Sn alloy', '#ff3c3c', 5, 60), L('Cu6Sn5', '#ffdc00', 0, 10), L('Cu3Sn', '#00a000', 0, 4), L('Cu', '#a85a2a', 0, 0)], lines: [] }; }
+function stackReflow() { return { id: 'reflow', name: 'Reflow series: solder / IMC / Ni / Cu', description: 'Sn solder on Ni-plated Cu (reflow 1-10 images). Same methods as the reflow v2 report.',
+  layers: [L('Solder', '#d8d8d8', 0, 0), L('IMC', '#ff3c3c', 0.2, 11), L('Ni', '#00aaff', 2.3, 6.7), L('Cu', '#a85a2a', 0, 0)],
+  lines: [N('GREY_RANGE', { smooth: 2, rough: true }), N('DARK_LINE', { smooth: 0.6, even: 0.6 }), N('COPPER', { smooth: 0.5, anchor: true })] }; }
+function stackSample3Generic() { return { name: 'Al2O3 / Ni / IMC / Sn / Cu6Sn5 / Cu3Sn / Cu (general methods)', description: 'Example of a 7-layer stack with the general methods; the built-in detector is more accurate on sample 3.',
+  layers: [L('Al2O3', '#231626', 0, 0), L('Ni', '#00aaff', 0.8, 4), L('Ni-side IMC', '#c800ff', 0, 2.5), L('Sn alloy', '#ff3c3c', 10, 45), L('Cu6Sn5', '#ffdc00', 0.5, 9), L('Cu3Sn', '#00a000', 0.3, 3), L('Cu', '#a85a2a', 0, 0)],
+  lines: [N('STEP_BRIGHTER'), N('YELLOW_ABOVE', { smooth: 2, even: 1 }), N('STEP_BRIGHTER', { smooth: 1.5 }), N('MANUAL'), N('STEP_DARKER'), N('COPPER', { smooth: 0.5, anchor: true })] }; }
+function stackBlank() { return { name: 'New stack', description: '', layers: [L('Top layer', '#d8d8d8', 0, 0), L('Layer 1', '#ff3c3c', 0.2, 10), L('Bottom layer', '#a85a2a', 0, 0)],
+  lines: [N('REGION_DARKER'), N('COPPER', { anchor: true })] }; }
+function syncLines(s) { while (s.lines.length < s.layers.length - 1) s.lines.push(N('REGION_BRIGHTER')); s.lines.length = Math.max(0, s.layers.length - 1); }
+function lineName(s, k) { return s.layers[k].name + ' / ' + s.layers[k + 1].name; }
+function anchorOf(s) { let k = s.lines.findIndex(l => l.anchor); if (k >= 0) return k;
+  k = s.lines.findIndex(l => l.cue === 'COPPER' || l.cue === 'COPPER_ABOVE'); if (k >= 0) return k;
+  k = s.lines.findIndex(l => l.cue !== 'MANUAL' && l.cue !== 'GREY_RANGE'); return k >= 0 ? k : 0; }
+function stackProblems(s) {
+  if (s.builtin) return null; if (!s.name || !s.name.trim()) return 'Give the stack a name.'; if (s.layers.length < 2) return 'A stack needs at least two layers.';
+  const a = anchorOf(s), c = s.lines[a].cue;
+  if (c === 'MANUAL' || c === 'GREY_RANGE') return `The starting line ('${lineName(s, a)}') must be found automatically and cannot use 'grey range of the layer already found'.`;
+  for (let i = 1; i < s.layers.length - 1; i++) { const l = s.layers[i]; if (!(l.maxUm > l.minUm)) return `Layer '${l.name}': max thickness must be larger than min.`; }
+  return null;
+}
+function stackSummary(s) { if (s.builtin) return 'Built-in detector: 7 layers, aged / as-made detected automatically.';
+  const m = s.lines.filter(l => l.cue === 'MANUAL').length, n = s.lines.length;
+  return `${s.layers.length} layers · ${n - m} line${n - m === 1 ? '' : 's'} found automatically` + (m ? ` · ${m} to trace by hand` : ''); }
+const fx2 = v => (Math.round(v * 100) / 100).toFixed(2);
+function stackToText(s) {
+  let b = "# IMC Layer Panel stack. Layers top to bottom; each 'line' sits between the layer before and after it.\n# layer = name | colour | min thickness um | max thickness um   (first and last layer are not measured)\n# line  = method | smoothness | rough (true/false) | keep thickness even | start here (true/false)\n# methods: " + Object.keys(CUES).join(' ') + ' \n';
+  b += 'name = ' + s.name + '\n'; if (s.description) b += 'description = ' + s.description.replace(/\n/g, ' ') + '\n'; if (s.builtin) b += 'builtin = true\n';
+  s.layers.forEach((l, i) => { b += `layer = ${l.name} | ${l.colour.toLowerCase()} | ${fx2(l.minUm)} | ${fx2(l.maxUm)}\n`;
+    if (i < s.lines.length) { const n = s.lines[i]; b += `line = ${n.cue} | ${fx2(n.smooth)} | ${n.rough} | ${fx2(n.even)} | ${n.anchor}\n`; } });
+  return b;
+}
+function parseStack(text) {
+  const s = { name: 'New stack', description: '', layers: [], lines: [] };
+  for (const raw of text.split(/\r?\n/)) { const t = raw.trim(); if (!t || t[0] === '#') continue; const eq = t.indexOf('='); if (eq < 0) continue;
+    const k = t.slice(0, eq).trim().toLowerCase(), v = t.slice(eq + 1).trim(), f = v.split('|').map(x => x.trim()); const num = x => parseFloat(String(x).replace(',', '.'));
+    if (k === 'name') s.name = v; else if (k === 'description') s.description = v; else if (k === 'builtin') s.builtin = v === 'true';
+    else if (k === 'layer') s.layers.push(L(f[0], /^#[0-9a-f]{6}$/i.test(f[1] || '') ? f[1] : '#888888', f.length > 2 ? num(f[2]) : 0, f.length > 3 ? num(f[3]) : 10));
+    else if (k === 'line') { const cue = (f[0] || '').toUpperCase(); if (!CUES[cue]) throw new Error('Unknown method: ' + f[0]);
+      s.lines.push(N(cue, { smooth: f[1] ? num(f[1]) : 1, rough: f[2] === 'true', even: f[3] ? num(f[3]) : 0, anchor: f[4] === 'true' })); } }
+  if (s.layers.length < 2) throw new Error('No layers found in this file.');
+  syncLines(s); return s;
+}
+
+// ------------------------------------------------------------------ general detector (StackEngine)
+const GR = { d1: 0.15, d2: 1.0, plo: 0.05, phi: 0.9, wid: 0.25, farp: 0.75 };
+function range(a, b) { if (b < a) b = a; const r = new Int32Array(b - a + 1); for (let i = 0; i < r.length; i++) r[i] = a + i; return r; }
+function analyseStack(src, cfg, pxum, removeGreen, corr) {
+  const cp = { w: src.w, h: src.h, px: Int32Array.from(src.px) }; if (removeGreen) inpaintGreen(cp);
+  const W = cp.w, H = cp.h, n = W * H; let G = new Float32Array(n), RB = new Float32Array(n), Y = new Float32Array(n);
+  for (let i = 0; i < n; i++) { const c = cp.px[i], r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; G[i] = (r + g + b) / 3; RB[i] = r - b; Y[i] = (r + g) / 2 - b; }
+  const rad = Math.max(1, jround(pxum / 15)); G = boxF(G, W, H, rad); RB = boxF(RB, W, H, rad + 1); Y = boxF(Y, W, H, rad + 1);
+  const nl = cfg.lines.length, R = { W, H, PX: pxum, cfg, grey: G, b: new Array(nl), placeholder: Array.from({ length: nl }, () => new Uint8Array(W)), lineAuto: [], lineTh: new Array(nl).fill(NaN) };
+  const a = anchorOf(cfg); let tCu = NaN;
+  if (cfg.lines.some(l => l.cue === 'COPPER' || l.cue === 'COPPER_ABOVE')) { const v = []; for (let y = 0; y < H; y += 4) for (let x = 0; x < W; x += 4) v.push(RB[y * W + x]); tCu = otsu(v); }
+  const order = [a]; for (let k = a + 1; k < nl; k++) order.push(k); for (let k = a - 1; k >= 0; k--) order.push(k);
+  for (const k of order) {
+    const ln = cfg.lines[k]; let ref, offs, down, between;
+    if (k === a) { ref = new Int32Array(W); offs = range(1, H - 1); down = true; between = -1; }
+    else if (k > a) { ref = R.b[k - 1]; const Ly = cfg.layers[k]; offs = range(Math.floor(Ly.minUm * pxum), Math.ceil(Ly.maxUm * pxum)); down = true; between = k; }
+    else { ref = R.b[k + 1]; const Ly = cfg.layers[k + 1]; offs = range(-Math.ceil(Ly.maxUm * pxum), -Math.floor(Ly.minUm * pxum)); down = false; between = k + 1; }
+    const T = offs.length, cost = new Float64Array(T * W);   // cost[t*W+x]
+    R.lineAuto[k] = ln.cue !== 'MANUAL';
+    if (ln.cue === 'MANUAL') {
+      const Ly = between >= 0 ? cfg.layers[between] : null; const typ = Ly ? (down ? 1 : -1) * 0.5 * (Ly.minUm + Ly.maxUm) * pxum : H / 2;
+      let t0 = 0; for (let i = 1; i < T; i++) if (Math.abs(offs[i] - typ) < Math.abs(offs[t0] - typ)) t0 = i;
+      for (let t = 0; t < T; t++) for (let x = 0; x < W; x++) cost[t * W + x] = Math.abs(t - t0) * 0.01;
+      R.placeholder[k].fill(1);
+    } else fillCost(cost, ln.cue, ref, offs, down, G, RB, Y, W, H, pxum, tCu, R, k);
+    if (corr) for (const c of corr) if (c.boundary === k) corrStack(cost, c, ref, offs, W, H, pxum, R.placeholder[k]);
+    let t = dpStack(cost, T, W, ln, pxum);
+    if (ln.even > 0 && k !== a && ln.cue !== 'MANUAL') {
+      const tt = Int32Array.from(t).sort(), med = tt[tt.length >> 1];
+      for (let i = 0; i < T; i++) { const pen = ln.even * Math.abs(i - med) / pxum; for (let x = 0; x < W; x++) if (cost[i * W + x] < BIG / 2) cost[i * W + x] += pen; }
+      t = dpStack(cost, T, W, ln, pxum);
+    }
+    const y = new Int32Array(W); for (let x = 0; x < W; x++) y[x] = clampI(ref[x] + offs[t[x]], 0, H); R.b[k] = y;
+  }
+  const nL = cfg.layers.length; R.thick = []; R.xUm = new Float64Array(W); for (let x = 0; x < W; x++) R.xUm[x] = x / pxum;
+  for (let i = 0; i < nL; i++) { const t = new Float64Array(W); for (let x = 0; x < W; x++) t[x] = (i === 0 || i === nL - 1) ? NaN : (R.b[i][x] - R.b[i - 1][x]) / pxum; R.thick.push(t); }
+  return R;
+}
+function fillCost(cost, cue, ref, offs, down, G, RB, Y, W, H, px, tCu, R, k) {
+  const T = offs.length;
+  if (cue === 'COPPER' || cue === 'COPPER_ABOVE' || cue === 'REGION_BRIGHTER' || cue === 'REGION_DARKER') {
+    const useRB = cue.startsWith('COPPER'), ch = useRB ? RB : G; let thr;
+    if (useRB) thr = tCu; else { const v = [], sx = Math.max(1, Math.ceil(T * W / 200000)); for (let x = 0; x < W; x += sx) for (let t = 0; t < T; t++) v.push(ch[clampI(ref[x] + offs[t], 0, H - 1) * W + x]); thr = otsu(v); }
+    R.lineTh[k] = thr; const lowerHigh = cue === 'COPPER' || cue === 'REGION_BRIGHTER', win = jround(2.5 * px), cs = new Float64Array(T + 1);
+    for (let x = 0; x < W; x++) { cs[0] = 0;
+      for (let t = 0; t < T; t++) { const hi = ch[clampI(ref[x] + offs[t], 0, H - 1) * W + x] > thr; cs[t + 1] = cs[t] + ((hi === lowerHigh) ? 1 : 0); }
+      for (let t = 0; t < T; t++) { const a0 = Math.max(0, t - win), b1 = Math.min(T, t + win); const above = cs[t] - cs[a0], below = (b1 - t) - (cs[b1] - cs[t]); cost[t * W + x] = (above + below) / px; } }
+  } else if (cue === 'GREY_RANGE') {
+    const d1 = Math.max(1, jround(GR.d1 * px)), d2 = Math.max(d1 + 3, jround(GR.d2 * px)), sg = down ? 1 : -1, v = [];
+    for (let x = 0; x < W; x++) for (let d = d1; d < d2; d++) v.push(G[clampI(ref[x] + sg * d, 0, H - 1) * W + x]);
+    const s = Float64Array.from(v).sort(), nn = s.length; let lo = s[trunc(GR.plo * (nn - 1))], hi = s[trunc(GR.phi * (nn - 1))]; const wd = hi - lo; lo -= GR.wid * wd; hi += GR.wid * wd;
+    let D = 0; for (const o of offs) D = Math.max(D, Math.abs(o)); D++;
+    { const f1 = D - 1, f2 = f1 + jround(2 * px), fv = []; for (let x = 0; x < W; x += 2) for (let d = f1; d < f2; d++) fv.push(G[clampI(ref[x] + sg * d, 0, H - 1) * W + x]);
+      const fs = Float64Array.from(fv).sort(), med = s[nn >> 1], far = fs[trunc(GR.farp * (fs.length - 1))]; if (far > med) hi = Math.max(hi, 0.5 * (med + far)); else lo = Math.min(lo, 0.5 * (med + far)); }
+    R.lineTh[k] = hi; const win = jround(2 * px), maxDark = jround(1.0 * px), csK = new Float64Array(D + 1);
+    for (let x = 0; x < W; x++) { let inRun = true; csK[0] = 0;
+      for (let d = 0; d < D; d++) { const g = G[clampI(ref[x] + sg * d, 0, H - 1) * W + x]; let inn = g >= lo && g <= hi;
+        if (inRun && g < lo && d < maxDark) inn = true; else if (d > 0) inRun = false; csK[d + 1] = csK[d] + (inn ? 1 : 0); }
+      for (let t = 0; t < T; t++) { let d = Math.abs(offs[t]); if (d >= D) d = D - 1; cost[t * W + x] = ((d - csK[d]) + 0.5 * (csK[Math.min(D, d + win)] - csK[d])) / px; } }
+  } else if (cue === 'STEP_BRIGHTER' || cue === 'STEP_DARKER' || cue === 'YELLOW_ABOVE' || cue === 'YELLOW_BELOW') {
+    const ch = cue.startsWith('STEP') ? G : Y, h = Math.max(1, jround(0.1 * px)), sign = (cue === 'STEP_BRIGHTER' || cue === 'YELLOW_BELOW') ? 1 : -1, all = [], sx = Math.max(1, Math.ceil(T * W / 100000));
+    for (let x = 0; x < W; x++) for (let t = 0; t < T; t++) { const yy = clampI(ref[x] + offs[t], 0, H - 1); const gr = sign * (ch[clampI(yy + h - 1, 0, H - 1) * W + x] - ch[clampI(yy - h, 0, H - 1) * W + x]); cost[t * W + x] = gr; if (x % sx === 0) all.push(Math.abs(gr)); }
+    const s = Float64Array.from(all).sort(), cap = Math.max(1, s[trunc(0.97 * (s.length - 1))]);
+    for (let i = 0; i < T * W; i++) cost[i] = -Math.max(-0.2, Math.min(cost[i], cap)) / cap;
+  } else if (cue === 'DARK_LINE') {
+    const h2 = Math.max(2, jround(0.2 * px));
+    for (let x = 0; x < W; x++) { let mu = 0, sd = 0;
+      for (let t = 0; t < T; t++) { const yy = clampI(ref[x] + offs[t], 0, H - 1); const l = G[yy * W + x] - 0.5 * (G[clampI(yy - h2, 0, H - 1) * W + x] + G[clampI(yy + h2, 0, H - 1) * W + x]); cost[t * W + x] = l; mu += l; }
+      mu /= T; for (let t = 0; t < T; t++) sd += (cost[t * W + x] - mu) ** 2; sd = Math.sqrt(sd / T) + 1e-3; for (let t = 0; t < T; t++) cost[t * W + x] = (cost[t * W + x] - mu) / sd; }
+  }
+}
+function corrStack(cost, c, ref, offs, W, H, px, placeholder) {
+  const n = c.xs.length; if (n < 2) return; const idx = [...Array(n).keys()].sort((p, q) => c.xs[p] - c.xs[q]); const xs = idx.map(i => c.xs[i]), ys = idx.map(i => c.ys[i]);
+  const x0 = Math.max(0, Math.ceil(xs[0])), x1 = Math.min(W - 1, Math.floor(xs[n - 1])), tol = c.guided ? Math.max(1, jround(0.4 * px)) : 0, T = offs.length; let j = 0;
+  for (let x = x0; x <= x1; x++) { while (j < n - 2 && xs[j + 1] < x) j++; const f = xs[j + 1] === xs[j] ? 0 : (x - xs[j]) / (xs[j + 1] - xs[j]), yc = ys[j] + f * (ys[j + 1] - ys[j]);
+    let best = 0, bd = Infinity; for (let t = 0; t < T; t++) { const d = Math.abs(ref[x] + offs[t] - yc); if (d < bd) { bd = d; best = t; } }
+    for (let t = 0; t < T; t++) { const d = Math.abs(ref[x] + offs[t] - yc); if (c.guided ? (d > tol && t !== best) : t !== best) cost[t * W + x] = BIG; else if (!c.guided) cost[t * W + x] = 0; }
+    placeholder[x] = 0; }
+}
+function dpStack(cost, T, W, ln, px) {
+  const unit = 15 / px, back = new Int32Array(W * T); let acc = new Float64Array(T);
+  for (let t = 0; t < T; t++) acc[t] = cost[t * W];
+  if (ln.rough) {
+    const lam = Math.max(0.01, ln.smooth) * 0.3 * unit, f = new Float64Array(T), b = new Float64Array(T), fi = new Int32Array(T), bi = new Int32Array(T);
+    for (let x = 1; x < W; x++) { let cm = Infinity, ci = 0;
+      for (let t = 0; t < T; t++) { const m = acc[t] - lam * t; if (m < cm) { cm = m; ci = t; } f[t] = cm + lam * t; fi[t] = ci; }
+      cm = Infinity; ci = T - 1; for (let t = T - 1; t >= 0; t--) { const m = acc[t] + lam * t; if (m < cm) { cm = m; ci = t; } b[t] = cm - lam * t; bi[t] = ci; }
+      for (let t = 0; t < T; t++) { const uf = f[t] <= b[t]; back[x * T + t] = uf ? fi[t] : bi[t]; acc[t] = (uf ? f[t] : b[t]) + cost[t * W + x]; } }
+  } else {
+    const M = Math.max(2, jround(px / 10)), sm = Math.max(0.01, ln.smooth) * 0.3, pen = new Float64Array(M + 1); for (let s = 0; s <= M; s++) pen[s] = sm * (s * unit) ** 2;
+    let nacc = new Float64Array(T);
+    for (let x = 1; x < W; x++) { for (let t = 0; t < T; t++) { let best = Infinity, bt = t;
+        for (let s = -M; s <= M; s++) { const u = t + s; if (u < 0 || u >= T) continue; const v = acc[u] + pen[s < 0 ? -s : s]; if (v < best) { best = v; bt = u; } }
+        nacc[t] = best + cost[t * W + x]; back[x * T + t] = bt; }
+      const tmp = acc; acc = nacc; nacc = tmp; }
+  }
+  const t = new Int32Array(W); let bi = 0; for (let i = 1; i < T; i++) if (acc[i] < acc[bi]) bi = i; t[W - 1] = bi;
+  for (let x = W - 1; x > 0; x--) t[x - 1] = back[x * T + t[x]]; return t;
+}
+const hexInt = h => parseInt(h.slice(1), 16);
+function phaseMapStack(r) { const o = new Int32Array(r.W * r.H), cols = r.cfg.layers.map(l => hexInt(l.colour)), nl = r.b.length;
+  for (let x = 0; x < r.W; x++) for (let y = 0; y < r.H; y++) { let k = 0; while (k < nl && y >= r.b[k][x]) k++; o[y * r.W + x] = cols[k]; } return { w: r.W, h: r.H, px: o }; }
+function greyWindow(grey, W, H, lo, hi, bands, sigma) {
+  const g = sigma > 0.3 ? blur(grey, W, H, sigma) : grey, o = new Int32Array(W * H);
+  for (let i = 0; i < o.length; i++) { const v = g[i];
+    if (v < lo) { const q = trunc(Math.max(0, Math.min(255, 30 + 0.4 * v))); o[i] = (q << 16) | (q << 8) | q; }
+    else if (v > hi) { const q = trunc(Math.max(0, Math.min(255, 150 + 0.4 * v))); o[i] = (q << 16) | (q << 8) | q; }
+    else { let t = (v - lo) / Math.max(1e-6, hi - lo); if (bands) t = Math.min(7, Math.floor(t * 8)) / 7; o[i] = turbo(t); } }
+  return { w: W, h: H, px: o };
+}
+function windowAround(r, k) { const d = Math.max(2, jround(r.PX)), v = [];
+  for (let x = 0; x < r.W; x += 2) for (let o = -d; o <= d; o++) v.push(r.grey[clampI(r.b[k][x] + o, 0, r.H - 1) * r.W + x]);
+  const s = Float64Array.from(v).sort(); return [s[trunc(0.05 * (s.length - 1))], s[trunc(0.95 * (s.length - 1))]]; }
+
+const api = { BOUNDARY_NAMES, LAYER_NAMES, PHASE_COL, PHASE_NAMES, CUES, GR, defaultParams, analyse, analyseStack, scaleBar, rotateCrop, inpaintGreen, stats, median, otsu,
+  phaseMap, falseColour, traceColour, traceWindow, labelMap, phaseMapStack, greyWindow, windowAround, turbo, blur,
+  stackSample3, stackReflow, stackSample3Generic, stackBlank, syncLines, lineName, anchorOf, stackProblems, stackSummary, stackToText, parseStack };
+if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.IMC = api;
+})(typeof self !== 'undefined' ? self : this);

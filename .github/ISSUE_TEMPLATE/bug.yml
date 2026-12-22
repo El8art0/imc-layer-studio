@@ -1,0 +1,28 @@
+name: Bug
+description: Quelque chose ne marche pas (détection, interface, export)
+labels: [bug]
+body:
+  - type: dropdown
+    id: partie
+    attributes:
+      label: Partie concernée
+      options: [Set up / échelle, View, Fix lines, Results / exports, Piles de couches, Version hors ligne, Autre]
+    validations:
+      required: true
+  - type: textarea
+    id: quoi
+    attributes:
+      label: Ce qui se passe
+      description: Ce que tu as fait, ce que tu attendais, ce qui s'est passé. Ne pas joindre de micrographie confidentielle.
+    validations:
+      required: true
+  - type: textarea
+    id: reglages
+    attributes:
+      label: Réglages
+      description: Pile de couches, px/µm, rotation.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: Version (CHANGELOG), en ligne ou hors ligne, et navigateur.
