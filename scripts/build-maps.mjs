@@ -27,7 +27,8 @@ const HISTORY = [
   ['Web app', 'v0.1.0', ['same detection,', 'in the browser'], 'done'],
   ['Annotations', 'v0.2.0', ['sample images,', 'first release zip'], 'done'],
   ['Library', 'v0.3.0', ['saved work, one', 'folder per image'], 'done'],
-  ['Compile mode', 'v0.4.0', ['a report from', 'several images'], 'done']
+  ['Compile mode', 'v0.4.0', ['a report from', 'several images'], 'done'],
+  ['U-Net detection', 'next', ['learned from', 'validated images'], 'dev']
 ];
 const latest = HISTORY.filter(h => h[3] === 'done').at(-1)[1];
 if (latest !== 'v' + version) throw new Error(`HISTORY ends at ${latest} but package.json says ${version}: update scripts/build-maps.mjs`);
@@ -63,12 +64,12 @@ function appMap() {
   const used = [...Object.values(STEPS), ...HISTORY].map(s => s.at(-1));
   Object.entries(STATE).filter(([k]) => used.includes(k)).map(([, v]) => v).forEach(([c, label], i) => out.push(rect(32, C + 20 + i * 38, 34, 22, { stroke: c, dash: i === 1, r: 5 }), text(80, C + 37 + i * 38, label, { size: 18, fill: TEXT })));
   // development
-  const D = 592;
+  const D = 592, X2 = i => 30 + i * Math.min(235, 1170 / HISTORY.length);
   out.push(`<path d="M30 530 H1170" stroke="#34373e" stroke-width="2"/>`, text(30, D - 14, 'Its development', { size: 27, bold: true, fill: TEXT }));
-  HISTORY.forEach(([name, ver, lines, state], i) => { const x = X(i) + 12, y = D + 34, c = STATE[state][0];
-    if (i) out.push(`<path d="M${X(i - 1) + 24} ${y} H${x - 12}" stroke="${c}" stroke-width="4"${state === 'dev' ? ' stroke-dasharray="8 6"' : ''}/>`);
+  HISTORY.forEach(([name, ver, lines, state], i) => { const x = X2(i) + 12, y = D + 34, c = STATE[state][0];
+    if (i) out.push(`<path d="M${X2(i - 1) + 24} ${y} H${x - 12}" stroke="${c}" stroke-width="4"${state === 'dev' ? ' stroke-dasharray="8 6"' : ''}/>`);
     out.push(`<circle cx="${x}" cy="${y}" r="11" fill="${state === 'dev' ? BG : c}" stroke="${c}" stroke-width="4"/>`,
-      text(X(i), y + 44, name, { size: 21, bold: true, fill: TEXT }), text(X(i), y + 69, ver, { size: 17, bold: true, fill: c }), ...lines.map((l, j) => text(X(i), y + 95 + j * 22, l, { size: 16.5 }))); });
+      text(X2(i), y + 44, name, { size: 21, bold: true, fill: TEXT }), text(X2(i), y + 69, ver, { size: 17, bold: true, fill: c }), ...lines.map((l, j) => text(X2(i), y + 95 + j * 22, l, { size: 16.5 }))); });
   return page(1200, 774, `Map of IMC layer studio ${version}: from image to series report, and version history`, out);
 }
 
