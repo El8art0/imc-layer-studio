@@ -1,6 +1,6 @@
 # Comment on travaille
 
-Projet perso de Nicolas, mené comme `owntone-addons` : chaque fil de travail (humain ou Claude)
+Projet perso de Nicolas, mené comme un petit projet d'équipe : chaque fil de travail (humain ou Claude)
 joue un des rôles ci-dessous. Le but est que chaque changement soit petit, relu, testé et réversible.
 
 ## Rôles
