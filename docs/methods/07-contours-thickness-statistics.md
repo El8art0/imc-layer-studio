@@ -22,11 +22,11 @@ For the $`n`$ thickness values of a layer (one per column, or every 0.2 µm on t
 
 Neighbouring columns are strongly correlated (lines are smoothed), so $`n`$ is **not** the number of independent measurements.
 
-**Interval of the mean** (`meanCI`). With $`r_1`$ the lag-1 autocorrelation of the profile, the profile is treated as an AR(1) series:
+**Interval of the mean** (`meanCI`). With $`\rho_k`$ the autocorrelation of the profile at lag $`k`$, the integrated autocorrelation time is summed up to the first negative value ($`k \le n/3`$):
 ```math
-n_{eff} = n\,\frac{1 - r_1}{1 + r_1},\qquad \bar t \pm t_{0.975,\,n_{eff}-1}\,\frac{s}{\sqrt{n_{eff}}},
+\tau = 1 + 2\sum_{k=1}^{K}\rho_k,\qquad n_{eff} = \frac{n}{\tau},\qquad \bar t \pm t_{0.975,\,n_{eff}-1}\,\frac{s}{\sqrt{n_{eff}}},
 ```
-with $`s`$ the SD ($`1/(n-1)`$) and $`t \approx 1.96 + 2.37/\nu + 2.8/\nu^2`$ ($`\nu = n_{eff} - 1`$). On a 2,500-column profile $`n_{eff}`$ is typically 20–50. The interval covers **one field of view**: the scatter between fields, specimens or sections is not in it and needs several pictures per condition.
+with $`s`$ the SD ($`1/(n-1)`$) and $`t \approx 1.96 + 2.37/\nu + 2.8/\nu^2`$ ($`\nu = n_{eff} - 1`$). On the reflow profiles $`n_{eff}`$ is typically 13–44. The interval covers **one field of view**: the scatter between fields, specimens or sections is not in it and needs several pictures per condition.
 
 **Thin layers**: a layer whose median is below 0.8 µm is tagged "thin" (near the resolution of optical microscopy, ASTM B487); its value is indicative.
 

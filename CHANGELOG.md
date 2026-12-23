@@ -19,9 +19,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ### Changed
 - The app is now called **MicroStrata** (before: IMC layer studio). Work saved with earlier versions stays valid.
+- **Reflow series**: a new stack, "grain contour", is the default. The solder/IMC line follows the outline of the IMC grains, undercuts
+  included. Images measured before keep the earlier stack, now marked "(earlier method)", and their values.
 - The library shows the main folder only. When you open the app, work already in the folder is removed from the browser's memory. If some
   work is only in the browser, the app asks what to do with it first.
 - Blend follows the contour lines, undercuts included.
+
+### Fixed
+- Imported work (`.imcwork` and training zips from other people) is written to the main folder at once.
+- Double-click on a row of the full-screen library opens the image.
 
 ## [0.6.1] - 2026-12-23
 

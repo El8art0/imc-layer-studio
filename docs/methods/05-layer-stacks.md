@@ -52,8 +52,8 @@ Between the first and last column of a stroke, the cost is set to $`+\infty`$ ex
 ## 5.6 Thickness
 Per pixel column: $`t_k(x) = (y_k(x) - y_{k-1}(x))/p`$ for each inner layer; the first and last layers (above the first line, below the last) have no thickness.
 
-## 5.7 Grain contour (stack "Reflow series, grain contour (test)", `domains/soldering/detect.js`)
-Optional; the default reflow stack does not use it. The IMC/Ni line uses *abs*, smooth 4. The solder/IMC line is then replaced by the outline of a region:
+## 5.7 Grain contour (stack "Reflow series: grain contour", `domains/soldering/detect.js`)
+Default for the reflows since 2026-12-23; the earlier stack stays available. The IMC/Ni line uses *abs*, smooth 4. The solder/IMC line is then replaced by the outline of a region:
 1. Two grey levels: $`g_L`$ = median 0.3–0.5 µm above the IMC/Ni line; $`g_S = P_{70}`$ over 3 µm beyond the maximum thickness; $`\Delta = g_S - g_L`$.
 2. Pixels with $`g_L - 0.35\Delta \le g \le g_L + 0.5\Delta`$ are candidates; within 0.4 µm of the IMC/Ni line the lower limit is dropped (dark contact line).
 3. Opening with a disc of radius 0.25 µm, then only what is connected to the IMC/Ni line is kept. Its upper outline is the line and may turn back; thickness as in §7.

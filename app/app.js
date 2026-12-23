@@ -44,6 +44,11 @@ function loadStacks() {
   st.stacks = [IMC.stackSample3()];
   const ref = IMC.stackReflow(); st.stacks.push(local[ref.id] ? fromText(local[ref.id], ref.id) : ref); st.stacks[1].ready = true; for (const d of IMC.domainOrder) for (const x of IMC.domains[d].stacks || []) st.stacks.push(Object.assign({ domain: d }, x)); // stacks of the domain modules: read-only, never stored
   for (const id of Object.keys(local)) if (id !== ref.id) { const s = fromText(local[id], id); if (s) st.stacks.push(s); }
+  // a module stack may replace an older one as the default (Nicolas, Dec 23: grain contour for the reflows): listed before it, and taken once instead of it for new images. Saved work keeps its own stack.
+  for (let s of st.stacks.filter(x => x.replaces)) { st.stacks.splice(st.stacks.indexOf(s), 1);
+    const own = st.stacks.findIndex(x => x.id === s.id); if (own >= 0) s = Object.assign(st.stacks.splice(own, 1)[0], { replaces: s.replaces, domain: s.domain }); s.ready = true;   // edited by the user (Edit…)
+    const i = st.stacks.findIndex(x => x.id === s.replaces); st.stacks.splice(i < 0 ? 1 : i, 0, s);
+    if (!LS.get('imc.replaced.' + s.id, false)) { if (st.stackId === s.replaces) st.stackId = s.id; if (LS.get('imc.stackSolder', '') === s.replaces) LS.set('imc.stackSolder', s.id); LS.set('imc.replaced.' + s.id, true); } }
   if (!st.stacks.some(s => s.id === st.stackId)) st.stackId = 'builtin-sample3';
 }
 function fromText(t, id) { try { const s = IMC.parseStack(t); s.id = id; return s; } catch (e) { return null; } }
@@ -65,7 +70,7 @@ async function connectStore() {
 }
 async function connectDownloads() { if (OFFLINE) { st.dl = { save: async o => { const u = URL.createObjectURL(o.data instanceof Blob ? o.data : new Blob([o.data])), a = document.createElement('a'); a.href = u; a.download = o.filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); } }; $('dlNote').textContent = ''; return; } try { if (window.claude && window.claude.use) st.dl = await window.claude.use('downloads'); } catch (e) { st.dl = null; } $('dlNote').textContent = st.dl ? '' : 'Downloads are not available in this view: use the Copy buttons, or open the page on claude.ai.'; }
 function renderStackSel() {
-  $('stackSel').innerHTML = st.stacks.map(s => `<option value="${esc(s.id)}">${esc(s.name)}</option>`).join('');
+  $('stackSel').innerHTML = st.stacks.map(s => `<option value="${esc(s.id)}">${esc(s.name)}${st.stacks.some(x => x.replaces === s.id) ? ' (earlier method)' : ''}</option>`).join('');
   $('stackSel').value = st.stackId; stackChanged(false);
 }
 function stackChanged(run) {
@@ -98,7 +103,7 @@ const tL = (name, colour, minUm, maxUm) => ({ name, colour, minUm, maxUm });
 const tN = (cue, o) => Object.assign({ cue, smooth: 1, rough: false, even: 0, anchor: false }, o || {});
 const TEMPLATES = [
   { key: 'blank', title: 'Empty stack', note: 'Two outer layers and one measured layer, to build your own.', tested: null, make: () => IMC.stackBlank() },
-  { key: 'reflow', title: 'Solder on Ni-plated Cu (reflow series)', note: 'Solder / IMC / Ni / Cu. Same settings as the ready-made Reflow series stack.', tested: 'Tested on the reflow 1–10 images.', make: () => { const s = IMC.stackReflow(); delete s.id; s.name = 'Solder on Ni-plated Cu (copy)'; return s; } },
+  { key: 'reflow', title: 'Solder on Ni-plated Cu (reflow series)', note: 'Solder / IMC / Ni / Cu. Same settings as the ready-made Reflow series stack.', tested: 'Tested on the reflow 1–10 images.', make: () => { const s = IMC.domains.soldering.api.grainStack(); delete s.id; delete s.replaces; s.name = 'Solder on Ni-plated Cu (copy)'; return s; } },
   { key: 'sacCu', title: 'SAC solder on Cu, as reflowed', note: 'Solder / Cu6Sn5 / Cu. Cu3Sn too thin to see, counted in Cu6Sn5.', tested: 'Not tested on a real image.',
     make: () => ({ name: 'SAC on Cu, as reflowed', description: 'Template: SAC solder on bare Cu after reflow. Thickness limits are typical starting values, not measurements.',
       layers: [tL('Solder', '#d8d8d8', 0, 0), tL('Cu6Sn5', '#ffdc00', 0.3, 8), tL('Cu', '#a85a2a', 0, 0)], lines: [tN('GREY_RANGE', { smooth: 2, rough: true }), tN('COPPER', { smooth: 0.5, anchor: true })] }) },
@@ -648,7 +653,7 @@ $('fitBtn').onclick = () => { fit(); draw(); }; $('oneBtn').onclick = () => { co
 $('stackSel').onchange = e => { st.stackId = e.target.value; if (!isCrimpStack(st.stackId)) LS.set('imc.stackSolder', st.stackId); const im = cur(); if (im) im.stackChosen = true; stackChanged(true); };
 $('stNew').onclick = openTemplates;
 $('stEdit').onclick = () => { const s = stack(); if (s.builtin) { const c = IMC.stackSample3Generic(); openEditor(c, true); } else openEditor(s, false); };
-$('stDup').onclick = () => { const s = stack(), c = s.builtin ? IMC.stackSample3Generic() : JSON.parse(JSON.stringify(s)); if (!s.builtin) c.name = 'Copy of ' + s.name; openEditor(c, true); };
+$('stDup').onclick = () => { const s = stack(), c = s.builtin ? IMC.stackSample3Generic() : JSON.parse(JSON.stringify(s)); delete c.replaces; if (!s.builtin) c.name = 'Copy of ' + s.name; openEditor(c, true); };
 $('stDel').onclick = async () => { const s = stack(); if (s.builtin || s.ready) return; if ($('stDel').dataset.arm !== s.id) { $('stDel').dataset.arm = s.id; $('stDel').textContent = 'Click again to delete'; setTimeout(() => { $('stDel').dataset.arm = ''; $('stDel').textContent = 'Delete'; }, 3000); return; }
   $('stDel').dataset.arm = ''; $('stDel').textContent = 'Delete'; st.stacks = st.stacks.filter(x => x !== s); await persistStack(s, true); st.stackId = 'builtin-sample3'; renderStackSel(); stackChanged(true); toast('Stack deleted'); };
 $('stImp').onclick = () => $('stackIn').click();
@@ -1550,9 +1555,10 @@ function lpRender() {
   const ns = [...LP.sel].filter(s => libCache.some(r => r.sha1 === s)).length; $('lpInfo').textContent = `${rows.length} of ${libCache.length} analyses shown${ns ? ` · ${ns} selected` : ''}${LIB.dir ? ` · main folder: ${LIB.dirName}` : ' · kept in this browser (no main folder)'}. Click a row to select, double-click to open; click a column title to sort.`;
   $('lpOpen').disabled = $('lpExp').disabled = $('lpDel').disabled = !ns; const all = $('lpAll'); if (all) all.checked = rows.length > 0 && rows.every(r => LP.sel.has(r.sha1)); }
 $('lpT').addEventListener('click', e => { const h = e.target.closest('th[data-k]'); if (h) { const key = h.dataset.k; if (LP.sort === key) LP.dir = -LP.dir; else { LP.sort = key; LP.dir = key === 'saved' || key.startsWith('L:') ? -1 : 1; } lpSaveCfg(); lpRender(); return; }
+  { const tr = e.target.closest('tr.lr'); if (tr && e.detail === 2 && !e.target.closest('input,button,a')) { setMode('an'); libOpen(tr.dataset.s); return; } } // double click opens: the first click re-renders the row, so no dblclick event arrives (Soldering thread, test13)
   if (e.target.id === 'lpAll') { const on = e.target.checked; lpRows.forEach(r => on ? LP.sel.add(r.sha1) : LP.sel.delete(r.sha1)); lpRender(); return; }
   const tr = e.target.closest('tr.lr'); if (!tr) return; const s = tr.dataset.s; LP.sel.has(s) ? LP.sel.delete(s) : LP.sel.add(s); lpRender(); });
-$('lpT').addEventListener('dblclick', async e => { const tr = e.target.closest('tr.lr'); if (!tr) return; setMode('an'); await libOpen(tr.dataset.s); });
+// double click is handled in the click listener (e.detail === 2)
 ['lpQ', 'lpDom', 'lpStack', 'lpCond', 'lpStat'].forEach(id => $(id).addEventListener(id === 'lpQ' ? 'input' : 'change', lpRender));
 $('lpGroup').onchange = () => { LP.group = $('lpGroup').value; lpSaveCfg(); lpRender(); };
 $('lpColList').onchange = () => { LP.cols = [...$('lpColList').querySelectorAll('input:checked')].map(i => i.value); lpSaveCfg(); lpRender(); };

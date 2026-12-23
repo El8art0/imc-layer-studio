@@ -17,11 +17,13 @@ function stats(v) { // mean, sd, median, p10, p90, min, max
   let m = 0; for (const a of v) m += a; m /= n; let q = 0; for (const a of v) q += (a - m) * (a - m);
   return [m, Math.sqrt(q / n), s[n >> 1], s[trunc(0.1 * n)], s[Math.min(n - 1, trunc(0.9 * n))], s[0], s[n - 1]];
 }
-// Mean with a 95 % interval that accounts for neighbouring columns being correlated (AUD-001 F5): AR(1) effective sample size
-// n_eff = n (1 - r1) / (1 + r1), r1 = lag-1 autocorrelation of the profile; half-width = t(0.975, n_eff - 1) * SD / sqrt(n_eff). Within one field of view only.
-function meanCI(v) { const a = Array.from(v).filter(Number.isFinite), n = a.length; if (n < 3) return null; let m = 0; for (const x of a) m += x; m /= n; let q = 0, c = 0; for (let i = 0; i < n; i++) { q += (a[i] - m) ** 2; if (i) c += (a[i] - m) * (a[i - 1] - m); }
-  const sd = Math.sqrt(q / (n - 1)), r1 = q > 0 ? Math.max(-0.99, Math.min(0.999, c / q)) : 0, ne = Math.max(2, Math.min(n, n * (1 - r1) / (1 + r1))), df = ne - 1, t = 1.96 + 2.37 / df + 2.8 / (df * df);
-  return { mean: m, half: t * sd / Math.sqrt(ne), nEff: ne, n, r1 }; }
+// Mean with a 95 % interval that accounts for neighbouring columns being correlated (AUD-001 F5). Integrated autocorrelation time
+// tau = 1 + 2 * sum_{k>=1} rho_k, summed up to the first negative rho_k (lags <= n/3); n_eff = n / tau; half-width = t(0.975, n_eff - 1) * SD / sqrt(n_eff).
+// (test12 used AR(1) from rho_1, which is far too pessimistic on smooth profiles; Soldering thread review.) Within one field of view only.
+function meanCI(v) { const a = Array.from(v).filter(Number.isFinite), n = a.length; if (n < 3) return null; let m = 0; for (const x of a) m += x; m /= n; let q = 0; for (const x of a) q += (x - m) ** 2;
+  const sd = Math.sqrt(q / (n - 1)); let tau = 1; if (q > 0) for (let k = 1; k <= Math.floor(n / 3); k++) { let c = 0; for (let i = k; i < n; i++) c += (a[i] - m) * (a[i - k] - m); const r = c / q; if (r <= 0) break; tau += 2 * r; }
+  const ne = Math.max(2, Math.min(n, n / tau)), df = ne - 1, t = 1.96 + 2.37 / df + 2.8 / (df * df);
+  return { mean: m, half: t * sd / Math.sqrt(ne), nEff: ne, n, tau }; }
 function medFilt(v, k) { const n = v.length, h = k >> 1, o = new Int32Array(n);
   for (let i = 0; i < n; i++) { const a = Math.max(0, i - h), b = Math.min(n - 1, i + h); const s = Array.prototype.slice.call(v, a, b + 1).sort((p, q) => p - q); o[i] = s[s.length >> 1]; } return o; }
 function medFiltD(v, k) { const n = v.length, h = k >> 1, o = new Float64Array(n);
@@ -475,10 +477,10 @@ function stackSummary(s) { if (s.builtin) return 'Built-in detector: 7 layers, a
   return `${s.layers.length} layers · ${n - m} line${n - m === 1 ? '' : 's'} found automatically` + (m ? ` · ${m} to trace by hand` : ''); }
 const fx2 = v => (Math.round(v * 100) / 100).toFixed(2);
 function stackToText(s) {
-  let b = "# IMC Layer Panel stack. Layers top to bottom; each 'line' sits between the layer before and after it.\n# layer = name | colour | min thickness um | max thickness um   (first and last layer are not measured)\n# line  = method | smoothness | rough (true/false) | keep thickness even | start here (true/false) | optional: image (smooth the line in the image, not its thickness)\n# methods: " + Object.keys(CUES).join(' ') + ' \n';
+  let b = "# IMC Layer Panel stack. Layers top to bottom; each 'line' sits between the layer before and after it.\n# layer = name | colour | min thickness um | max thickness um   (first and last layer are not measured)\n# line  = method | smoothness | rough (true/false) | keep thickness even | start here (true/false) | optional: image (smooth the line in the image, not its thickness) | optional: grain (the line follows the outline of the layer)\n# methods: " + Object.keys(CUES).join(' ') + ' \n';
   b += 'name = ' + s.name + '\n'; if (s.description) b += 'description = ' + s.description.replace(/\n/g, ' ') + '\n'; if (s.builtin) b += 'builtin = true\n';
   s.layers.forEach((l, i) => { b += `layer = ${l.name} | ${l.colour.toLowerCase()} | ${fx2(l.minUm)} | ${fx2(l.maxUm)}\n`;
-    if (i < s.lines.length) { const n = s.lines[i]; b += `line = ${n.cue} | ${fx2(n.smooth)} | ${n.rough} | ${fx2(n.even)} | ${n.anchor}${n.abs ? ' | image' : ''}\n`; } });
+    if (i < s.lines.length) { const n = s.lines[i]; b += `line = ${n.cue} | ${fx2(n.smooth)} | ${n.rough} | ${fx2(n.even)} | ${n.anchor}${n.abs || n.contour ? ' | ' + (n.abs ? 'image' : '') : ''}${n.contour ? ' | ' + n.contour : ''}\n`; } });
   return b;
 }
 function parseStack(text) {
@@ -488,7 +490,7 @@ function parseStack(text) {
     if (k === 'name') s.name = v; else if (k === 'description') s.description = v; else if (k === 'builtin') s.builtin = v === 'true';
     else if (k === 'layer') s.layers.push(L(f[0], /^#[0-9a-f]{6}$/i.test(f[1] || '') ? f[1] : '#888888', f.length > 2 ? num(f[2]) : 0, f.length > 3 ? num(f[3]) : 10));
     else if (k === 'line') { const cue = (f[0] || '').toUpperCase(); if (!CUES[cue]) throw new Error('Unknown method: ' + f[0]);
-      s.lines.push(N(cue, { smooth: f[1] ? num(f[1]) : 1, rough: f[2] === 'true', even: f[3] ? num(f[3]) : 0, anchor: f[4] === 'true', abs: f[5] === 'image' })); } }
+      s.lines.push(N(cue, { smooth: f[1] ? num(f[1]) : 1, rough: f[2] === 'true', even: f[3] ? num(f[3]) : 0, anchor: f[4] === 'true', abs: f[5] === 'image' })); if (f[6] === 'grain') s.lines[s.lines.length - 1].contour = 'grain'; } }
   if (s.layers.length < 2) throw new Error('No layers found in this file.');
   syncLines(s); return s;
 }

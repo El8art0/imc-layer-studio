@@ -172,6 +172,17 @@ async function openWork(tag, old, r) {
   }));
 }
 
+// ---- 3. work measured with the built-in reflow stack keeps that stack, whatever the default becomes
+async function reflowStack(tag, r) {
+  const c = await newContext(), id = p => p.inputValue('#stackSel');
+  try {
+    const p = await start(c, tag, r); if (!await p.locator('#tab-lib').count()) return;
+    await tab(p, 'lib'); await p.click('#libChoose'); await tab(p, 'setup'); await p.selectOption('#stackSel', 'reflow'); await openImage(p);
+    const before = { id: await id(p), values: await values(p) }; await p.waitForTimeout(2000); await p.close();
+    const q = await start(c, 'new', r); await openFromLibrary(q); r.same('built-in reflow stack and its values', { id: await id(q), values: await values(q) }, before);
+  } finally { await c.close(); }
+}
+
 const keep = arg('--keep'), folder = keep || mkdtempSync(join(tmpdir(), 'imc-compat-'));
 async function testVersion(tag) {
   const r = report(), dir = join(folder, tag); mkdirSync(dir, { recursive: true });
@@ -182,6 +193,7 @@ async function testVersion(tag) {
     if (keep && old.main) for (const [k, v] of Object.entries(old.main)) { const f = join(dir, 'main_folder', k); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, Buffer.from(v, 'base64')); }
     await openWork(tag, old, r);
   });
+  await r.step(`${tag}: built-in reflow stack`, () => reflowStack(tag, r));
   await context.close(); console.log(r.lines.join('\n')); return r.failed;
 }
 let failed = 0;
