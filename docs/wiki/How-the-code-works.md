@@ -1,6 +1,6 @@
 # How the code works
 
-This page is for anyone who wants to read or change the code. To understand the method itself, see [How the measurement works](How-the-measurement-works).
+This page is for anyone who wants to read or change the code. To understand the method itself, see [How the measurement works](How-the-measurement-works). The maths of each method are in [Measurement methods](https://github.com/El8art0/imc-layer-studio/blob/main/docs/methods/README.md).
 
 ![Map of the code](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/code_map.svg)
 
@@ -14,6 +14,7 @@ The app is plain JavaScript, with no framework. The interface runs in the page. 
 | `app/app.js` | The interface: opens images, draws the view and the lines, handles corrections, annotations, stacks, exports, saved work, the library and the series report |
 | `app/worker.js` | Receives the requests from the page, keeps the pixels and last result of each image, and calls `core.js` |
 | `app/core.js` | The measurement: scale bar, levelling, the two detectors, the U-Net engine, the map images and the `.imcstack` format |
+| `app/domains/` | One folder for each domain (soldering, crimp…): its detection and its part of the interface. `index.json` gives the order |
 | `vendor/jszip-3.10.1.min.js` | Makes the zip files |
 
 `core.js` is also loaded in the page, for the parts that need no image: reading and writing stacks, default settings and statistics.

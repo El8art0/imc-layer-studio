@@ -73,6 +73,7 @@ npm run compat   # work made by older versions still opens (needs "npm ci" and C
 ```
 
 [How the code works](https://github.com/El8art0/imc-layer-studio/wiki/How-the-code-works) shows the files and how data moves between them.
+[Measurement methods](docs/methods/README.md) gives the maths of each method, for experts who want to check it.
 
 To try a change, run `npm run build` and open the file in `dist/`.
 
@@ -81,7 +82,7 @@ To try a change, run `npm run build` and open the file in `dist/`.
 | `app/` | The app: `index.html`, `app.js` (interface), `core.js` (detection), `worker.js` (background calculation) |
 | `dist/` | The app built into one file, as in the release zip. **Generated**: do not edit it by hand |
 | `samples/` | [9 sample micrographs](samples/README.md) with their expected values |
-| `docs/` | Screenshots, [wiki pages](docs/wiki) and [design decisions](docs/adr/README.md) |
+| `docs/` | Screenshots, [wiki pages](docs/wiki), [measurement methods](docs/methods/README.md) and [design decisions](docs/adr/README.md) |
 | `scripts/`, `release/` | Offline build, maps and release zip |
 | `tests/` | Detection tests |
 | `vendor/` | JSZip 3.10.1 |
