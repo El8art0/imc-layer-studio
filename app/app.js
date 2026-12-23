@@ -993,7 +993,7 @@ async function libItems() {
 let libCache = [];
 async function renderLibrary() {
   const box = $('libList'); if (!box) return;
-  $('libFolder').textContent = LIB.dir ? `Main folder: ${LIB.dirName}${await dirOk(false) ? '' : ' (click "Reconnect folder" to allow access again)'}` : LIB.canFolder ? 'No main folder yet: choose one, the Library lists only that folder.' : 'Folders are not available in this view (they work in the offline file with Chrome or Edge). The work is kept in this browser; use Export to keep a copy.';
+  $('libFolder').textContent = LIB.dir ? `Main folder: ${LIB.dirName}${await dirOk(false) ? '' : ' (click "Reconnect folder" to allow access again)'}` : LIB.canFolder ? 'No main folder yet: the list below is the work kept in this browser only. Choose a main folder to keep it; the Library then lists that folder.' : 'Folders are not available in this view (they work in the offline file with Chrome or Edge). The work is kept in this browser; use Export to keep a copy.';
   $('libReconnect').style.display = LIB.dir && !(await dirOk(false)) ? '' : 'none'; $('libChoose').style.display = LIB.canFolder ? '' : 'none'; $('libChoose').textContent = LIB.dir ? 'Change main folder…' : 'Choose main folder…';
   const q = ($('libSearch').value || '').toLowerCase(); libCache = await libItems();
   const list = libCache.filter(r => !q || (r.name + ' ' + (r.stackName || '') + ' ' + (r.cond || '') + ' ' + sid(r) + (r.toCheck ? ' to check' : '') + (r.reviewed ? ' validated' : '')).toLowerCase().includes(q));

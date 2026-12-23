@@ -61,7 +61,7 @@ function analyseCrimp(src, pxum, opt) {
   const { L, A, B } = labImage(cp.px), green = new Uint8Array(n);
   for (let i = 0; i < n; i++) { const c = cp.px[i], r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; green[i] = g > r + 40 && g > b + 40 ? 1 : 0; }
   const greenD = mDilate(green, W, H, 3), Ls = blur(L, W, H, 1), As = blur(A, W, H, 1.5), Bs = blur(B, W, H, 1.5);
-  const lv = []; for (let i = 0; i < n; i += 3) if (!greenD[i]) lv.push(Ls[i]); const tL = opt.tL > 0 ? opt.tL : otsuR(lv, 0, 100);
+  const lv = []; for (let i = 0; i < n; i += 3) if (!greenD[i]) lv.push(Ls[i]); const tL = (opt.tL > 0 ? opt.tL : otsuR(lv, 0, 100)) + (opt.dL || 0);
   let metal = new Uint8Array(n); for (let i = 0; i < n; i++) metal[i] = Ls[i] > tL && !greenD[i] ? 1 : 0;
   const body = largestCC(mClose(metal, W, H, 2), W, H), bodyF = fillHoles(body, W, H); for (let i = 0; i < n; i++) metal[i] &= bodyF[i];
   // 2-means on (a*, b*) of the metal, scaled by their spread
@@ -113,13 +113,15 @@ function analyseCrimp(src, pxum, opt) {
   { // join the pieces that no border line separates, weakest limit first: strength of a limit = median border strength along it (gaps in a real border do not matter)
     const m0 = pts.length, ar = new Float64Array(m0 + 1), bd = Array.from({ length: m0 + 1 }, () => new Map()), live = new Uint8Array(m0 + 1).fill(1), joins = []; // joins = [strength, a, b], the whole sequence
     for (let i = 0; i < n; i++) { const k = lab[i]; if (!k) continue; ar[k]++; const x = i % W; for (const q of [x < W - 1 ? i + 1 : -1, i + W < n ? i + W : -1]) { const o = q >= 0 ? lab[q] : 0; if (!o || o === k) continue; const v = Math.max(bs[i], bs[q]); if (!bd[k].has(o)) { const l = []; bd[k].set(o, l); bd[o].set(k, l); } bd[k].get(o).push(v); } }
-    const med = l => { const t = l.slice().sort((p, q) => p - q); return t[t.length >> 1]; }, full = Math.PI * rr * rr, str = Array.from({ length: m0 + 1 }, () => new Map()); for (let k = 1; k <= m0; k++) for (const [o, l] of bd[k]) if (o > k) { const v = med(l); str[k].set(o, v); str[o].set(k, v); }
+    const med = l => { const t = l.slice().sort((p, q) => p - q); return t[t.length >> 1]; }, full = Math.PI * rr * rr, ar0 = ar.slice(), str = Array.from({ length: m0 + 1 }, () => new Map()); for (let k = 1; k <= m0; k++) for (const [o, l] of bd[k]) if (o > k) { const v = med(l); str[k].set(o, v); str[o].set(k, v); }
     for (;;) { let bv = Infinity, a = 0, b = 0; for (let k = 1; k <= m0; k++) if (live[k]) for (const [o, v] of str[k]) if (o > k) { const small = Math.min(ar[k], ar[o]) < 0.25 * full, w = small ? 0.3 * v : v; if (w < bv) { bv = w; a = k; b = o; } } // crumbs merge more easily
       if (!a) break; joins.push([bv, a, b]);
       live[b] = 0; ar[a] += ar[b]; for (const [o, l] of bd[b]) { bd[o].delete(b); str[o].delete(b); if (o === a) continue; const m = bd[a].has(o) ? bd[a].get(o).concat(l) : l, v = med(m); bd[a].set(o, m); bd[o].set(a, m); str[a].set(o, v); str[o].set(a, v); } bd[b].clear(); str[b].clear(); }
     // where to stop: the biggest jump in strength (from 'noise inside a strand' to 'real border'), looked for among 2 pieces or more, up to a generous count from the strand size
     let nW1 = 0; for (let k = 1; k <= m0; k++) if (live[k]) nW1 += ar[k]; const nE = nW1 / (1.15 * full), J = joins.length; let top = 0, stop = -1, jump = 1.1;
-    for (let t = 0; t < J; t++) { const left = m0 - t, v = joins[t][0]; if (top > 0 && left >= 2 && left <= 1.6 * nE && v / top > jump) { jump = v / top; stop = t; } top = Math.max(top, v); }
+    // strands of one wire have about the same area: states where the pieces (crumbs aside) are regular come first, the others only count when there is none
+    const now = ar0.slice(), regular = () => { const v = [...now].filter(a => a > 0).sort((p, q) => q - p); let all = 0, acc = 0, typ = v[0]; for (const a of v) all += a; for (const a of v) { acc += a; if (acc >= all / 2) { typ = a; break; } } const w = v.filter(a => a >= 0.3 * typ), m = w.reduce((p, q) => p + q, 0) / w.length; return w.length > 1 && Math.sqrt(w.reduce((p, q) => p + (q - m) ** 2, 0) / w.length) < 0.2 * m; };
+    let reg = false; for (let t = 0; t < J; t++) { const left = m0 - t, v = joins[t][0]; if (top > 0 && left >= 2 && left <= 1.6 * nE && v / top > 1.05) { const e = regular(); if (e === reg ? v / top > jump : e) { reg = e; jump = v / top; stop = t; } } top = Math.max(top, v); now[joins[t][1]] += now[joins[t][2]]; now[joins[t][2]] = 0; }
     if (stop < 0) { stop = joins.findIndex(q => q[0] >= 0.7 * tB); if (stop < 0) stop = J; }
     const skip = new Set(), to = new Int32Array(m0 + 1).map((_, k) => k); for (let t = 0; t < stop; t++) to[joins[t][2]] = joins[t][1];
     // the strands of a wire have about the same area: what stays far below the median is a cut-off piece, joined across its weakest limit
@@ -184,9 +186,14 @@ function applyMarks(base, marks) {
     const id = ++next; for (let i = 0; i < n; i++) if (got[i]) { lab[i] = id; wire[i] = 1; cav[i] = 1; term[i] = 0; voidM[i] = 0; } seeds.set(id, [pts]); did.added++; }
   measure(r); r.marked = seeds.size; r.markLog = did; return r;
 }
+// when the cavity does not come out closed, small shifts of the metal threshold are tried; the result then says so
+function robust(work, pxum, opt) { let err = null; for (const d of [0, 3, -3, 6, -6]) { try { const r = analyseCrimp(work, pxum, d ? Object.assign({}, opt, { dL: d }) : opt); r.dL = d; return r; } catch (e) { if (!/cavity/.test(e.message)) throw e; err = err || e; } } throw err; }
+// reasons to look at the strand count: strands of one wire have about the same area, and borders need a few pixels
+function doubts(r) { const a = r.strandAreas, n = a.length; if (!n) return ['no strand found']; const o = [], m = a.reduce((p, q) => p + q, 0) / n, cv = n > 1 ? Math.sqrt(a.reduce((p, q) => p + (q - m) ** 2, 0) / (n - 1)) / m : 0;
+  if (n === 1) o.push('only one strand found'); if (cv > 0.2) o.push('strand areas differ by ' + Math.round(100 * cv) + ' % (SD)'); if (Math.sqrt(m / Math.PI) * r.PX < 12) o.push('strands too small in the image'); return o; }
 const cache = new WeakMap(); // the automatic result of each image, so that a new mark does not run the whole detection again
 function analyseMarked(work, pxum, m) { const opt = m && m.opt, marks = (m && m.corr || []).filter(c => c && c.tool === 'strand' && Array.isArray(c.xs) && c.xs.length); let c = cache.get(work);
-  if (!c || c.pxum !== pxum || c.opt !== opt) { c = { pxum, opt, base: analyseCrimp(work, pxum, opt) }; cache.set(work, c); }
+  if (!c || c.pxum !== pxum || c.opt !== opt) { c = { pxum, opt, base: robust(work, pxum, opt) }; cache.set(work, c); }
   return marks.length ? applyMarks(c.base, marks) : c.base; }
 
 const CRIMP_COL = [0x00aaff, 0xffc800, 0xa05aff, 0x00dc78, 0xff78c8, 0xc8c8c8];
@@ -200,7 +207,7 @@ function mix(c, k, t) { const r = ((c >> 16) & 255) * (1 - t) + ((k >> 16) & 255
 
 function pack(r) { const a = r.strandAreas, n = a.length, mean = n ? a.reduce((p, q) => p + q, 0) / n : 0, sd = n > 1 ? Math.sqrt(a.reduce((p, q) => p + (q - mean) ** 2, 0) / (n - 1)) : 0;
   return { kind: 'crimp', W: r.W, H: r.H, f: r.f, PX: r.PX, pxumOrig: r.pxumOrig, b: [], placeholder: [], thick: [], xUm: [], cont: null, weak: null,
-    crimp: { voidPct: r.voidPct, compactPct: r.cavityUm2 ? 100 * r.wireUm2 / r.cavityUm2 : 0, cavityUm2: r.cavityUm2, wireUm2: r.wireUm2, voidUm2: r.voidUm2, termUm2: r.termUm2, nStrands: r.nStrands, strandMeanUm2: mean, strandSdUm2: sd, strandAreas: a, marked: r.marked || 0, markLog: r.markLog || null } }; }
+    crimp: { voidPct: r.voidPct, compactPct: r.cavityUm2 ? 100 * r.wireUm2 / r.cavityUm2 : 0, cavityUm2: r.cavityUm2, wireUm2: r.wireUm2, voidUm2: r.voidUm2, termUm2: r.termUm2, nStrands: r.nStrands, strandMeanUm2: mean, strandSdUm2: sd, strandAreas: a, marked: r.marked || 0, markLog: r.markLog || null, dL: r.dL || 0, doubts: r.marked && r.marked === n ? [] : doubts(r) } }; }
 function pctS(v, q) { const s = new Float32Array(Math.ceil(v.length / 100)); for (let i = 0, j = 0; i < v.length && j < s.length; i += 100, j++) s[j] = v[i]; s.sort(); return s[Math.floor(q * (s.length - 1))]; }
 function render(r, view, work) { // views: phase/blend = strand + void overlay, false = false colour (voids white), voidmask = export mask
   if (view === 'voidmask') return crimpMask(r);
@@ -209,5 +216,5 @@ function render(r, view, work) { // views: phase/blend = strand + void overlay, 
 IMC.registerDomain({ id: 'crimp', name: 'Crimp', note: 'Crimped terminal + wire: void rate, strands', detect: true, version: 1,
   stacks: [stackCrimp()], // the read-only profile shown in Set up for this domain
   analyse: analyseMarked, pack, render,
-  api: { setLimF: v => { LIMF = v; }, analyseCrimp, applyMarks, analyseMarked, crimpOverlay, crimpMask, stackCrimp, CRIMP_COL } });
+  api: { setLimF: v => { LIMF = v; }, analyseCrimp, applyMarks, analyseMarked, doubts, crimpOverlay, crimpMask, stackCrimp, CRIMP_COL } });
 })(typeof IMC !== 'undefined' ? IMC : typeof self !== 'undefined' && self.IMC ? self.IMC : require('../../core.js'));

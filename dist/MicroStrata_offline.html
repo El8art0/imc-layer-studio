@@ -1488,13 +1488,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
  *    or along a hole instead of making a vertical wall. */
 (function (IMC) {
 'use strict';
-const T = IMC.tools, RO_UM = 0.25;   // RO_UM: necks and specks thinner than twice this are not IMC (also removes the grey halo of black holes)
+const T = IMC.tools, LO = 0.35, RO_UM = 0.25;   // RO_UM: necks and specks thinner than twice this are not IMC (also removes the grey halo of black holes)
 function grainStack() { const s = IMC.stackReflow(); s.id = 'soldering-reflow-grain'; s.name = 'Reflow series, grain contour (test)';
   s.description = 'Solder / IMC / Ni / Cu, as Reflow series, but the solder/IMC line follows the outline of the IMC grains and may turn back.';
   s.lines[0].contour = 'grain'; Object.assign(s.lines[1], { smooth: 4, abs: true }); return s; }
+// Grey limits of the layer under line k, from two levels: the layer just above the line below (0.3 to 0.5 µm, so that a thin layer does not
+// learn the solder as GREY_RANGE does) and the solder (bright class beyond the search band). hi = half-way, where a blurred edge really is.
+function greyLimits(r, k) {
+  const W = r.W, H = r.H, px = r.PX, G = r.grey, bot = r.b[k + 1], a = [], s = [], d0 = Math.round(0.3 * px), d1 = Math.max(d0 + 1, Math.round(0.5 * px)), f0 = Math.ceil(r.cfg.layers[k + 1].maxUm * px), f1 = f0 + Math.round(3 * px);
+  for (let x = 0; x < W; x += 2) { for (let d = d0; d <= d1; d++) if (bot[x] - d >= 0) a.push(G[(bot[x] - d) * W + x]); for (let d = f0; d < f1; d += 2) if (bot[x] - d >= 0) s.push(G[(bot[x] - d) * W + x]); }
+  if (a.length < 50 || s.length < 50 || !(H > 0)) return null;
+  const q = (v, p) => v[Math.floor(p * (v.length - 1))], A = Float64Array.from(a).sort(), S = Float64Array.from(s).sort(), layer = q(A, 0.5), solder = q(S, 0.7), step = solder - layer;
+  if (!(step > 3)) return null;   // layer and solder too alike (or the line below is misplaced): no contour
+  return { layer, solder, lo: layer - LO * step, hi: layer + 0.5 * step }; }
 // Outline of the layer under line k: pixels in its grey range, opened, connected to the line below. corr: hand corrections of the lines (kept as drawn).
 function grainContour(r, k, corr) {
-  const W = r.W, H = r.H, px = r.PX, G = r.grey, top = r.b[k], bot = r.b[k + 1], g = r.gr && r.gr[k]; if (!g || !bot || !T.traceTop) return null;
+  const W = r.W, H = r.H, px = r.PX, G = r.grey, top = r.b[k], bot = r.b[k + 1], g = greyLimits(r, k); if (!g || !bot || !T.traceTop) return null;
   const band = Math.ceil(r.cfg.layers[k + 1].maxUm * px), near = Math.round(0.4 * px), hand = new Uint8Array(W);
   for (const c of corr || []) if (c.boundary === k && c.xs && c.xs.length > 1) for (let x = Math.max(0, Math.ceil(Math.min(...c.xs))), e = Math.min(W - 1, Math.floor(Math.max(...c.xs))); x <= e; x++) hand[x] = 1;
   let y0 = H, y1 = 0; for (let x = 0; x < W; x++) { y0 = Math.min(y0, bot[x] - band, top[x]); y1 = Math.max(y1, bot[x] + 2); } y0 = Math.max(0, y0 - 1); y1 = Math.min(H - 1, y1);
@@ -1504,14 +1513,16 @@ function grainContour(r, k, corr) {
   const O = T.mOpen(M, W, h, RO_UM * px);
   for (let x = 0; x < W; x++) for (let y = y0; y <= y1; y++) { const i = (y - y0) * W + x; if (hand[x]) O[i] = M[i]; if (y >= bot[x]) { In[i] = 1; q.push(i); } }
   while (q.length) { const i = q.pop(), x = i % W; for (const j of [i - W, i + W, x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1]) if (j >= 0 && j < W * h && !In[j] && O[j]) { In[j] = 1; q.push(j); } }
+  let cut = 0; for (let x = 0; x < W; x++) { const y = Math.max(0, bot[x] - band + 1 - y0); if (In[y * W + x]) cut++; } if (cut > 0.1 * W) return null;   // runs to the maximum thickness: the layer was not told from the solder
   return T.traceTop(In, W, h, y0);
 }
 // Called by worker.js after the line detection; the contours are applied before the ones drawn by the user.
-function autoContours(r, corr) { const k = r.cfg.lines.findIndex(l => l.contour === 'grain'); if (k < 0) return []; const pts = grainContour(r, k, corr); return pts ? [{ boundary: k, contour: true, auto: true, xs: pts.map(p => p[0]), ys: pts.map(p => p[1]) }] : []; }
+function autoContours(r, corr) { const k = r.cfg.lines.findIndex(l => l.contour === 'grain'); if (k < 0) return []; const pts = grainContour(r, k, corr); if (!pts && r.weak && r.weak[k]) r.weak[k].fill(1);   // no contour: the whole line is shown as a guess
+  return pts ? [{ boundary: k, contour: true, auto: true, xs: pts.map(p => p[0]), ys: pts.map(p => p[1]) }] : []; }
 IMC.registerDomain({ id: 'soldering', name: 'Soldering', note: 'Solder joints, IMC layers (sample 3, reflow, your stacks)', detect: true, version: 2,
   stacks: [grainStack()],   // in addition to the stacks of core.js (Sample 3, Reflow, the user's own stacks)
   analyse: null,            // null = core.js engine (IMC.analyse / IMC.analyseStack), called by worker.js as before
-  autoContours, api: { grainStack, grainContour },
+  autoContours, api: { grainStack, grainContour, greyLimits },
   lines: true });           // layer lines, Fix tab, contours, training export
 })(typeof IMC !== 'undefined' ? IMC : typeof self !== 'undefined' && self.IMC ? self.IMC : require('../../core.js'));
 
@@ -1579,7 +1590,7 @@ function analyseCrimp(src, pxum, opt) {
   const { L, A, B } = labImage(cp.px), green = new Uint8Array(n);
   for (let i = 0; i < n; i++) { const c = cp.px[i], r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; green[i] = g > r + 40 && g > b + 40 ? 1 : 0; }
   const greenD = mDilate(green, W, H, 3), Ls = blur(L, W, H, 1), As = blur(A, W, H, 1.5), Bs = blur(B, W, H, 1.5);
-  const lv = []; for (let i = 0; i < n; i += 3) if (!greenD[i]) lv.push(Ls[i]); const tL = opt.tL > 0 ? opt.tL : otsuR(lv, 0, 100);
+  const lv = []; for (let i = 0; i < n; i += 3) if (!greenD[i]) lv.push(Ls[i]); const tL = (opt.tL > 0 ? opt.tL : otsuR(lv, 0, 100)) + (opt.dL || 0);
   let metal = new Uint8Array(n); for (let i = 0; i < n; i++) metal[i] = Ls[i] > tL && !greenD[i] ? 1 : 0;
   const body = largestCC(mClose(metal, W, H, 2), W, H), bodyF = fillHoles(body, W, H); for (let i = 0; i < n; i++) metal[i] &= bodyF[i];
   // 2-means on (a*, b*) of the metal, scaled by their spread
@@ -1631,13 +1642,15 @@ function analyseCrimp(src, pxum, opt) {
   { // join the pieces that no border line separates, weakest limit first: strength of a limit = median border strength along it (gaps in a real border do not matter)
     const m0 = pts.length, ar = new Float64Array(m0 + 1), bd = Array.from({ length: m0 + 1 }, () => new Map()), live = new Uint8Array(m0 + 1).fill(1), joins = []; // joins = [strength, a, b], the whole sequence
     for (let i = 0; i < n; i++) { const k = lab[i]; if (!k) continue; ar[k]++; const x = i % W; for (const q of [x < W - 1 ? i + 1 : -1, i + W < n ? i + W : -1]) { const o = q >= 0 ? lab[q] : 0; if (!o || o === k) continue; const v = Math.max(bs[i], bs[q]); if (!bd[k].has(o)) { const l = []; bd[k].set(o, l); bd[o].set(k, l); } bd[k].get(o).push(v); } }
-    const med = l => { const t = l.slice().sort((p, q) => p - q); return t[t.length >> 1]; }, full = Math.PI * rr * rr, str = Array.from({ length: m0 + 1 }, () => new Map()); for (let k = 1; k <= m0; k++) for (const [o, l] of bd[k]) if (o > k) { const v = med(l); str[k].set(o, v); str[o].set(k, v); }
+    const med = l => { const t = l.slice().sort((p, q) => p - q); return t[t.length >> 1]; }, full = Math.PI * rr * rr, ar0 = ar.slice(), str = Array.from({ length: m0 + 1 }, () => new Map()); for (let k = 1; k <= m0; k++) for (const [o, l] of bd[k]) if (o > k) { const v = med(l); str[k].set(o, v); str[o].set(k, v); }
     for (;;) { let bv = Infinity, a = 0, b = 0; for (let k = 1; k <= m0; k++) if (live[k]) for (const [o, v] of str[k]) if (o > k) { const small = Math.min(ar[k], ar[o]) < 0.25 * full, w = small ? 0.3 * v : v; if (w < bv) { bv = w; a = k; b = o; } } // crumbs merge more easily
       if (!a) break; joins.push([bv, a, b]);
       live[b] = 0; ar[a] += ar[b]; for (const [o, l] of bd[b]) { bd[o].delete(b); str[o].delete(b); if (o === a) continue; const m = bd[a].has(o) ? bd[a].get(o).concat(l) : l, v = med(m); bd[a].set(o, m); bd[o].set(a, m); str[a].set(o, v); str[o].set(a, v); } bd[b].clear(); str[b].clear(); }
     // where to stop: the biggest jump in strength (from 'noise inside a strand' to 'real border'), looked for among 2 pieces or more, up to a generous count from the strand size
     let nW1 = 0; for (let k = 1; k <= m0; k++) if (live[k]) nW1 += ar[k]; const nE = nW1 / (1.15 * full), J = joins.length; let top = 0, stop = -1, jump = 1.1;
-    for (let t = 0; t < J; t++) { const left = m0 - t, v = joins[t][0]; if (top > 0 && left >= 2 && left <= 1.6 * nE && v / top > jump) { jump = v / top; stop = t; } top = Math.max(top, v); }
+    // strands of one wire have about the same area: states where the pieces (crumbs aside) are regular come first, the others only count when there is none
+    const now = ar0.slice(), regular = () => { const v = [...now].filter(a => a > 0).sort((p, q) => q - p); let all = 0, acc = 0, typ = v[0]; for (const a of v) all += a; for (const a of v) { acc += a; if (acc >= all / 2) { typ = a; break; } } const w = v.filter(a => a >= 0.3 * typ), m = w.reduce((p, q) => p + q, 0) / w.length; return w.length > 1 && Math.sqrt(w.reduce((p, q) => p + (q - m) ** 2, 0) / w.length) < 0.2 * m; };
+    let reg = false; for (let t = 0; t < J; t++) { const left = m0 - t, v = joins[t][0]; if (top > 0 && left >= 2 && left <= 1.6 * nE && v / top > 1.05) { const e = regular(); if (e === reg ? v / top > jump : e) { reg = e; jump = v / top; stop = t; } } top = Math.max(top, v); now[joins[t][1]] += now[joins[t][2]]; now[joins[t][2]] = 0; }
     if (stop < 0) { stop = joins.findIndex(q => q[0] >= 0.7 * tB); if (stop < 0) stop = J; }
     const skip = new Set(), to = new Int32Array(m0 + 1).map((_, k) => k); for (let t = 0; t < stop; t++) to[joins[t][2]] = joins[t][1];
     // the strands of a wire have about the same area: what stays far below the median is a cut-off piece, joined across its weakest limit
@@ -1702,9 +1715,14 @@ function applyMarks(base, marks) {
     const id = ++next; for (let i = 0; i < n; i++) if (got[i]) { lab[i] = id; wire[i] = 1; cav[i] = 1; term[i] = 0; voidM[i] = 0; } seeds.set(id, [pts]); did.added++; }
   measure(r); r.marked = seeds.size; r.markLog = did; return r;
 }
+// when the cavity does not come out closed, small shifts of the metal threshold are tried; the result then says so
+function robust(work, pxum, opt) { let err = null; for (const d of [0, 3, -3, 6, -6]) { try { const r = analyseCrimp(work, pxum, d ? Object.assign({}, opt, { dL: d }) : opt); r.dL = d; return r; } catch (e) { if (!/cavity/.test(e.message)) throw e; err = err || e; } } throw err; }
+// reasons to look at the strand count: strands of one wire have about the same area, and borders need a few pixels
+function doubts(r) { const a = r.strandAreas, n = a.length; if (!n) return ['no strand found']; const o = [], m = a.reduce((p, q) => p + q, 0) / n, cv = n > 1 ? Math.sqrt(a.reduce((p, q) => p + (q - m) ** 2, 0) / (n - 1)) / m : 0;
+  if (n === 1) o.push('only one strand found'); if (cv > 0.2) o.push('strand areas differ by ' + Math.round(100 * cv) + ' % (SD)'); if (Math.sqrt(m / Math.PI) * r.PX < 12) o.push('strands too small in the image'); return o; }
 const cache = new WeakMap(); // the automatic result of each image, so that a new mark does not run the whole detection again
 function analyseMarked(work, pxum, m) { const opt = m && m.opt, marks = (m && m.corr || []).filter(c => c && c.tool === 'strand' && Array.isArray(c.xs) && c.xs.length); let c = cache.get(work);
-  if (!c || c.pxum !== pxum || c.opt !== opt) { c = { pxum, opt, base: analyseCrimp(work, pxum, opt) }; cache.set(work, c); }
+  if (!c || c.pxum !== pxum || c.opt !== opt) { c = { pxum, opt, base: robust(work, pxum, opt) }; cache.set(work, c); }
   return marks.length ? applyMarks(c.base, marks) : c.base; }
 
 const CRIMP_COL = [0x00aaff, 0xffc800, 0xa05aff, 0x00dc78, 0xff78c8, 0xc8c8c8];
@@ -1718,7 +1736,7 @@ function mix(c, k, t) { const r = ((c >> 16) & 255) * (1 - t) + ((k >> 16) & 255
 
 function pack(r) { const a = r.strandAreas, n = a.length, mean = n ? a.reduce((p, q) => p + q, 0) / n : 0, sd = n > 1 ? Math.sqrt(a.reduce((p, q) => p + (q - mean) ** 2, 0) / (n - 1)) : 0;
   return { kind: 'crimp', W: r.W, H: r.H, f: r.f, PX: r.PX, pxumOrig: r.pxumOrig, b: [], placeholder: [], thick: [], xUm: [], cont: null, weak: null,
-    crimp: { voidPct: r.voidPct, compactPct: r.cavityUm2 ? 100 * r.wireUm2 / r.cavityUm2 : 0, cavityUm2: r.cavityUm2, wireUm2: r.wireUm2, voidUm2: r.voidUm2, termUm2: r.termUm2, nStrands: r.nStrands, strandMeanUm2: mean, strandSdUm2: sd, strandAreas: a, marked: r.marked || 0, markLog: r.markLog || null } }; }
+    crimp: { voidPct: r.voidPct, compactPct: r.cavityUm2 ? 100 * r.wireUm2 / r.cavityUm2 : 0, cavityUm2: r.cavityUm2, wireUm2: r.wireUm2, voidUm2: r.voidUm2, termUm2: r.termUm2, nStrands: r.nStrands, strandMeanUm2: mean, strandSdUm2: sd, strandAreas: a, marked: r.marked || 0, markLog: r.markLog || null, dL: r.dL || 0, doubts: r.marked && r.marked === n ? [] : doubts(r) } }; }
 function pctS(v, q) { const s = new Float32Array(Math.ceil(v.length / 100)); for (let i = 0, j = 0; i < v.length && j < s.length; i += 100, j++) s[j] = v[i]; s.sort(); return s[Math.floor(q * (s.length - 1))]; }
 function render(r, view, work) { // views: phase/blend = strand + void overlay, false = false colour (voids white), voidmask = export mask
   if (view === 'voidmask') return crimpMask(r);
@@ -1727,7 +1745,7 @@ function render(r, view, work) { // views: phase/blend = strand + void overlay, 
 IMC.registerDomain({ id: 'crimp', name: 'Crimp', note: 'Crimped terminal + wire: void rate, strands', detect: true, version: 1,
   stacks: [stackCrimp()], // the read-only profile shown in Set up for this domain
   analyse: analyseMarked, pack, render,
-  api: { setLimF: v => { LIMF = v; }, analyseCrimp, applyMarks, analyseMarked, crimpOverlay, crimpMask, stackCrimp, CRIMP_COL } });
+  api: { setLimF: v => { LIMF = v; }, analyseCrimp, applyMarks, analyseMarked, doubts, crimpOverlay, crimpMask, stackCrimp, CRIMP_COL } });
 })(typeof IMC !== 'undefined' ? IMC : typeof self !== 'undefined' && self.IMC ? self.IMC : require('../../core.js'));
 
 // ---- app/domains/pcb/detect.js
@@ -2831,13 +2849,22 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
  *    or along a hole instead of making a vertical wall. */
 (function (IMC) {
 'use strict';
-const T = IMC.tools, RO_UM = 0.25;   // RO_UM: necks and specks thinner than twice this are not IMC (also removes the grey halo of black holes)
+const T = IMC.tools, LO = 0.35, RO_UM = 0.25;   // RO_UM: necks and specks thinner than twice this are not IMC (also removes the grey halo of black holes)
 function grainStack() { const s = IMC.stackReflow(); s.id = 'soldering-reflow-grain'; s.name = 'Reflow series, grain contour (test)';
   s.description = 'Solder / IMC / Ni / Cu, as Reflow series, but the solder/IMC line follows the outline of the IMC grains and may turn back.';
   s.lines[0].contour = 'grain'; Object.assign(s.lines[1], { smooth: 4, abs: true }); return s; }
+// Grey limits of the layer under line k, from two levels: the layer just above the line below (0.3 to 0.5 µm, so that a thin layer does not
+// learn the solder as GREY_RANGE does) and the solder (bright class beyond the search band). hi = half-way, where a blurred edge really is.
+function greyLimits(r, k) {
+  const W = r.W, H = r.H, px = r.PX, G = r.grey, bot = r.b[k + 1], a = [], s = [], d0 = Math.round(0.3 * px), d1 = Math.max(d0 + 1, Math.round(0.5 * px)), f0 = Math.ceil(r.cfg.layers[k + 1].maxUm * px), f1 = f0 + Math.round(3 * px);
+  for (let x = 0; x < W; x += 2) { for (let d = d0; d <= d1; d++) if (bot[x] - d >= 0) a.push(G[(bot[x] - d) * W + x]); for (let d = f0; d < f1; d += 2) if (bot[x] - d >= 0) s.push(G[(bot[x] - d) * W + x]); }
+  if (a.length < 50 || s.length < 50 || !(H > 0)) return null;
+  const q = (v, p) => v[Math.floor(p * (v.length - 1))], A = Float64Array.from(a).sort(), S = Float64Array.from(s).sort(), layer = q(A, 0.5), solder = q(S, 0.7), step = solder - layer;
+  if (!(step > 3)) return null;   // layer and solder too alike (or the line below is misplaced): no contour
+  return { layer, solder, lo: layer - LO * step, hi: layer + 0.5 * step }; }
 // Outline of the layer under line k: pixels in its grey range, opened, connected to the line below. corr: hand corrections of the lines (kept as drawn).
 function grainContour(r, k, corr) {
-  const W = r.W, H = r.H, px = r.PX, G = r.grey, top = r.b[k], bot = r.b[k + 1], g = r.gr && r.gr[k]; if (!g || !bot || !T.traceTop) return null;
+  const W = r.W, H = r.H, px = r.PX, G = r.grey, top = r.b[k], bot = r.b[k + 1], g = greyLimits(r, k); if (!g || !bot || !T.traceTop) return null;
   const band = Math.ceil(r.cfg.layers[k + 1].maxUm * px), near = Math.round(0.4 * px), hand = new Uint8Array(W);
   for (const c of corr || []) if (c.boundary === k && c.xs && c.xs.length > 1) for (let x = Math.max(0, Math.ceil(Math.min(...c.xs))), e = Math.min(W - 1, Math.floor(Math.max(...c.xs))); x <= e; x++) hand[x] = 1;
   let y0 = H, y1 = 0; for (let x = 0; x < W; x++) { y0 = Math.min(y0, bot[x] - band, top[x]); y1 = Math.max(y1, bot[x] + 2); } y0 = Math.max(0, y0 - 1); y1 = Math.min(H - 1, y1);
@@ -2847,14 +2874,16 @@ function grainContour(r, k, corr) {
   const O = T.mOpen(M, W, h, RO_UM * px);
   for (let x = 0; x < W; x++) for (let y = y0; y <= y1; y++) { const i = (y - y0) * W + x; if (hand[x]) O[i] = M[i]; if (y >= bot[x]) { In[i] = 1; q.push(i); } }
   while (q.length) { const i = q.pop(), x = i % W; for (const j of [i - W, i + W, x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1]) if (j >= 0 && j < W * h && !In[j] && O[j]) { In[j] = 1; q.push(j); } }
+  let cut = 0; for (let x = 0; x < W; x++) { const y = Math.max(0, bot[x] - band + 1 - y0); if (In[y * W + x]) cut++; } if (cut > 0.1 * W) return null;   // runs to the maximum thickness: the layer was not told from the solder
   return T.traceTop(In, W, h, y0);
 }
 // Called by worker.js after the line detection; the contours are applied before the ones drawn by the user.
-function autoContours(r, corr) { const k = r.cfg.lines.findIndex(l => l.contour === 'grain'); if (k < 0) return []; const pts = grainContour(r, k, corr); return pts ? [{ boundary: k, contour: true, auto: true, xs: pts.map(p => p[0]), ys: pts.map(p => p[1]) }] : []; }
+function autoContours(r, corr) { const k = r.cfg.lines.findIndex(l => l.contour === 'grain'); if (k < 0) return []; const pts = grainContour(r, k, corr); if (!pts && r.weak && r.weak[k]) r.weak[k].fill(1);   // no contour: the whole line is shown as a guess
+  return pts ? [{ boundary: k, contour: true, auto: true, xs: pts.map(p => p[0]), ys: pts.map(p => p[1]) }] : []; }
 IMC.registerDomain({ id: 'soldering', name: 'Soldering', note: 'Solder joints, IMC layers (sample 3, reflow, your stacks)', detect: true, version: 2,
   stacks: [grainStack()],   // in addition to the stacks of core.js (Sample 3, Reflow, the user's own stacks)
   analyse: null,            // null = core.js engine (IMC.analyse / IMC.analyseStack), called by worker.js as before
-  autoContours, api: { grainStack, grainContour },
+  autoContours, api: { grainStack, grainContour, greyLimits },
   lines: true });           // layer lines, Fix tab, contours, training export
 })(typeof IMC !== 'undefined' ? IMC : typeof self !== 'undefined' && self.IMC ? self.IMC : require('../../core.js'));
 
@@ -2922,7 +2951,7 @@ function analyseCrimp(src, pxum, opt) {
   const { L, A, B } = labImage(cp.px), green = new Uint8Array(n);
   for (let i = 0; i < n; i++) { const c = cp.px[i], r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; green[i] = g > r + 40 && g > b + 40 ? 1 : 0; }
   const greenD = mDilate(green, W, H, 3), Ls = blur(L, W, H, 1), As = blur(A, W, H, 1.5), Bs = blur(B, W, H, 1.5);
-  const lv = []; for (let i = 0; i < n; i += 3) if (!greenD[i]) lv.push(Ls[i]); const tL = opt.tL > 0 ? opt.tL : otsuR(lv, 0, 100);
+  const lv = []; for (let i = 0; i < n; i += 3) if (!greenD[i]) lv.push(Ls[i]); const tL = (opt.tL > 0 ? opt.tL : otsuR(lv, 0, 100)) + (opt.dL || 0);
   let metal = new Uint8Array(n); for (let i = 0; i < n; i++) metal[i] = Ls[i] > tL && !greenD[i] ? 1 : 0;
   const body = largestCC(mClose(metal, W, H, 2), W, H), bodyF = fillHoles(body, W, H); for (let i = 0; i < n; i++) metal[i] &= bodyF[i];
   // 2-means on (a*, b*) of the metal, scaled by their spread
@@ -2974,13 +3003,15 @@ function analyseCrimp(src, pxum, opt) {
   { // join the pieces that no border line separates, weakest limit first: strength of a limit = median border strength along it (gaps in a real border do not matter)
     const m0 = pts.length, ar = new Float64Array(m0 + 1), bd = Array.from({ length: m0 + 1 }, () => new Map()), live = new Uint8Array(m0 + 1).fill(1), joins = []; // joins = [strength, a, b], the whole sequence
     for (let i = 0; i < n; i++) { const k = lab[i]; if (!k) continue; ar[k]++; const x = i % W; for (const q of [x < W - 1 ? i + 1 : -1, i + W < n ? i + W : -1]) { const o = q >= 0 ? lab[q] : 0; if (!o || o === k) continue; const v = Math.max(bs[i], bs[q]); if (!bd[k].has(o)) { const l = []; bd[k].set(o, l); bd[o].set(k, l); } bd[k].get(o).push(v); } }
-    const med = l => { const t = l.slice().sort((p, q) => p - q); return t[t.length >> 1]; }, full = Math.PI * rr * rr, str = Array.from({ length: m0 + 1 }, () => new Map()); for (let k = 1; k <= m0; k++) for (const [o, l] of bd[k]) if (o > k) { const v = med(l); str[k].set(o, v); str[o].set(k, v); }
+    const med = l => { const t = l.slice().sort((p, q) => p - q); return t[t.length >> 1]; }, full = Math.PI * rr * rr, ar0 = ar.slice(), str = Array.from({ length: m0 + 1 }, () => new Map()); for (let k = 1; k <= m0; k++) for (const [o, l] of bd[k]) if (o > k) { const v = med(l); str[k].set(o, v); str[o].set(k, v); }
     for (;;) { let bv = Infinity, a = 0, b = 0; for (let k = 1; k <= m0; k++) if (live[k]) for (const [o, v] of str[k]) if (o > k) { const small = Math.min(ar[k], ar[o]) < 0.25 * full, w = small ? 0.3 * v : v; if (w < bv) { bv = w; a = k; b = o; } } // crumbs merge more easily
       if (!a) break; joins.push([bv, a, b]);
       live[b] = 0; ar[a] += ar[b]; for (const [o, l] of bd[b]) { bd[o].delete(b); str[o].delete(b); if (o === a) continue; const m = bd[a].has(o) ? bd[a].get(o).concat(l) : l, v = med(m); bd[a].set(o, m); bd[o].set(a, m); str[a].set(o, v); str[o].set(a, v); } bd[b].clear(); str[b].clear(); }
     // where to stop: the biggest jump in strength (from 'noise inside a strand' to 'real border'), looked for among 2 pieces or more, up to a generous count from the strand size
     let nW1 = 0; for (let k = 1; k <= m0; k++) if (live[k]) nW1 += ar[k]; const nE = nW1 / (1.15 * full), J = joins.length; let top = 0, stop = -1, jump = 1.1;
-    for (let t = 0; t < J; t++) { const left = m0 - t, v = joins[t][0]; if (top > 0 && left >= 2 && left <= 1.6 * nE && v / top > jump) { jump = v / top; stop = t; } top = Math.max(top, v); }
+    // strands of one wire have about the same area: states where the pieces (crumbs aside) are regular come first, the others only count when there is none
+    const now = ar0.slice(), regular = () => { const v = [...now].filter(a => a > 0).sort((p, q) => q - p); let all = 0, acc = 0, typ = v[0]; for (const a of v) all += a; for (const a of v) { acc += a; if (acc >= all / 2) { typ = a; break; } } const w = v.filter(a => a >= 0.3 * typ), m = w.reduce((p, q) => p + q, 0) / w.length; return w.length > 1 && Math.sqrt(w.reduce((p, q) => p + (q - m) ** 2, 0) / w.length) < 0.2 * m; };
+    let reg = false; for (let t = 0; t < J; t++) { const left = m0 - t, v = joins[t][0]; if (top > 0 && left >= 2 && left <= 1.6 * nE && v / top > 1.05) { const e = regular(); if (e === reg ? v / top > jump : e) { reg = e; jump = v / top; stop = t; } } top = Math.max(top, v); now[joins[t][1]] += now[joins[t][2]]; now[joins[t][2]] = 0; }
     if (stop < 0) { stop = joins.findIndex(q => q[0] >= 0.7 * tB); if (stop < 0) stop = J; }
     const skip = new Set(), to = new Int32Array(m0 + 1).map((_, k) => k); for (let t = 0; t < stop; t++) to[joins[t][2]] = joins[t][1];
     // the strands of a wire have about the same area: what stays far below the median is a cut-off piece, joined across its weakest limit
@@ -3045,9 +3076,14 @@ function applyMarks(base, marks) {
     const id = ++next; for (let i = 0; i < n; i++) if (got[i]) { lab[i] = id; wire[i] = 1; cav[i] = 1; term[i] = 0; voidM[i] = 0; } seeds.set(id, [pts]); did.added++; }
   measure(r); r.marked = seeds.size; r.markLog = did; return r;
 }
+// when the cavity does not come out closed, small shifts of the metal threshold are tried; the result then says so
+function robust(work, pxum, opt) { let err = null; for (const d of [0, 3, -3, 6, -6]) { try { const r = analyseCrimp(work, pxum, d ? Object.assign({}, opt, { dL: d }) : opt); r.dL = d; return r; } catch (e) { if (!/cavity/.test(e.message)) throw e; err = err || e; } } throw err; }
+// reasons to look at the strand count: strands of one wire have about the same area, and borders need a few pixels
+function doubts(r) { const a = r.strandAreas, n = a.length; if (!n) return ['no strand found']; const o = [], m = a.reduce((p, q) => p + q, 0) / n, cv = n > 1 ? Math.sqrt(a.reduce((p, q) => p + (q - m) ** 2, 0) / (n - 1)) / m : 0;
+  if (n === 1) o.push('only one strand found'); if (cv > 0.2) o.push('strand areas differ by ' + Math.round(100 * cv) + ' % (SD)'); if (Math.sqrt(m / Math.PI) * r.PX < 12) o.push('strands too small in the image'); return o; }
 const cache = new WeakMap(); // the automatic result of each image, so that a new mark does not run the whole detection again
 function analyseMarked(work, pxum, m) { const opt = m && m.opt, marks = (m && m.corr || []).filter(c => c && c.tool === 'strand' && Array.isArray(c.xs) && c.xs.length); let c = cache.get(work);
-  if (!c || c.pxum !== pxum || c.opt !== opt) { c = { pxum, opt, base: analyseCrimp(work, pxum, opt) }; cache.set(work, c); }
+  if (!c || c.pxum !== pxum || c.opt !== opt) { c = { pxum, opt, base: robust(work, pxum, opt) }; cache.set(work, c); }
   return marks.length ? applyMarks(c.base, marks) : c.base; }
 
 const CRIMP_COL = [0x00aaff, 0xffc800, 0xa05aff, 0x00dc78, 0xff78c8, 0xc8c8c8];
@@ -3061,7 +3097,7 @@ function mix(c, k, t) { const r = ((c >> 16) & 255) * (1 - t) + ((k >> 16) & 255
 
 function pack(r) { const a = r.strandAreas, n = a.length, mean = n ? a.reduce((p, q) => p + q, 0) / n : 0, sd = n > 1 ? Math.sqrt(a.reduce((p, q) => p + (q - mean) ** 2, 0) / (n - 1)) : 0;
   return { kind: 'crimp', W: r.W, H: r.H, f: r.f, PX: r.PX, pxumOrig: r.pxumOrig, b: [], placeholder: [], thick: [], xUm: [], cont: null, weak: null,
-    crimp: { voidPct: r.voidPct, compactPct: r.cavityUm2 ? 100 * r.wireUm2 / r.cavityUm2 : 0, cavityUm2: r.cavityUm2, wireUm2: r.wireUm2, voidUm2: r.voidUm2, termUm2: r.termUm2, nStrands: r.nStrands, strandMeanUm2: mean, strandSdUm2: sd, strandAreas: a, marked: r.marked || 0, markLog: r.markLog || null } }; }
+    crimp: { voidPct: r.voidPct, compactPct: r.cavityUm2 ? 100 * r.wireUm2 / r.cavityUm2 : 0, cavityUm2: r.cavityUm2, wireUm2: r.wireUm2, voidUm2: r.voidUm2, termUm2: r.termUm2, nStrands: r.nStrands, strandMeanUm2: mean, strandSdUm2: sd, strandAreas: a, marked: r.marked || 0, markLog: r.markLog || null, dL: r.dL || 0, doubts: r.marked && r.marked === n ? [] : doubts(r) } }; }
 function pctS(v, q) { const s = new Float32Array(Math.ceil(v.length / 100)); for (let i = 0, j = 0; i < v.length && j < s.length; i += 100, j++) s[j] = v[i]; s.sort(); return s[Math.floor(q * (s.length - 1))]; }
 function render(r, view, work) { // views: phase/blend = strand + void overlay, false = false colour (voids white), voidmask = export mask
   if (view === 'voidmask') return crimpMask(r);
@@ -3070,7 +3106,7 @@ function render(r, view, work) { // views: phase/blend = strand + void overlay, 
 IMC.registerDomain({ id: 'crimp', name: 'Crimp', note: 'Crimped terminal + wire: void rate, strands', detect: true, version: 1,
   stacks: [stackCrimp()], // the read-only profile shown in Set up for this domain
   analyse: analyseMarked, pack, render,
-  api: { setLimF: v => { LIMF = v; }, analyseCrimp, applyMarks, analyseMarked, crimpOverlay, crimpMask, stackCrimp, CRIMP_COL } });
+  api: { setLimF: v => { LIMF = v; }, analyseCrimp, applyMarks, analyseMarked, doubts, crimpOverlay, crimpMask, stackCrimp, CRIMP_COL } });
 })(typeof IMC !== 'undefined' ? IMC : typeof self !== 'undefined' && self.IMC ? self.IMC : require('../../core.js'));
 
 // ---- app/domains/pcb/detect.js
@@ -3127,7 +3163,7 @@ IMC.registerDomain({ id: 'custom', name: 'Custom', note: 'No automatic detection
 (function (IMC) {
 'use strict';
 const log = l => [l.split && l.split + ' split', l.joined && l.joined + ' joined', l.added && l.added + ' added', l.removed && l.removed + ' removed', l.ignored && l.ignored + ' without effect (not on metal)'].filter(Boolean).join(', ') || 'strands confirmed, none changed';
-function rows(r) { const c = r.crimp, mm = v => (v / 1e6).toFixed(4); return (r.pxumOrig > 10 ? [['#ff9800', 'Scale to check', r.pxumOrig.toFixed(2) + ' px/µm', 'too fine for a crimp: type the bar length (e.g. 1000 µm) in Set up. Areas are wrong until then; void rate and strand count are not affected']] : []).concat([['#ff2020', 'Void rate', c.voidPct.toFixed(2) + ' %', 'void / crimp cavity'], ['#00aaff', 'Fill ratio', c.compactPct.toFixed(1) + ' %', 'strands / crimp cavity'],
+function rows(r) { const c = r.crimp, mm = v => (v / 1e6).toFixed(4); return (c.dL ? [['#ff9800', 'Void to check', 'threshold ' + (c.dL > 0 ? '+' : '') + c.dL, 'the cavity did not come out closed with the automatic brightness threshold: check the void mask']] : []).concat((c.doubts || []).length ? [['#ff9800', 'Strands to check', String(c.nStrands), c.doubts.join(', ') + ': compare with the image, correct with Pick strand']] : []).concat(r.pxumOrig > 10 ? [['#ff9800', 'Scale to check', r.pxumOrig.toFixed(2) + ' px/µm', 'too fine for a crimp: type the bar length (e.g. 1000 µm) in Set up. Areas are wrong until then; void rate and strand count are not affected']] : []).concat([['#ff2020', 'Void rate', c.voidPct.toFixed(2) + ' %', 'void / crimp cavity'], ['#00aaff', 'Fill ratio', c.compactPct.toFixed(1) + ' %', 'strands / crimp cavity'],
   ['#00aaff', 'Strands', String(c.nStrands), 'mean ' + Math.round(c.strandMeanUm2) + ' ± ' + Math.round(c.strandSdUm2) + ' µm²'], ...(c.markLog ? [['#ffffff', 'Marked by hand', c.marked + ' of ' + c.nStrands, log(c.markLog)]] : []), [null, 'Crimp cavity', mm(c.cavityUm2) + ' mm²', ''], [null, 'Strands area', mm(c.wireUm2) + ' mm²', ''], ['#ff2020', 'Void area', mm(c.voidUm2) + ' mm²', ''], ['#e0c860', 'Terminal', mm(c.termUm2) + ' mm²', '']]); }
 IMC.registerDomain({ id: 'crimp', ui: {
   lines: false, blendAlpha: 1,
@@ -3140,7 +3176,7 @@ IMC.registerDomain({ id: 'crimp', ui: {
   hide: ['#tabs [data-tab=fix]', '#toolSeg [data-t=poly]', '#toolSeg [data-t=free]', '#toolSeg [data-t=brush]', '#edgeSeg', '#edgeSec'],
   table(r, h) { const R = rows(r); return { head: '<th>Crimp</th><th>Value</th><th></th>',
     body: R.map(([col, n, v, note]) => `<tr><td><span class="sw" style="background:${col || 'transparent'};${col ? '' : 'border-color:transparent'}"></span>${h.esc(n)}</td><td>${h.esc(v)}</td><td class="hint">${h.esc(note)}</td></tr>`).join(''),
-    mini: R.slice(0, r.pxumOrig > 10 ? 4 : 3).map(([col, n, v]) => `<span style="white-space:nowrap"><span class="sw" style="background:${col}"></span>${h.esc(n)} <b>${h.esc(v)}</b></span>`).join(' · ') }; },
+    mini: R.slice(0, 3 + R.findIndex(q => q[1] === 'Void rate')).map(([col, n, v]) => `<span style="white-space:nowrap"><span class="sw" style="background:${col}"></span>${h.esc(n)} <b>${h.esc(v)}</b></span>`).join(' · ') }; },
   legend(r, mode, h) { return mode === 'image' ? '<span class="lt">Crimp</span> Blend shows the void and strand masks'
     : mode === 'false' ? '<span class="lt">False colour</span>' + h.gr('linear-gradient(90deg,#30123b,#4686fb,#1ae4b6,#a2fc3c,#fabb39,#e4460a,#7a0403)', 'dark → bright (2–98 % of the image)') + h.sw('#ffffff', 'Void') + '<span class="hint"> · the void mask is saved as _void_mask.png</span>'
     : '<span class="lt">Crimp</span>' + h.sw('#ff2020', 'Void') + h.sw('#00aaff', 'Strands (neighbours in different colours)') + '<span class="hint"> · terminal and background: image</span>'; },
@@ -4145,7 +4181,7 @@ async function libItems() {
 let libCache = [];
 async function renderLibrary() {
   const box = $('libList'); if (!box) return;
-  $('libFolder').textContent = LIB.dir ? `Main folder: ${LIB.dirName}${await dirOk(false) ? '' : ' (click "Reconnect folder" to allow access again)'}` : LIB.canFolder ? 'No main folder yet: choose one, the Library lists only that folder.' : 'Folders are not available in this view (they work in the offline file with Chrome or Edge). The work is kept in this browser; use Export to keep a copy.';
+  $('libFolder').textContent = LIB.dir ? `Main folder: ${LIB.dirName}${await dirOk(false) ? '' : ' (click "Reconnect folder" to allow access again)'}` : LIB.canFolder ? 'No main folder yet: the list below is the work kept in this browser only. Choose a main folder to keep it; the Library then lists that folder.' : 'Folders are not available in this view (they work in the offline file with Chrome or Edge). The work is kept in this browser; use Export to keep a copy.';
   $('libReconnect').style.display = LIB.dir && !(await dirOk(false)) ? '' : 'none'; $('libChoose').style.display = LIB.canFolder ? '' : 'none'; $('libChoose').textContent = LIB.dir ? 'Change main folder…' : 'Choose main folder…';
   const q = ($('libSearch').value || '').toLowerCase(); libCache = await libItems();
   const list = libCache.filter(r => !q || (r.name + ' ' + (r.stackName || '') + ' ' + (r.cond || '') + ' ' + sid(r) + (r.toCheck ? ' to check' : '') + (r.reviewed ? ' validated' : '')).toLowerCase().includes(q));

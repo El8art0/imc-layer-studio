@@ -6,13 +6,22 @@
  *    or along a hole instead of making a vertical wall. */
 (function (IMC) {
 'use strict';
-const T = IMC.tools, RO_UM = 0.25;   // RO_UM: necks and specks thinner than twice this are not IMC (also removes the grey halo of black holes)
+const T = IMC.tools, LO = 0.35, RO_UM = 0.25;   // RO_UM: necks and specks thinner than twice this are not IMC (also removes the grey halo of black holes)
 function grainStack() { const s = IMC.stackReflow(); s.id = 'soldering-reflow-grain'; s.name = 'Reflow series, grain contour (test)';
   s.description = 'Solder / IMC / Ni / Cu, as Reflow series, but the solder/IMC line follows the outline of the IMC grains and may turn back.';
   s.lines[0].contour = 'grain'; Object.assign(s.lines[1], { smooth: 4, abs: true }); return s; }
+// Grey limits of the layer under line k, from two levels: the layer just above the line below (0.3 to 0.5 µm, so that a thin layer does not
+// learn the solder as GREY_RANGE does) and the solder (bright class beyond the search band). hi = half-way, where a blurred edge really is.
+function greyLimits(r, k) {
+  const W = r.W, H = r.H, px = r.PX, G = r.grey, bot = r.b[k + 1], a = [], s = [], d0 = Math.round(0.3 * px), d1 = Math.max(d0 + 1, Math.round(0.5 * px)), f0 = Math.ceil(r.cfg.layers[k + 1].maxUm * px), f1 = f0 + Math.round(3 * px);
+  for (let x = 0; x < W; x += 2) { for (let d = d0; d <= d1; d++) if (bot[x] - d >= 0) a.push(G[(bot[x] - d) * W + x]); for (let d = f0; d < f1; d += 2) if (bot[x] - d >= 0) s.push(G[(bot[x] - d) * W + x]); }
+  if (a.length < 50 || s.length < 50 || !(H > 0)) return null;
+  const q = (v, p) => v[Math.floor(p * (v.length - 1))], A = Float64Array.from(a).sort(), S = Float64Array.from(s).sort(), layer = q(A, 0.5), solder = q(S, 0.7), step = solder - layer;
+  if (!(step > 3)) return null;   // layer and solder too alike (or the line below is misplaced): no contour
+  return { layer, solder, lo: layer - LO * step, hi: layer + 0.5 * step }; }
 // Outline of the layer under line k: pixels in its grey range, opened, connected to the line below. corr: hand corrections of the lines (kept as drawn).
 function grainContour(r, k, corr) {
-  const W = r.W, H = r.H, px = r.PX, G = r.grey, top = r.b[k], bot = r.b[k + 1], g = r.gr && r.gr[k]; if (!g || !bot || !T.traceTop) return null;
+  const W = r.W, H = r.H, px = r.PX, G = r.grey, top = r.b[k], bot = r.b[k + 1], g = greyLimits(r, k); if (!g || !bot || !T.traceTop) return null;
   const band = Math.ceil(r.cfg.layers[k + 1].maxUm * px), near = Math.round(0.4 * px), hand = new Uint8Array(W);
   for (const c of corr || []) if (c.boundary === k && c.xs && c.xs.length > 1) for (let x = Math.max(0, Math.ceil(Math.min(...c.xs))), e = Math.min(W - 1, Math.floor(Math.max(...c.xs))); x <= e; x++) hand[x] = 1;
   let y0 = H, y1 = 0; for (let x = 0; x < W; x++) { y0 = Math.min(y0, bot[x] - band, top[x]); y1 = Math.max(y1, bot[x] + 2); } y0 = Math.max(0, y0 - 1); y1 = Math.min(H - 1, y1);
@@ -22,13 +31,15 @@ function grainContour(r, k, corr) {
   const O = T.mOpen(M, W, h, RO_UM * px);
   for (let x = 0; x < W; x++) for (let y = y0; y <= y1; y++) { const i = (y - y0) * W + x; if (hand[x]) O[i] = M[i]; if (y >= bot[x]) { In[i] = 1; q.push(i); } }
   while (q.length) { const i = q.pop(), x = i % W; for (const j of [i - W, i + W, x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1]) if (j >= 0 && j < W * h && !In[j] && O[j]) { In[j] = 1; q.push(j); } }
+  let cut = 0; for (let x = 0; x < W; x++) { const y = Math.max(0, bot[x] - band + 1 - y0); if (In[y * W + x]) cut++; } if (cut > 0.1 * W) return null;   // runs to the maximum thickness: the layer was not told from the solder
   return T.traceTop(In, W, h, y0);
 }
 // Called by worker.js after the line detection; the contours are applied before the ones drawn by the user.
-function autoContours(r, corr) { const k = r.cfg.lines.findIndex(l => l.contour === 'grain'); if (k < 0) return []; const pts = grainContour(r, k, corr); return pts ? [{ boundary: k, contour: true, auto: true, xs: pts.map(p => p[0]), ys: pts.map(p => p[1]) }] : []; }
+function autoContours(r, corr) { const k = r.cfg.lines.findIndex(l => l.contour === 'grain'); if (k < 0) return []; const pts = grainContour(r, k, corr); if (!pts && r.weak && r.weak[k]) r.weak[k].fill(1);   // no contour: the whole line is shown as a guess
+  return pts ? [{ boundary: k, contour: true, auto: true, xs: pts.map(p => p[0]), ys: pts.map(p => p[1]) }] : []; }
 IMC.registerDomain({ id: 'soldering', name: 'Soldering', note: 'Solder joints, IMC layers (sample 3, reflow, your stacks)', detect: true, version: 2,
   stacks: [grainStack()],   // in addition to the stacks of core.js (Sample 3, Reflow, the user's own stacks)
   analyse: null,            // null = core.js engine (IMC.analyse / IMC.analyseStack), called by worker.js as before
-  autoContours, api: { grainStack, grainContour },
+  autoContours, api: { grainStack, grainContour, greyLimits },
   lines: true });           // layer lines, Fix tab, contours, training export
 })(typeof IMC !== 'undefined' ? IMC : typeof self !== 'undefined' && self.IMC ? self.IMC : require('../../core.js'));
