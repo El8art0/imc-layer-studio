@@ -5,7 +5,7 @@ It describes version **0.6.2**. The code is the reference: each section names th
 
 | File | Content |
 |---|---|
-| [01-image-preparation.md](01-image-preparation.md) | Scale bar, green bar removal, levelling, resampling, colour spaces, grey normalisation |
+| [01-image-preparation.md](01-image-preparation.md) | Scale bar, green bar removal, levelling, resampling, colour spaces, grey normalisation, optional pre-filters |
 | [02-toolbox.md](02-toolbox.md) | Shared tools: Gaussian and box filters, Otsu thresholds, distance transform, morphology, connected components |
 | [03-dynamic-programming.md](03-dynamic-programming.md) | How a boundary line is found: minimum-cost path, smooth and rough penalties |
 | [04-soldering-builtin.md](04-soldering-builtin.md) | Built-in detector of sample 3 (Al2O3 / Ni / IMC / Sn alloy / Cu6Sn5 / Cu3Sn / Cu) |

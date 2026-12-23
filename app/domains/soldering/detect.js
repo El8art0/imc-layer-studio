@@ -1,10 +1,34 @@
 /* MicroStrata domain module: SOLDERING (solder joints, IMC layers). Detection part.
- * The detection engine itself (built-in sample-3 detector + configurable layer stacks + contours + U-Net) is still in core.js
- * (it is the original IMC layer studio engine); this module declares the domain and uses it. The Soldering thread can move code here step by step. */
+ * The detection engine itself (built-in sample-3 detector + configurable layer stacks + contours + U-Net) is still in core.js.
+ * This module adds the stack "Reflow series, grain contour" (test, not the default):
+ *  - the IMC/Ni line is smoothed in the image, so it no longer leaves the dark contact line in humps;
+ *  - the solder/IMC line is the outline of the IMC region (grey of the IMC, connected to the Ni), so it can turn back under a grain
+ *    or along a hole instead of making a vertical wall. */
 (function (IMC) {
 'use strict';
-IMC.registerDomain({ id: 'soldering', name: 'Soldering', note: 'Solder joints, IMC layers (sample 3, reflow, your stacks)', detect: true, version: 1,
-  stacks: null,   // null = the layer stacks of core.js (Sample 3, Reflow, the user's own stacks)
-  analyse: null,  // null = core.js engine (IMC.analyse / IMC.analyseStack), called by worker.js as before
-  lines: true });  // layer lines, Fix tab, contours, training export
+const T = IMC.tools, RO_UM = 0.25;   // RO_UM: necks and specks thinner than twice this are not IMC (also removes the grey halo of black holes)
+function grainStack() { const s = IMC.stackReflow(); s.id = 'soldering-reflow-grain'; s.name = 'Reflow series, grain contour (test)';
+  s.description = 'Solder / IMC / Ni / Cu, as Reflow series, but the solder/IMC line follows the outline of the IMC grains and may turn back.';
+  s.lines[0].contour = 'grain'; Object.assign(s.lines[1], { smooth: 4, abs: true }); return s; }
+// Outline of the layer under line k: pixels in its grey range, opened, connected to the line below. corr: hand corrections of the lines (kept as drawn).
+function grainContour(r, k, corr) {
+  const W = r.W, H = r.H, px = r.PX, G = r.grey, top = r.b[k], bot = r.b[k + 1], g = r.gr && r.gr[k]; if (!g || !bot || !T.traceTop) return null;
+  const band = Math.ceil(r.cfg.layers[k + 1].maxUm * px), near = Math.round(0.4 * px), hand = new Uint8Array(W);
+  for (const c of corr || []) if (c.boundary === k && c.xs && c.xs.length > 1) for (let x = Math.max(0, Math.ceil(Math.min(...c.xs))), e = Math.min(W - 1, Math.floor(Math.max(...c.xs))); x <= e; x++) hand[x] = 1;
+  let y0 = H, y1 = 0; for (let x = 0; x < W; x++) { y0 = Math.min(y0, bot[x] - band, top[x]); y1 = Math.max(y1, bot[x] + 2); } y0 = Math.max(0, y0 - 1); y1 = Math.min(H - 1, y1);
+  const h = y1 - y0 + 1, M = new Uint8Array(W * h), In = new Uint8Array(W * h), q = [];
+  for (let x = 0; x < W; x++) for (let y = y0; y <= y1; y++) { const v = G[y * W + x], d = bot[x] - y, i = (y - y0) * W + x;   // the dark contact line itself (d < near) belongs to the layer
+    M[i] = d <= 0 || (hand[x] ? y >= top[x] : (d < near && v <= g.hi) || (d < band && v >= g.lo && v <= g.hi)) ? 1 : 0; }
+  const O = T.mOpen(M, W, h, RO_UM * px);
+  for (let x = 0; x < W; x++) for (let y = y0; y <= y1; y++) { const i = (y - y0) * W + x; if (hand[x]) O[i] = M[i]; if (y >= bot[x]) { In[i] = 1; q.push(i); } }
+  while (q.length) { const i = q.pop(), x = i % W; for (const j of [i - W, i + W, x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1]) if (j >= 0 && j < W * h && !In[j] && O[j]) { In[j] = 1; q.push(j); } }
+  return T.traceTop(In, W, h, y0);
+}
+// Called by worker.js after the line detection; the contours are applied before the ones drawn by the user.
+function autoContours(r, corr) { const k = r.cfg.lines.findIndex(l => l.contour === 'grain'); if (k < 0) return []; const pts = grainContour(r, k, corr); return pts ? [{ boundary: k, contour: true, auto: true, xs: pts.map(p => p[0]), ys: pts.map(p => p[1]) }] : []; }
+IMC.registerDomain({ id: 'soldering', name: 'Soldering', note: 'Solder joints, IMC layers (sample 3, reflow, your stacks)', detect: true, version: 2,
+  stacks: [grainStack()],   // in addition to the stacks of core.js (Sample 3, Reflow, the user's own stacks)
+  analyse: null,            // null = core.js engine (IMC.analyse / IMC.analyseStack), called by worker.js as before
+  autoContours, api: { grainStack, grainContour },
+  lines: true });           // layer lines, Fix tab, contours, training export
 })(typeof IMC !== 'undefined' ? IMC : typeof self !== 'undefined' && self.IMC ? self.IMC : require('../../core.js'));

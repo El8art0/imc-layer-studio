@@ -198,7 +198,7 @@ async function openFiles(files, noAsk) {
 function select(i) { if (typeof annCommit === 'function') { annCommit(); ann.sel = -1; } st.pend = []; st.cur = i; const im = cur(); st.draft = null; st.viewKey = ''; st.viewCanvas = null; $('empty').style.display = im ? 'none' : '';
   if (im && im.stackId !== st.stackId && st.stacks.some(s => s.id === im.stackId)) { st.stackId = im.stackId; $('stackSel').value = st.stackId; stackChanged(false); } domainUi();
   $('rot').value = im ? im.rot : 0; $('rotOut').textContent = (im ? im.rot : 0).toFixed(2) + '°';
-  if (im) { $('barUm').value = im.barUm; $('pxTyped').value = im.pxTyped > 0 ? im.pxTyped : ''; $('reviewed').checked = !!im.reviewed; $('cond').value = im.cond || ''; $('sample').value = im.sample || ''; $('sn').value = im.sn || ''; sidUi(); trainStateUi(); } if (typeof tcUi === 'function') tcUi();
+  if (typeof preUi === 'function') preUi(); if (im) { $('barUm').value = im.barUm; $('pxTyped').value = im.pxTyped > 0 ? im.pxTyped : ''; $('reviewed').checked = !!im.reviewed; { const lay = (im.domain || 'soldering') === 'soldering'; $('reviewed').disabled = !lay && !im.reviewed; $('reviewed').title = lay ? '' : 'Training for this domain needs hand-corrected region masks (coming): Validated is off for now'; } $('cond').value = im.cond || ''; $('sample').value = im.sample || ''; $('sn').value = im.sn || ''; sidUi(); trainStateUi(); } if (typeof tcUi === 'function') tcUi();
   fit(); renderThumbs(); refreshView(); updateAll(); if (typeof wkStatus === 'function') { wkStatus(); annUi(); unetUi(); } }
 function renderThumbs() {
   $('thumbs').innerHTML = st.imgs.map((im, i) => `<button class="thumb ${i === st.cur ? 'on' : ''}" data-i="${i}" draggable="true" title="Drag to change the order (used by Compile)"><span class="tx" data-x="${i}" role="button" title="Close this image (its work stays in the Library)" aria-label="Close ${esc(im.name)}">✕</span><canvas width="112" height="84" data-t="${i}"></canvas><span><span class="n">${esc(im.name)}</span><br><span class="s">${im.busy ? 'detecting…' : im.err ? 'error' : im.res ? thumbLine(im) : 'waiting'}</span></span></button>`).join('');
@@ -215,10 +215,11 @@ async function analyse(im) {
   im.busy = true; im.again = false; im.err = ''; setState('Detecting ' + im.name + '…', true); renderThumbs();
   const s = stack(); im.stackId = s.id;
   try {
-    const out = await call({ op: 'analyse', key: im.key, rot: im.rot, pxTyped: im.pxTyped, barUm: im.barUm, removeGreen: st.removeGreen, wantWork: im.rot !== 0 && im.work === im.src,
+    const out = await call({ op: 'analyse', key: im.key, rot: im.rot, pxTyped: im.pxTyped, barUm: im.barUm, removeGreen: st.removeGreen, pre: im.pre || null, wantWork: im.rot !== 0 && im.work === im.src,
       params: s.builtin ? Object.assign({}, st.params, { edge: st.edge }) : null, domain: im.domain || 'soldering', stack: s.builtin ? null : { name: s.name, layers: s.layers, lines: s.lines, edge: st.edge, crimp: !!s.crimp }, corr: (im.unetCorr || []).concat(im.corr) });
     if (out.work) { if (im.rot === 0) im.work = im.src; else im.work = toCanvas(out.work.w, out.work.h, new Int32Array(out.work.buf)); }
     im.res = out.res; im.stackSnap = JSON.parse(JSON.stringify(s));
+    im.preCanvas = null; if (IMC.preActive(im.pre) && st.preShow) { const pv = await call({ op: 'prePreview', key: im.key }); im.preCanvas = toCanvas(pv.w, pv.h, new Int32Array(pv.buf)); }
   } catch (e) { im.err = e.message; im.res = null; }
   im.busy = false; setState(im.err ? im.err : 'Done', false, !!im.err); renderThumbs();
   if (im === cur()) { st.viewKey = ''; await refreshView(); updateAll(); }
@@ -260,7 +261,17 @@ function legendHtml() { const im = cur(), m = st.view.mode, r = im && im.res; if
   if (m === 'edges') return '<span class="lt">Edges</span>' + sw('#2a2a2a', `darker than ${f0(st.view.eLo)}`) + gr(st.view.eBands ? 'linear-gradient(90deg,#30123b 0 14%,#4686fb 14% 28%,#1ae4b6 28% 43%,#a2fc3c 43% 57%,#fabb39 57% 71%,#e4460a 71% 86%,#7a0403 86%)' : TURBO_CSS, `grey ${f0(st.view.eLo)}–${f0(st.view.eHi)}`) + sw('#e0e0e0', `brighter than ${f0(st.view.eHi)}`) + (custom ? '' : sw('#1a1020', 'Al2O3') + sw('#8a4a22', 'Cu')) + ' ' + lines;
   return lines; }
 let legendLast = null; function legendUi() { const h = legendHtml(); if (h !== legendLast) { legendLast = h; $('legend').innerHTML = h; } }
-function draw() { legendUi();
+// ---- tools declared by a domain module (ui.tools): marks drawn on the image, kept in im.corr as { tool, not, xs, ys } and given to the module's analyse()
+const domTool = t => { for (const d of IMC.domainOrder) for (const x of DUI(d).tools || []) if ('x-' + x.t === t) return x; return null; };
+for (const d of IMC.domainOrder) for (const x of DUI(d).tools || []) { const b = document.createElement('button'); b.dataset.t = 'x-' + x.t; b.dataset.dom = d; b.textContent = x.label; b.title = x.title || ''; b.hidden = true; $('toolSeg').appendChild(b); }
+function domToolsUi() { const im = cur(), d = im ? im.domain || 'soldering' : ''; for (const b of document.querySelectorAll('#toolSeg [data-dom]')) { b.hidden = b.dataset.dom !== d; if (b.hidden && st.tool === b.dataset.t) { st.tool = 'pan'; b.classList.remove('on'); $('toolSeg').querySelector('[data-t=pan]').classList.add('on'); stage.className = 'pan'; st.draft = null; showHint(''); } } }
+const scr = m => [m.xs.map(x => x * st.z + st.ox), m.ys.map(y => y * st.z + st.oy)];
+function drawMarks(o, im) { const U = DUI(im.domain || 'soldering'); if (!U.drawMark) return; const l = im.corr.filter(c => c.tool); if (st.draft && st.draft.kind === 'pick') l.push(st.draft.mark); for (const m of l) { const [X, Y] = scr(m); U.drawMark(o, m, X, Y); } }
+function pickDown(im, p, e) { const near = im.corr.findIndex(c => c.tool && c.xs.some((x, i) => Math.hypot(x - p[0], c.ys[i] - p[1]) * st.z < 8)); if (near >= 0) { im.corr.splice(near, 1); renderCorr(); analyse(im); return; } // a click on a mark removes it
+  st.draft = { kind: 'pick', pts: [], mark: { tool: st.tool.slice(2), not: e.shiftKey || e.button === 2, xs: [p[0]], ys: [p[1]] } }; drag = { pick: true }; }
+function pickEnd(im) { const m = st.draft && st.draft.mark; st.draft = null; if (!im || !m) return; const len = m.xs.reduce((a, x, i) => i ? a + Math.hypot(x - m.xs[i - 1], m.ys[i] - m.ys[i - 1]) : 0, 0); if (m.not || len * st.z < 6) { m.xs = m.xs.slice(0, 1); m.ys = m.ys.slice(0, 1); }
+  m.xs = m.xs.map(v => +v.toFixed(1)); m.ys = m.ys.map(v => +v.toFixed(1)); im.corr.push(m); renderCorr(); analyse(im); }
+function draw() { legendUi(); domToolsUi();
   const dpr = window.devicePixelRatio || 1, w = stage.clientWidth, h = stage.clientHeight;
   for (const c of [base, ov]) { if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); } }
   const b = base.getContext('2d'), o = ov.getContext('2d'); b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, base.width, base.height); o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, ov.width, ov.height);
@@ -270,10 +281,10 @@ function draw() { legendUi();
   b.setTransform(dpr * st.z, 0, 0, dpr * st.z, dpr * st.ox, dpr * st.oy); b.imageSmoothingEnabled = st.z < 1;
   const m = st.view.mode;
   if (st.viewCanvas && m !== 'image' && m !== 'blend') b.drawImage(st.viewCanvas, 0, 0, iw, ih);
-  else { b.drawImage(im.work, 0, 0); if (m === 'blend' && st.viewCanvas) { b.globalAlpha = im.res && im.res.domain && DUI(im.res.domain).blendAlpha != null ? DUI(im.res.domain).blendAlpha : 0.5; b.drawImage(st.viewCanvas, 0, 0, iw, ih); b.globalAlpha = 1; } }
+  else { b.drawImage(st.preShow && im.preCanvas && IMC.preActive(im.pre) ? im.preCanvas : im.work, 0, 0); if (m === 'blend' && st.viewCanvas) { b.globalAlpha = im.res && im.res.domain && DUI(im.res.domain).blendAlpha != null ? DUI(im.res.domain).blendAlpha : 0.5; b.drawImage(st.viewCanvas, 0, 0, iw, ih); b.globalAlpha = 1; } }
   o.setTransform(dpr, 0, 0, dpr, 0, 0); drawLines(o, im, st.z, st.ox, st.oy, st.view.lineW <= 0 ? 1 : st.view.lineW, true);
   drawAnn(o, im, st.z, st.ox, st.oy); drawAnnSel(o, im);
-  drawDraft(o);
+  drawMarks(o, im); drawDraft(o);
 }
 function drawLines(o, im, z, ox, oy, lw, screen) {
   const r = im.res; if (!r || (r.domain && DUI(r.domain).lines === false)) return; const f = r.f, W = r.W, step = Math.max(1, Math.floor(0.7 / (z * f)));
@@ -342,6 +353,7 @@ ov.addEventListener('pointerdown', e => {
   const im = cur(); if (!im) return; ov.setPointerCapture(e.pointerId); const p = toImg(e);
   if (st.tool === 'pan' || space || e.button === 1) { drag = { pan: true, x: e.clientX, y: e.clientY, ox: st.ox, oy: st.oy }; return; }
   if (isAnnTool()) { annDown(im, p); return; }
+  if (st.tool.startsWith('x-')) { pickDown(im, p, e); draw(); return; }
   if (st.tool === 'poly') { if (!st.draft || st.draft.done || st.draft.kind !== 'poly') st.draft = { kind: 'poly', pts: [] }; st.draft.pts.push(p); draftChanged(); }
   else if (st.tool === 'free') { st.draft = { kind: 'free', pts: [p] }; drag = { free: true }; }
   else if (st.tool === 'measure') { st.draft = { kind: 'measure', pts: [p, p] }; drag = { meas: true }; }
@@ -354,6 +366,7 @@ ov.addEventListener('pointermove', e => {
   if (drag && drag.pan) { st.ox = drag.ox + e.clientX - drag.x; st.oy = drag.oy + e.clientY - drag.y; draw(); }
   else if (drag && drag.free) { const l = st.draft.pts[st.draft.pts.length - 1]; if (Math.hypot(p[0] - l[0], p[1] - l[1]) * st.z > 3) { st.draft.pts.push(p); draw(); } }
   else if (drag && drag.meas) { st.draft.pts[1] = p; draw(); }
+  else if (drag && drag.pick) { const k = st.draft.mark, l = k.xs.length - 1; if (Math.hypot(p[0] - k.xs[l], p[1] - k.ys[l]) * st.z > 3) { k.xs.push(p[0]); k.ys.push(p[1]); draw(); } }
   else if (drag && drag.brush) { brushTo(im, p); draw(); }
   else if (st.draft && st.draft.kind === 'poly' && !st.draft.done) { st.draft.hover = p; draw(); }
 });
@@ -362,8 +375,10 @@ ov.addEventListener('pointerup', () => {
   if (drag && drag.free) { st.draft.done = st.draft.pts.length > 1; draftChanged(); }
   if (drag && drag.meas) { addMeasure(st.draft.pts); st.draft = null; }
   if (drag && drag.brush) brushEnd(cur());
+  if (drag && drag.pick) pickEnd(cur());
   drag = null; draw();
 });
+ov.addEventListener('contextmenu', e => { if (st.tool.startsWith('x-')) e.preventDefault(); });
 ov.addEventListener('dblclick', e => { if (st.tool === 'a-select') { const im = cur(), h = im && annHit(im, toImg(e)); if (h && annList(im)[h.i].t === 'text') { ann.drag = null; annEdit(im, h.i); } return; } if (st.draft && st.draft.kind === 'poly') { finishPoly(); e.preventDefault(); } });
 ov.addEventListener('wheel', e => { e.preventDefault(); const r = ov.getBoundingClientRect(), mx = e.clientX - r.left, my = e.clientY - r.top, k = Math.exp(-e.deltaY * 0.0015), z = Math.max(0.03, Math.min(16, st.z * k));
   st.ox = mx - (mx - st.ox) * z / st.z; st.oy = my - (my - st.oy) * z / st.z; st.z = z; draw(); }, { passive: false });
@@ -404,6 +419,7 @@ function renderMeasures() { const im = cur(), ms = im ? im.measures : []; if (im
     (ms.filter(m => m.auto).length > 1 ? `<tr><td><b>Mean</b></td><td></td><td></td><td><b>${f2(ms.filter(m => m.auto).reduce((s, m) => s + m.auto.um - m.len, 0) / ms.filter(m => m.auto).length)}</b></td></tr>` : '') : ''; }
 
 // ------------------------------------------------------------------ results
+const THIN_UM = 0.8; // AUD-001 F6: optical measurement of thinner layers is indicative only (ASTM B487)
 function resultRows(im) {
   const r = im && im.res; if (!r || r.domain) return []; // domain modules give their own table
   const S = v => IMC.stats(v);
@@ -465,19 +481,19 @@ function updateAll() {
   const OR = im && r ? outlierRows(im) : [], ex = !!(im && im.exclOut); st.outRows = OR;
   const DT = r && r.domain && DUI(r.domain).table ? DUI(r.domain).table(r, { esc }) : null;
   { const hc = DT ? DT.head : '<th>Layer</th><th>Mean ± SD (µm)</th><th>Median</th>'; if ($('rt').tHead.rows[0].innerHTML !== hc) $('rt').tHead.rows[0].innerHTML = hc; }
-  $('rt').tBodies[0].innerHTML = OR.map(x => { const S2 = ex ? x.stIn : x.st; return `<tr><td><span class="sw" style="background:${x.col || 'transparent'};${x.col ? '' : 'border-color:transparent'}"></span>${esc(x.name)}${x.est ? ' <span class="est">≈ trace line</span>' : ''}${x.weakPct >= 1 ? ` <span class="est" title="The line has no clear edge over ${x.weakPct.toFixed(0)} % of the width (View › Show weak edges marks it): the thickness there is a guess. Value on the clear part only: ${x.stStrong ? f2(x.stStrong[0]) + ' ± ' + f2(x.stStrong[1]) + ' µm' : '–'}">weak ${x.weakPct.toFixed(0)} %</span>` : ''}${x.nOut && ex ? ` <span class="hint" title="Outside 1.5 × IQR of the box plot">without ${x.pctOut.toFixed(0)} % outliers</span>` : ''}</td><td class="${x.est ? 'est' : ''}">${x.est ? '≈ ' : ''}${f2(S2[0])} ± ${f2(S2[1])}${x.nOut && ex ? `<br><span class="hint">all: ${f2(x.st[0])}</span>` : ''}</td><td>${f2(S2[2])}</td></tr>`; }).join('');
+  $('rt').tBodies[0].innerHTML = OR.map(x => { const S2 = ex ? x.stIn : x.st; return `<tr><td><span class="sw" style="background:${x.col || 'transparent'};${x.col ? '' : 'border-color:transparent'}"></span>${esc(x.name)}${x.est ? ' <span class="est">≈ trace line</span>' : ''}${x.st[2] < THIN_UM ? ` <span class="est" title="Median below ${THIN_UM} µm: near the limit of optical microscopy (about 0.8 µm, ASTM B487). Treat as indicative.">thin</span>` : ''}${x.weakPct >= 1 ? ` <span class="est" title="The line has no clear edge over ${x.weakPct.toFixed(0)} % of the width (View › Show weak edges marks it): the thickness there is a guess. Value on the clear part only: ${x.stStrong ? f2(x.stStrong[0]) + ' ± ' + f2(x.stStrong[1]) + ' µm' : '–'}">weak ${x.weakPct.toFixed(0)} %</span>` : ''}${x.nOut && ex ? ` <span class="hint" title="Outside 1.5 × IQR of the box plot">without ${x.pctOut.toFixed(0)} % outliers</span>` : ''}</td><td class="${x.est ? 'est' : ''}" title="${(c => c ? `Mean ${f2(c.mean)} µm, 95 % interval ± ${f2(c.half)} µm within this field (about ${Math.round(c.nEff)} independent values out of ${c.n}). ± after the mean is the SD of the profile.` : '')(IMC.meanCI(x.v))}">${x.est ? '≈ ' : ''}${f2(S2[0])} ± ${f2(S2[1])}${x.nOut && ex ? `<br><span class="hint">all: ${f2(x.st[0])}</span>` : ''}</td><td>${f2(S2[2])}</td></tr>`; }).join('');
   if (DT) { $('rt').tBodies[0].innerHTML = DT.body; $('rtMini').innerHTML = DT.mini || ''; }
   drawBox(OR); $('exclOut').checked = ex; { const WR = OR.filter(x => x.weakPct >= 1 && !/total/i.test(x.name)); $('exclNote').innerHTML = [ex && OR.some(x => x.nOut) ? 'Outliers excluded.' : '', WR.length ? 'Weak edge = no clear edge, the line is a guess there (View › Show weak edges). On clear edges only: ' + WR.map(x => `${esc(x.name.replace(/^\S+\s+/, ''))} <b>${x.stStrong ? f2(x.stStrong[0]) : '–'}</b>`).join(', ') + ' µm' : ''].filter(Boolean).join(' '); }
   $('rtMini').innerHTML = OR.filter(x => !/total/i.test(x.name)).map(x => { const S2 = ex ? x.stIn : x.st; return `<span style="white-space:nowrap"><span class="sw" style="background:${x.col || 'transparent'}"></span>${esc(x.name.replace(/^\S+\s+/, ''))} <b>${x.est ? '≈' : ''}${f2(S2[0])}</b></span>`; }).join(' · ');
   $('closeImg').hidden = !im; $('showBox').hidden = !im; $('rtFold').hidden = !im; folderUi();
-  $('scaleInfo').textContent = r ? `${f2(r.pxumOrig)} px/µm ${im.pxTyped > 0 ? '(typed)' : '(read from the ' + im.barUm + ' µm bar)'}` : '–';
+  $('scaleInfo').textContent = r ? `${f2(r.pxumOrig)} px/µm ${im.pxTyped > 0 ? '(typed)' : '(read from the ' + im.barUm + ' µm bar)'}${IMC.preActive(im.pre) ? ' · pre-filters on' : ''}` : '–';
   renderLineLists(); renderCorr(); renderMeasures(); drawCharts(); draw();
 }
 const short = n => { const i = n.indexOf(':'); const s = i > 0 ? n.slice(0, i) : n; return s.length > 30 ? s.slice(0, 29) + '…' : s; };
 function renderCorr() { const im = cur(), L = lineNames(), c = im ? im.corr : [];
   $('corrCount').textContent = c.length ? c.length + ' correction' + (c.length > 1 ? 's' : '') : 'No corrections';
   const px = im && im.res ? im.res.pxumOrig : 1;
-  $('corrList').innerHTML = c.map(k => `<li>${esc((L[k.boundary] || {}).n || '?')} · ${k.contour ? (k.auto ? 'contour found' : k.guided ? 'contour, snapped' : 'contour') : k.guided ? 'snapped' : k.brush === 'pull' ? 'shaped' : k.brush === 'smooth' ? 'smoothed' : 'as drawn'} · x ${(Math.min(...k.xs) / px).toFixed(1)}–${(Math.max(...k.xs) / px).toFixed(1)} µm</li>`).join(''); }
+  $('corrList').innerHTML = c.map(k => `<li>${esc(k.tool ? (k.not ? 'not a ' : '') + k.tool : (L[k.boundary] || {}).n || '?')} · ${k.contour ? (k.auto ? 'contour found' : k.guided ? 'contour, snapped' : 'contour') : k.guided ? 'snapped' : k.brush === 'pull' ? 'shaped' : k.brush === 'smooth' ? 'smoothed' : 'as drawn'} · x ${(Math.min(...k.xs) / px).toFixed(1)}–${(Math.max(...k.xs) / px).toFixed(1)} µm</li>`).join(''); }
 function drawCharts() {
   const im = cur(), rows = resultRows(im).filter(x => !/total/i.test(x.name) && x.st[2] < 15), svg = $('prof'), w = svg.clientWidth || 340, h = 190;
   svg.setAttribute('viewBox', `0 0 ${w} ${h}`);
@@ -520,11 +536,12 @@ function thicknessCsv(im) {
   const step = Math.max(1, Math.round(st.params.stepUm * r.PX)), sn = im.stackSnap; s = 'x_um,' + rows.map(x => x.key + '_um').join(',') + ',' + r.b.map((_, k) => 'y_' + IMC.lineName(sn, k).replace(/[^A-Za-z0-9]+/g, '_') + '_px').join(',') + '\n';
   for (let x = 0; x < r.W; x += step) s += (x / r.PX).toFixed(3) + ',' + rows.map(q => q.v[x].toFixed(3)).join(',') + ',' + r.b.map(b => b[x]).join(',') + '\n'; return s;
 }
-function summaryText(im) { const r = im.res, rows = resultRows(im); let s = `${APP_NAME} – ${im.name}\nStack: ${im.stackSnap.name}\nScale ${f2(r.pxumOrig)} px/µm, field ${(r.W * r.f / r.pxumOrig).toFixed(1)} µm, rotation ${im.rot.toFixed(2)}°\n`;
+function summaryText(im) { const r = im.res, rows = resultRows(im); let s = `${APP_NAME} – ${im.name}\nStack: ${im.stackSnap.name}\n${IMC.preActive(im.pre) ? 'Pre-filters before detection: ' + preText(im.pre) + '\n' : ''}Scale ${f2(r.pxumOrig)} px/µm, field ${(r.W * r.f / r.pxumOrig).toFixed(1)} µm, rotation ${im.rot.toFixed(2)}°\n`;
   if (im.tc && im.tc.type) s += `Test condition: ${tcSummary(im.tc)}\n`; else if (im.cond) s += `Condition: ${im.cond}\n`; if (im.sample || im.sn) s += `Sample: ${sid(im)}\n`;
   if (r.domain && DUI(r.domain).summary) return s + `Domain: ${DOMAINS[r.domain]}\n` + DUI(r.domain).summary(r);
   if (r.kind === 'builtin') s += `Cu side: ${r.aged ? 'aged, Cu3Sn + Cu6Sn5 separated' : 'single Cu-Sn layer (T0)'} (Cu3Sn contrast ${r.cu3snContrast.toFixed(1)} grey)\n`;
-  s += 'Layer\tmean\tSD\tmedian\tP10\tP90\n'; rows.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}${x.est ? ' (estimate: hand line not drawn everywhere)' : ''}\t${f2(x.st[0])}\t${f2(x.st[1])}\t${f2(x.st[2])}\t${f2(x.st[3])}\t${f2(x.st[4])}\n`);
+  s += 'Layer\tmean\tSD\tmedian\tP10\tP90\t95 % interval of the mean (this field)\teffective n\n'; rows.forEach(x => { const c = IMC.meanCI(x.v); s += `${x.name.replace(/\s+/g, ' ')}${x.est ? ' (estimate: hand line not drawn everywhere)' : ''}${x.st[2] < THIN_UM ? ' (thin: below ' + THIN_UM + ' µm, near the optical limit)' : ''}\t${f2(x.st[0])}\t${f2(x.st[1])}\t${f2(x.st[2])}\t${f2(x.st[3])}\t${f2(x.st[4])}\t${c ? '± ' + f2(c.half) : ''}\t${c ? Math.round(c.nEff) : ''}\n`; });
+  s += 'The interval covers this field of view only; differences between fields or specimens are not included.\n';
   const OR = outlierRows(im).filter(x => x.nOut); if (OR.length) { s += `Outliers (beyond 1.5 × IQR)${im.exclOut ? ', excluded in the app' : ''}:\n`; OR.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}\t${x.pctOut.toFixed(1)} % of positions\tmean without ${f2(x.stIn[0])} ± ${f2(x.stIn[1])}\tmedian without ${f2(x.stIn[2])}\n`); }
   const WR = rows.filter(x => x.weakPct >= 1); if (WR.length) { s += 'Weak edges (no clear edge; thickness there is a guess):\n'; WR.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}\t${x.weakPct.toFixed(1)} % of positions\tmean on clear edges only ${x.stStrong ? f2(x.stStrong[0]) + ' ± ' + f2(x.stStrong[1]) : '–'}\tmedian ${x.stStrong ? f2(x.stStrong[2]) : '–'}\n`); }
   if (im.res && im.res.cont && im.res.cont.some(Boolean)) s += 'Contours: some lines turn back (undercuts); thickness = total height of the layer in each column.\n';
@@ -572,11 +589,11 @@ async function trainingAdd(z, im) {
   await z.file('boundaries/' + id + '.csv', bcsv(r));
   const polyOf = (rr, k) => { const f = rr.f || 1; if (rr.cont && rr.cont[k]) { const C = rr.cont[k], o = []; for (let i = 0; i < C.length; i += 2) if (C[i] >= 0 && C[i] < rr.W) o.push([+((C[i] + 0.5) * f).toFixed(2), +((C[i + 1] + 0.5) * f).toFixed(2)]); return o; } return Array.from(rr.b[k], (y, x) => [+((x + 0.5) * f).toFixed(2), +((y + 0.5) * f).toFixed(2)]); };
   let autoRes = null;
-  try { const s0 = sn, a = await call({ op: 'analyse', key: im.key, rot: im.rot, pxTyped: im.pxTyped, barUm: im.barUm, removeGreen: st.removeGreen, noStore: true, params: s0.builtin ? st.params : null, stack: s0.builtin ? null : { name: s0.name, layers: s0.layers, lines: s0.lines }, corr: [] }); await z.file('boundaries/' + id + '_auto.csv', bcsv(a.res)); autoRes = a.res; } catch (e) { }
+  try { const s0 = sn, a = await call({ op: 'analyse', key: im.key, rot: im.rot, pxTyped: im.pxTyped, barUm: im.barUm, removeGreen: st.removeGreen, pre: im.pre || null, noStore: true, params: s0.builtin ? st.params : null, stack: s0.builtin ? null : { name: s0.name, layers: s0.layers, lines: s0.lines }, corr: [] }); await z.file('boundaries/' + id + '_auto.csv', bcsv(a.res)); autoRes = a.res; } catch (e) { }
   await z.file('contours/' + id + '.json', JSON.stringify({ format: 1, id, coords: 'work image pixels, x right, y down; one polyline per boundary, top to bottom; a polyline may turn back (undercut)', boundaries: ord.map((k, j) => ({ name: names[j], final: polyOf(r, k), auto: autoRes ? polyOf(autoRes, k) : null, contour: !!(r.cont && r.cont[k]) })) }));
   const classes = builtin ? ['Al2O3', 'Ni', 'Ni-side IMC', 'Sn-rich alloy', 'Cu6Sn5', 'Cu3Sn', 'Cu'] : sn.layers.map(l => l.name), now = new Date(), date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const cond = (im.cond || '').trim() || (builtin ? (r.aged ? 'aged' : 'T0') : ''), rev = !!im.reviewed; if (rev && !im.validatedAt) im.validatedAt = now.toISOString();
-  await z.file('meta/' + id + '.json', JSON.stringify({ format: 3, id, sha1: im.sha1 || null, stack: sn.name, condition: cond, test_condition: im.tc || undefined, sample: sid(im), sample_name: (im.sample || '').trim() || undefined, sn: im.sn || undefined, source_image: im.name, px_per_um: r.pxumOrig, rotation_deg: im.rot, width: w, height: h, aged_mode: builtin ? r.aged : undefined, corrections: im.corr.length, unet_model: im.unetCorr ? im.unetModel || 'U-Net' : undefined, reviewed: rev, validated_at: rev ? im.validatedAt : null, contributor: im.contributor || undefined, panel_version: 'web ' + APP_VERSION, exported: date, classes: Object.fromEntries(classes.map((c, i) => [i, c])) }, null, 2));
+  await z.file('meta/' + id + '.json', JSON.stringify({ format: 3, id, domain: im.domain || 'soldering', task: 'layers', sha1: im.sha1 || null, stack: sn.name, condition: cond, test_condition: im.tc || undefined, sample: sid(im), sample_name: (im.sample || '').trim() || undefined, sn: im.sn || undefined, source_image: im.name, px_per_um: r.pxumOrig, rotation_deg: im.rot, width: w, height: h, aged_mode: builtin ? r.aged : undefined, corrections: im.corr.length, unet_model: im.unetCorr ? im.unetModel || 'U-Net' : undefined, reviewed: rev, validated_at: rev ? im.validatedAt : null, contributor: im.contributor || undefined, panel_version: 'web ' + APP_VERSION, exported: date, classes: Object.fromEntries(classes.map((c, i) => [i, c])) }, null, 2));
   await z.file('meta/' + id + '.imcstack', IMC.stackToText(sn));
   return [id, cond, im.name, r.pxumOrig.toFixed(4), im.rot.toFixed(3), w, h, sn.name, im.corr.length, rev, date].map(v => /[",]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',') + '\n';
 }
@@ -625,7 +642,8 @@ $('helpBtn').onclick = () => $('helpModal').classList.add('on'); $('helpClose').
 $('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab)); if (b.dataset.tab === 'save') { drawCharts(); updateSeries(); } if (b.dataset.tab === 'lib') renderLibrary(); if (b.dataset.tab === 'comp') { if (typeof setMode === 'function') setMode('comp'); else renderCompile(); } };
 $('viewSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.view.mode = b.dataset.v; refreshView(); };
 $('toolSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; annCommit(); ann.sel = -1; document.querySelectorAll('#annSeg button').forEach(x => x.classList.remove('on')); st.tool = b.dataset.t; document.querySelectorAll('#toolSeg button').forEach(x => x.classList.toggle('on', x === b)); stage.className = st.tool === 'pan' ? 'pan' : 'draw';
-  if (st.tool !== 'pan' && st.tool !== 'measure') { document.querySelector('#tabs [data-tab=fix]').click(); } st.draft = null; draftChanged(); draw(); };
+  const xt = domTool(st.tool); if (xt && xt.view) { const v = document.querySelector('#viewSeg [data-v=' + xt.view + ']'); if (v && st.view.mode !== xt.view) v.click(); }
+  if (st.tool !== 'pan' && st.tool !== 'measure' && !xt) { document.querySelector('#tabs [data-tab=fix]').click(); } st.draft = null; draftChanged(); if (xt) showHint(xt.hint || ''); draw(); };
 $('fitBtn').onclick = () => { fit(); draw(); }; $('oneBtn').onclick = () => { const w = stage.clientWidth, h = stage.clientHeight, im = cur(); if (!im) return; const cx = (w / 2 - st.ox) / st.z, cy = (h / 2 - st.oy) / st.z; st.z = 1; st.ox = w / 2 - cx; st.oy = h / 2 - cy; draw(); };
 $('stackSel').onchange = e => { st.stackId = e.target.value; if (!isCrimpStack(st.stackId)) LS.set('imc.stackSolder', st.stackId); const im = cur(); if (im) im.stackChosen = true; stackChanged(true); };
 $('stNew').onclick = openTemplates;
@@ -655,6 +673,21 @@ $('autoLevel').onclick = () => { const im = cur(); if (!im || !im.res) return; c
 $('resetRot').onclick = () => { const im = cur(); if (!im) return; im.rot = 0; $('rot').value = 0; $('rotOut').textContent = '0.00°'; im.corr = []; im.unetCorr = null; analyse(im); };
 $('adv').addEventListener('input', e => { const k = e.target.dataset.p; if (k) { st.params[k] = +e.target.value; e.target.nextElementSibling.textContent = +(+e.target.value).toFixed(2); const a = $('adv').querySelector(`[data-auto="${k}"]`); if (a) a.checked = false; saveParams(); schedule(); } });
 $('adv').addEventListener('change', e => { const k = e.target.dataset.auto; if (k) { st.params[k] = e.target.checked ? NaN : +$('adv').querySelector(`[data-p="${k}"]`).value; renderAdv(); saveParams(); schedule(); } });
+// ---- pre-filters before detection (test10, per image, saved in work.json as "pre")
+const PRE0 = { on: false, bright: 0, contrast: 0, gamma: 1, sat: 1, clahe: 0, sharpen: 0, flat: 0, auto: false, wb: false, denoise: 0 };
+function preText(p) { if (!IMC.preActive(p)) return ''; const t = []; if (p.denoise) t.push('median ' + (p.denoise > 1 ? '5×5' : '3×3')); if (p.flat > 0) t.push('uneven lighting ' + p.flat + ' µm'); if (p.wb) t.push('white balance'); if (p.auto) t.push('auto levels');
+  if (p.bright) t.push('brightness ' + p.bright); if (p.contrast) t.push('contrast ' + p.contrast); if (p.gamma && p.gamma !== 1) t.push('gamma ' + p.gamma); if (p.sat != null && p.sat !== 1) t.push('saturation ' + p.sat); if (p.clahe > 0) t.push('CLAHE ' + p.clahe); if (p.sharpen > 0) t.push('sharpen ' + p.sharpen); return t.join(', '); }
+const PRE_SL = [['preBright', 'bright', v => String(v)], ['preContrast', 'contrast', v => String(v)], ['preGamma', 'gamma', v => (+v).toFixed(2)], ['preSat', 'sat', v => (+v).toFixed(2)], ['preClahe', 'clahe', v => +v ? String(v) : 'off'], ['preSharpen', 'sharpen', v => +v ? String(v) : 'off'], ['preFlat', 'flat', v => +v ? v + ' µm' : 'off']];
+function preUi() { const im = cur(), p = Object.assign({}, PRE0, im && im.pre || {}); $('preOn').checked = !!p.on; $('preBox').style.opacity = p.on ? '' : '.55';
+  for (const [id, k, fm] of PRE_SL) { $(id).value = p[k]; $(id + 'Out').textContent = fm(p[k]); } $('preAuto').checked = !!p.auto; $('preWb').checked = !!p.wb; $('preDenoise').value = String(p.denoise || 0); $('preShow').checked = !!st.preShow; }
+let preTimer = 0;
+function preSet(ch) { const im = cur(); if (!im) return; im.pre = Object.assign({}, PRE0, im.pre || {}, ch); if (!im.pre.on && JSON.stringify(Object.assign({}, im.pre, { on: false })) === JSON.stringify(PRE0)) im.pre = null; preUi(); clearTimeout(preTimer); preTimer = setTimeout(() => { if (im.res || im.err) analyse(im); }, 250); }
+for (const [id, k, fm] of PRE_SL) $(id).oninput = e => { $(id + 'Out').textContent = fm(e.target.value); preSet({ [k]: +e.target.value, on: true }); };
+$('preOn').onchange = e => preSet({ on: e.target.checked }); $('preAuto').onchange = e => preSet({ auto: e.target.checked, on: true }); $('preWb').onchange = e => preSet({ wb: e.target.checked, on: true });
+$('preDenoise').onchange = e => preSet({ denoise: +e.target.value, on: true });
+$('preShow').onchange = async e => { st.preShow = e.target.checked; const im = cur(); if (im && st.preShow && IMC.preActive(im.pre) && !im.preCanvas && im.res) { try { const pv = await call({ op: 'prePreview', key: im.key }); im.preCanvas = toCanvas(pv.w, pv.h, new Int32Array(pv.buf)); } catch (er) { } } draw(); };
+$('preReset').onclick = () => { const im = cur(); if (!im) return; im.pre = null; preUi(); analyse(im); };
+$('preCopy').onclick = () => { const im = cur(); if (!im) return; let n = 0; for (const o of st.imgs) if (o !== im && (o.domain || 'soldering') === (im.domain || 'soldering')) { o.pre = im.pre ? Object.assign({}, im.pre) : null; o.preCanvas = null; n++; if (o.res || o.err) analyse(o); } toast(n ? `Pre-filters copied to ${n} image${n > 1 ? 's' : ''}` : 'No other open image of this domain'); };
 edgeUi(); $('edgeCol').onchange = $('edgeDark').onchange = $('edgeFc').onchange = () => edgeSet({ colour: $('edgeCol').checked, dark: $('edgeDark').checked, fc: $('edgeFc').checked });
 $('edgeSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.e; edgeSet(Object.assign({}, st.edge, { [k]: !st.edge[k] })); };
 $('advReset').onclick = () => { st.params = IMC.defaultParams(); saveParams(); renderAdv(); $('mode').value = 0; schedule(); };
@@ -834,7 +867,7 @@ async function sha1Of(buf) {
 function wkRecord(im) {
   const s = im.stackSnap || stack(), rows = resultRows(im);
   return { sha1: im.sha1, app: 'IMC layer studio', version: 2, appVersion: APP_VERSION, name: im.name, w: im.w, h: im.h, savedAt: new Date().toISOString(),
-    rot: im.rot, barUm: im.barUm, pxTyped: im.pxTyped, removeGreen: st.removeGreen, domain: im.domain || 'soldering', stackId: s.id, stackName: s.name, stackText: s.builtin ? null : IMC.stackToText(s),
+    rot: im.rot, barUm: im.barUm, pxTyped: im.pxTyped, pre: im.pre || null, removeGreen: st.removeGreen, domain: im.domain || 'soldering', stackId: s.id, stackName: s.name, stackText: s.builtin ? null : IMC.stackToText(s),
     params: s.builtin ? st.params : null, corr: im.corr, ann: im.ann || [], measures: im.measures.map(m => ({ x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, len: m.len, auto: m.auto })),
     cond: im.cond || '', tc: im.tc || null, sample: im.sample || '', sn: im.sn || '', reviewed: !!im.reviewed, validatedAt: im.validatedAt || null, toCheck: !!im.toCheck, exclOut: !!im.exclOut, stackChosen: !!im.stackChosen, contributor: im.contributor || null, slice: im.slice || null, unetCorr: im.unetCorr || null, unetModel: im.unetModel || null,
     results: im.res ? { pxum: im.res.pxumOrig, aged: im.res.kind === 'builtin' ? im.res.aged : undefined, rows: rows.map(r => ({ layer: r.name.replace(/\s+/g, ' '), mean: +r.st[0].toFixed(3), sd: +r.st[1].toFixed(3), median: +r.st[2].toFixed(3), p10: +r.st[3].toFixed(3), p90: +r.st[4].toFixed(3), estimate: r.est })) } : null };
@@ -846,6 +879,7 @@ function wkSummary(r) { const p = []; if (r.corr && r.corr.length) p.push(r.corr
   p.push('stack ' + short(r.stackName || '')); return p.join(', '); }
 // apply a saved record to an open image (before its detection runs)
 async function wkApply(im, r) {
+  im.pre = r.pre && typeof r.pre === 'object' ? r.pre : null; im.preCanvas = null;
   im.rot = +r.rot || 0; im.corr = Array.isArray(r.corr) ? r.corr : []; im.ann = Array.isArray(r.ann) ? r.ann : []; im.measures = Array.isArray(r.measures) ? r.measures : [];
   if (r.barUm > 0) im.barUm = r.barUm; im.pxTyped = r.pxTyped > 0 ? r.pxTyped : 0; im.cond = r.cond || ''; im.tc = r.tc || null; im.reviewed = !!r.reviewed; im.wasReviewed = im.reviewed; im.sample = r.sample || ''; im.sn = r.sn || ''; im.validatedAt = r.validatedAt || null; im.toCheck = !!r.toCheck; im.exclOut = !!r.exclOut; im.stackChosen = !!(r.stackChosen || r.reviewed); im.contributor = r.contributor || null; im.annHist = [];
   let s = st.stacks.find(x => x.id === r.stackId);
@@ -871,14 +905,15 @@ async function wkImport(file) {
   let n = 0, kept = 0, applied = 0;
   for (const r of items) { if (!r || !/^[0-9a-f]{40}$/.test(r.sha1 || '')) continue; const old = await wkGet(r.sha1);
     if (old && old.savedAt > r.savedAt) { kept++; continue; } await wkPut(r); n++;
+    if (LIB.dir && await dirOk(true)) { try { await recToFolder(r); } catch (e) { await folderPendAdd(r.sha1); } } // the Library lists the folder (release check, test10)
     for (const im of st.imgs) if (im.sha1 === r.sha1) { await wkApply(im, r); im.wasKnown = r.savedAt; analyse(im); applied++; } }
-  toast(`${n} image${n !== 1 ? 's' : ''} imported${kept ? `, ${kept} kept (newer here)` : ''}${applied ? `, ${applied} open image${applied > 1 ? 's' : ''} updated` : ''}`); wkStatus();
+  toast(`${n} image${n !== 1 ? 's' : ''} imported${kept ? `, ${kept} kept (newer here)` : ''}${applied ? `, ${applied} open image${applied > 1 ? 's' : ''} updated` : ''}${n && !LIB.dir ? ' (kept in this browser only: choose a main folder in Library to keep them)' : ''}`); wkStatus(); renderLibrary();
 }
 $('wkExport').onclick = () => wkExport(false); $('wkExportAll').onclick = () => wkExport(true);
 $('wkImport').onclick = () => $('wkIn').click(); $('wkIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) wkImport(f); };
 $('wkForget').onclick = async () => { const im = cur(); if (!im || !im.sha1) return; const b = $('wkForget'); if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'Click again to forget'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'Forget this image'; }, 3000); return; }
   b.dataset.arm = ''; b.textContent = 'Forget this image'; clearTimeout(WK.timers.get(im.sha1)); await wkDel(im.sha1); await idbReq('img', 'readwrite', s => s.delete(im.sha1)); im.saved = null; im.wasKnown = null; im.restored = false; toast(LIB.dir ? 'Saved work removed from this browser; the image folder on your PC is kept' : 'Saved work removed for this image (the open view is unchanged until you close the page)'); wkStatus(); };
-$('reviewed').onchange = e => { const im = cur(); if (im) { if (e.target.checked && !im.stackChosen) { const sn = stack().name; if (!confirm(`Validate with the layer stack "${sn}"?\n\nThe training data will use these layers. If this image needs another stack, press Cancel and choose it in 1 Set up first.`)) { e.target.checked = false; return; } } if (e.target.checked) im.stackChosen = true; im.reviewed = e.target.checked; if (im.reviewed) { im.validatedAt = new Date().toISOString(); im.toCheck = false; } wkSave(im); trainStateUi(); } };
+$('reviewed').onchange = e => { const im = cur(); if (im && e.target.checked && (im.domain || 'soldering') !== 'soldering') { e.target.checked = false; toast('Validated is off for this domain until region masks can be corrected by hand'); return; } if (im) { if (e.target.checked && !im.stackChosen) { const sn = stack().name; if (!confirm(`Validate with the layer stack "${sn}"?\n\nThe training data will use these layers. If this image needs another stack, press Cancel and choose it in 1 Set up first.`)) { e.target.checked = false; return; } } if (e.target.checked) im.stackChosen = true; im.reviewed = e.target.checked; if (im.reviewed) { im.validatedAt = new Date().toISOString(); im.toCheck = false; } wkSave(im); trainStateUi(); } };
 function sid(r) { const a = (r.sample || '').trim(), n = (r.sn || '').trim(); return a && n ? a + '_' + n : a || (n ? 'SN ' + n : ''); }
 function sidUi() { const t = sid({ sample: $('sample').value, sn: $('sn').value }); $('sidShow').textContent = t || 'SAMPLE_SN'; }
 $('sample').oninput = $('sn').oninput = sidUi;
@@ -910,7 +945,7 @@ async function imgDir(im, create) { return findDir(im.sha1, im.name, create); }
 // Work already in the main folder is never lost: an image without work in this browser takes it over, otherwise the replaced record is copied to earlier_work/ first.
 async function folderRec(sha1) { if (!LIB.dir || !(await dirOk(false))) return null; const tail = '_' + sha1.slice(0, 8);
   try { const e = await findEntry(sha1); if (e) { const r = JSON.parse(await (await readFile(e[1], 'work.json')).text()); return r && r.sha1 === sha1 ? r : null; } } catch (e) { } return null; }
-function sameWork(a, b) { const f = r => JSON.stringify(['rot', 'pxTyped', 'stackId', 'corr', 'ann', 'measures', 'cond', 'tc', 'sample', 'sn', 'reviewed', 'slice'].map(k => { const v = r[k]; return v == null || v === '' || v === 0 || v === false || (Array.isArray(v) && !v.length) ? null : v; })); return f(a) === f(b); }
+function sameWork(a, b) { const f = r => JSON.stringify(['rot', 'pxTyped', 'pre', 'stackId', 'corr', 'ann', 'measures', 'cond', 'tc', 'sample', 'sn', 'reviewed', 'slice'].map(k => { const v = r[k]; return v == null || v === '' || v === 0 || v === false || (Array.isArray(v) && !v.length) ? null : v; })); return f(a) === f(b); }
 // first contact of an open image with the current main folder, before anything is written there
 function folderMeet(im, adopt) { if (!LIB.dir || !im.sha1) return Promise.resolve(); if (im.meet && im.meet.dir === LIB.dir) return im.meet.p;
   const dir = LIB.dir, m = { dir }; m.p = (async () => { if (!(await dirOk(false))) { if (im.meet === m) im.meet = null; return; }
@@ -950,7 +985,9 @@ async function scanFolder() {
 }
 async function libItems() {
   // 0.6.2 (Nicolas): the Library lists the main folder only; the browser memory is a short-lived buffer, emptied at the next opening
-  const map = new Map(); for (const r of await scanFolder()) { const o = map.get(r.sha1); if (!o || (r.savedAt || '') > (o.savedAt || '')) map.set(r.sha1, r); }
+  // without a usable folder (none chosen, or a browser without folder access) the browser records are listed instead, so imported work stays visible
+  const src = LIB.dir && LIB.canFolder ? await scanFolder() : (await wkAll()).map(r => Object.assign({ _browser: true }, r));
+  const map = new Map(); for (const r of src) { const o = map.get(r.sha1); if (!o || (r.savedAt || '') > (o.savedAt || '')) map.set(r.sha1, r); }
   return [...map.values()].sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || ''));
 }
 let libCache = [];
@@ -1375,8 +1412,9 @@ async function importContrib(file) {
     const rec = { sha1, app: 'IMC layer studio', version: 2, appVersion: APP_VERSION, name, w, h, savedAt: new Date().toISOString(), rot: 0, barUm: 7.5, pxTyped: +meta.px_per_um > 0 ? +meta.px_per_um : 0, stackId, stackName: meta.stack || '', stackText,
       params: null, corr, ann: [], measures: [], cond: meta.condition || '', tc: meta.test_condition || null, sample: meta.sample_name != null ? meta.sample_name : meta.sample || '', sn: meta.sn || '', reviewed: false, validatedAt: null, toCheck: true, contributor: who, slice: null, unetCorr: null, unetModel: null, results: null, thumb: t.toDataURL('image/jpeg', 0.7) };
     await imgPut(sha1, name, 'image/png', new File([blob], name, { type: 'image/png' })); await wkPut(rec); added++;
+    if (LIB.dir && await dirOk(true)) { try { await recToFolder(rec); } catch (e) { await folderPendAdd(rec.sha1); } }
   }
-  setState('Done'); toast(`${added} image${added === 1 ? '' : 's'} added as "to check"` + (known ? `, ${known} already in the library` : '')); renderLibrary();
+  setState('Done'); toast(`${added} image${added === 1 ? '' : 's'} added as "to check"` + (known ? `, ${known} already in the library` : '') + (added && !LIB.dir ? ' (kept in this browser only: choose a main folder in Library to keep them)' : '')); renderLibrary();
 }
 async function exportValidated() {
   const items = (await libItems()).filter(r => r.reviewed); if (!items.length) { toast('No validated image yet: tick "Validated" in 4 Results'); return; }

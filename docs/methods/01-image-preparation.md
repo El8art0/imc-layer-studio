@@ -6,7 +6,7 @@ The microscope writes a green T-shaped scale bar in the top-left corner (top-rig
 1. Search area: $`x \lt  0.25W`$, $`y \lt  0.2H`$. A pixel is green when $`G - \max(R,B) \gt  50`$.
 2. The bar row $`y^*`$ is the row with the most green pixels (at least 10, else no bar).
 3. End caps: a column is a cap column when at least $`h = \max(6, \lfloor H/80 \rfloor)`$ green pixels lie in rows $`[y^*-h, y^*+h)`$. $`l_0`$ is the first cap column, $`r_1`$ the last.
-4. Bar length in px: $`L = (r_1 - l_0 + 1) - \mathrm{round}(0.025 (r_1 - l_0 + 1))`$, i.e. the outer length minus 2.5 % (half a cap width at each end). Without caps: $`L = 0.978 \times`$ (green run on the bar row).
+4. Bar length in px: $`L = (r_1 - l_0 + 1) - \mathrm{round}(0.025 (r_1 - l_0 + 1))`$, i.e. the outer length minus 2.5 %, an empirical correction (it is neither the outer length nor the distance between cap centres, which would remove about 5 % here). Without caps: $`L = 0.978 \times`$ (green run on the bar row).
 5. Scale $`p = L / \ell`$ with $`\ell`$ the bar length in µm typed by the user (7.5 µm by default).
 
 `scaleBarAnyCorner` runs the same search on the picture mirrored left-right if nothing is found on the left.
@@ -53,3 +53,17 @@ Pictures taken with different lighting are brought to the same grey levels. For 
 Then $`c' = a_c c + b_c`$ with $`a_c = (S_c - C_c)/\max(1, s_c - m_c)`$, $`b_c = C_c - a_c m_c`$, where $`C = (81, 88, 101)`$ and $`S = (190, 211, 224)`$ are the levels of the reference picture. $`b^*`$ is computed **before** this step.
 
 *Limit.* The bands assume the sample-3 layout (ceramic on top, alloy in the middle). Layer stacks do not use this step; the reflow series used its own normalisation (Ni → 120, solder → 185) in the report scripts, not in the app.
+
+## 1.7 Optional pre-filters (since 0.6.2) — `preFilter` (core.js)
+Off by default, set per image and saved with it. The detection reads a filtered copy; the picture shown (unless "Show the filtered picture" is ticked), saved, exported for training and put in reports stays the original. Green scale-bar pixels are never changed, and the geometry never changes, so lines and hand corrections stay valid. Applied in this order, on $`R, G, B`$ as real numbers, rounded and clipped to 0–255 at the end; $`\ell = 0.299R + 0.587G + 0.114B`$:
+
+1. **Noise**: median of each channel over 3×3 or 5×5.
+2. **Uneven lighting** (radius $`\rho`$ µm): background $`b = G_{\rho p} * \ell`$ computed on a copy reduced to ~200 px on the short side and interpolated bilinearly; every channel is multiplied by $`\bar b / b(x,y)`$.
+3. **White balance** (grey world): channel $`c`$ multiplied by $`\bar m / m_c`$, $`m_c`$ its mean, $`\bar m`$ the mean of the three.
+4. **Auto levels**: $`c' = 255\,(c - \ell_{0.5})/(\ell_{99.5} - \ell_{0.5})`$, the same gain on the three channels (hue kept).
+5. **Brightness $`\beta`$, contrast $`\gamma_c`$, gamma $`\Gamma`$**: $`v = (c - 128)(1 + \gamma_c/100) + 128 + 1.28\beta`$, then $`c' = 255\,(v/255)^{1/\Gamma}`$.
+6. **Colour (saturation $`s`$)**: $`c' = \ell + s\,(c - \ell)`$.
+7. **Local contrast (CLAHE)** on $`\ell`$, 8 × 8 tiles: the histogram of each tile is clipped at $`\kappa \cdot N_{tile}/256`$ and the excess spread evenly; the mapping is the cumulative histogram; between tile centres the four mappings are interpolated bilinearly; then $`c' = c\,\ell'/\ell`$.
+8. **Sharpen** (amount $`a`$): unsharp mask $`c' = c + a\,(c - G_1 * c)`$.
+
+*Effect on the measurements.* Pre-filters change grey levels, so every learned threshold (Otsu, grey ranges, $`t_{Cu}`$, $`t_{NiB}`$) changes with them; the built-in detector also applies its own normalisation (§1.6) and flat field (§4.1) after them. Linear operations without clipping (brightness, contrast, auto levels) leave Otsu splits unchanged, but they change the result of the fixed constants (for example $`c_{er} + 35`$, the 12-level aged test, $`F_L \gt  140`$); gamma and saturation are non-linear and can move thresholds and the relative strength of edges. Filters that act on neighbourhoods (median, CLAHE, sharpen, uneven lighting) can move an edge by up to their radius. The results show "pre-filters on" and the summary lists the filters used.

@@ -17,6 +17,11 @@ function stats(v) { // mean, sd, median, p10, p90, min, max
   let m = 0; for (const a of v) m += a; m /= n; let q = 0; for (const a of v) q += (a - m) * (a - m);
   return [m, Math.sqrt(q / n), s[n >> 1], s[trunc(0.1 * n)], s[Math.min(n - 1, trunc(0.9 * n))], s[0], s[n - 1]];
 }
+// Mean with a 95 % interval that accounts for neighbouring columns being correlated (AUD-001 F5): AR(1) effective sample size
+// n_eff = n (1 - r1) / (1 + r1), r1 = lag-1 autocorrelation of the profile; half-width = t(0.975, n_eff - 1) * SD / sqrt(n_eff). Within one field of view only.
+function meanCI(v) { const a = Array.from(v).filter(Number.isFinite), n = a.length; if (n < 3) return null; let m = 0; for (const x of a) m += x; m /= n; let q = 0, c = 0; for (let i = 0; i < n; i++) { q += (a[i] - m) ** 2; if (i) c += (a[i] - m) * (a[i - 1] - m); }
+  const sd = Math.sqrt(q / (n - 1)), r1 = q > 0 ? Math.max(-0.99, Math.min(0.999, c / q)) : 0, ne = Math.max(2, Math.min(n, n * (1 - r1) / (1 + r1))), df = ne - 1, t = 1.96 + 2.37 / df + 2.8 / (df * df);
+  return { mean: m, half: t * sd / Math.sqrt(ne), nEff: ne, n, r1 }; }
 function medFilt(v, k) { const n = v.length, h = k >> 1, o = new Int32Array(n);
   for (let i = 0; i < n; i++) { const a = Math.max(0, i - h), b = Math.min(n - 1, i + h); const s = Array.prototype.slice.call(v, a, b + 1).sort((p, q) => p - q); o[i] = s[s.length >> 1]; } return o; }
 function medFiltD(v, k) { const n = v.length, h = k >> 1, o = new Float64Array(n);
@@ -897,11 +902,51 @@ function scaleBarAnyCorner(img, um) { // green bar in the top-left corner (usual
   for (let y = 0; y < hTop; y++) for (let x = 0; x < w; x++) o[y * w + x] = img.px[y * w + (w - 1 - x)];
   return scaleBar({ w, h: img.h, px: o }, um); }
 
+// ------------------------------------------------------------------ optional pre-filters before detection (0.6.2 test10, Nicolas: "add colour, brightness & contrast enhancement filters prior to the calculation, activable or not")
+// o = { on, denoise (0|1|2: median 3x3 / 5x5), flat (µm, 0 = off: uneven lighting removed by dividing by a wide blur), wb (grey-world white balance), auto (stretch P0.5–P99.5),
+//       bright (-100..100), contrast (-100..100), gamma (0.3..3), sat (0..3), clahe (0 = off, else clip limit), sharpen (0..3) }. Green scale-bar pixels are never changed.
+// Order: denoise, flat, white balance, auto levels, brightness/contrast/gamma, saturation, CLAHE, sharpen. Geometry never changes, so lines and corrections stay valid.
+function preActive(o) { return !!(o && o.on && (o.denoise || o.flat > 0 || o.wb || o.auto || o.bright || o.contrast || (o.gamma && o.gamma !== 1) || (o.sat != null && o.sat !== 1) || o.clahe > 0 || o.sharpen > 0)); }
+function preFilter(img, o, pxum) {
+  const W = img.w, H = img.h, n = W * H, src = img.px; if (!preActive(o)) return img;
+  const R = new Float32Array(n), G = new Float32Array(n), B = new Float32Array(n), keep = new Uint8Array(n);
+  for (let i = 0; i < n; i++) { const c = src[i], r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; R[i] = r; G[i] = g; B[i] = b; if (g - Math.max(r, b) > 50) keep[i] = 1; }
+  const ch = [R, G, B], lum = i => 0.299 * R[i] + 0.587 * G[i] + 0.114 * B[i];
+  if (o.denoise) { const h = o.denoise > 1 ? 2 : 1, win = new Float32Array((2 * h + 1) ** 2);
+    for (const C of ch) { const c0 = Float32Array.from(C); for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { let k = 0; for (let dy = -h; dy <= h; dy++) { const yy = clampI(y + dy, 0, H - 1); for (let dx = -h; dx <= h; dx++) win[k++] = c0[yy * W + clampI(x + dx, 0, W - 1)]; } win.sort(); C[y * W + x] = win[k >> 1]; } } }
+  if (o.flat > 0) { // background = wide Gaussian of the luminance, computed on a reduced copy; each pixel is divided by it (gain kept at the global mean)
+    const f = Math.max(1, Math.round(Math.min(W, H) / 200)), w2 = Math.ceil(W / f), h2 = Math.ceil(H / f), sm = new Float32Array(w2 * h2), cnt = new Float32Array(w2 * h2);
+    for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) { const j = Math.floor(y / f) * w2 + Math.floor(x / f); sm[j] += lum(y * W + x); cnt[j]++; } for (let j = 0; j < sm.length; j++) sm[j] /= cnt[j];
+    const bg = blur(sm, w2, h2, Math.max(1, o.flat * (pxum > 0 ? pxum : 10) / f)); let mu = 0; for (const v of bg) mu += v; mu /= bg.length;
+    for (let y = 0; y < H; y++) { const fy = Math.min(h2 - 1, Math.max(0, (y + 0.5) / f - 0.5)), y0 = Math.floor(fy), y1 = Math.min(h2 - 1, y0 + 1), ty = fy - y0;
+      for (let x = 0; x < W; x++) { const fx = Math.min(w2 - 1, Math.max(0, (x + 0.5) / f - 0.5)), x0 = Math.floor(fx), x1 = Math.min(w2 - 1, x0 + 1), tx = fx - x0;
+        const v = (1 - ty) * ((1 - tx) * bg[y0 * w2 + x0] + tx * bg[y0 * w2 + x1]) + ty * ((1 - tx) * bg[y1 * w2 + x0] + tx * bg[y1 * w2 + x1]), k = mu / Math.max(1, v), i = y * W + x; R[i] *= k; G[i] *= k; B[i] *= k; } } }
+  if (o.wb) { const m = [0, 0, 0]; let c = 0; for (let i = 0; i < n; i += 3) if (!keep[i]) { m[0] += R[i]; m[1] += G[i]; m[2] += B[i]; c++; } const g = (m[0] + m[1] + m[2]) / 3;
+    ch.forEach((C, k) => { const a = m[k] > 0 ? g / m[k] : 1; for (let i = 0; i < n; i++) C[i] *= a; }); }
+  if (o.auto) { const v = []; for (let i = 0; i < n; i += 4) if (!keep[i]) v.push(lum(i)); const s = Float32Array.from(v).sort(), lo = s[Math.floor(0.005 * (s.length - 1))], hi = s[Math.floor(0.995 * (s.length - 1))], a = 255 / Math.max(1, hi - lo);
+    for (const C of ch) for (let i = 0; i < n; i++) C[i] = (C[i] - lo) * a; }
+  const br = (o.bright || 0) * 1.28, ct = 1 + (o.contrast || 0) / 100, ga = o.gamma > 0 ? o.gamma : 1;
+  if (br || ct !== 1 || ga !== 1) for (const C of ch) for (let i = 0; i < n; i++) { let v = (C[i] - 128) * ct + 128 + br; if (ga !== 1) v = 255 * Math.pow(clamp01(v / 255), 1 / ga); C[i] = v; }
+  if (o.sat != null && o.sat !== 1) { const s2 = Math.max(0, o.sat); for (let i = 0; i < n; i++) { const Y = lum(i); R[i] = Y + s2 * (R[i] - Y); G[i] = Y + s2 * (G[i] - Y); B[i] = Y + s2 * (B[i] - Y); } }
+  if (o.clahe > 0) { // contrast-limited adaptive histogram equalisation of the luminance, 8 × 8 tiles, bilinear between tiles; RGB scaled by L'/L to keep the hue
+    const L = new Float32Array(n); for (let i = 0; i < n; i++) L[i] = clampI(Math.round(lum(i)), 0, 255);
+    const nt = 8, tw = W / nt, th = H / nt, maps = []; for (let ty = 0; ty < nt; ty++) for (let tx = 0; tx < nt; tx++) { const hs = new Float64Array(256); let c = 0;
+      for (let y = Math.floor(ty * th); y < Math.floor((ty + 1) * th); y++) for (let x = Math.floor(tx * tw); x < Math.floor((tx + 1) * tw); x++) { hs[L[y * W + x]]++; c++; }
+      const lim = Math.max(1, o.clahe * c / 256); let ex = 0; for (let v = 0; v < 256; v++) if (hs[v] > lim) { ex += hs[v] - lim; hs[v] = lim; } for (let v = 0; v < 256; v++) hs[v] += ex / 256;
+      const m = new Float32Array(256); let cum = 0; for (let v = 0; v < 256; v++) { cum += hs[v]; m[v] = 255 * cum / Math.max(1, c); } maps.push(m); }
+    for (let y = 0; y < H; y++) { const fy = Math.min(nt - 1, Math.max(0, (y + 0.5) / th - 0.5)), y0 = Math.floor(fy), y1 = Math.min(nt - 1, y0 + 1), wy = fy - y0;
+      for (let x = 0; x < W; x++) { const fx = Math.min(nt - 1, Math.max(0, (x + 0.5) / tw - 0.5)), x0 = Math.floor(fx), x1 = Math.min(nt - 1, x0 + 1), wx = fx - x0, i = y * W + x, l = L[i];
+        const v = (1 - wy) * ((1 - wx) * maps[y0 * nt + x0][l] + wx * maps[y0 * nt + x1][l]) + wy * ((1 - wx) * maps[y1 * nt + x0][l] + wx * maps[y1 * nt + x1][l]), k = v / Math.max(1, lum(i)); R[i] *= k; G[i] *= k; B[i] *= k; } } }
+  if (o.sharpen > 0) for (const C of ch) { const b = blur(C, W, H, 1); for (let i = 0; i < n; i++) C[i] += o.sharpen * (C[i] - b[i]); }
+  const out = new Int32Array(n); for (let i = 0; i < n; i++) out[i] = keep[i] ? src[i] : (clampI(Math.round(R[i]), 0, 255) << 16) | (clampI(Math.round(G[i]), 0, 255) << 8) | clampI(Math.round(B[i]), 0, 255);
+  return { w: W, h: H, px: out };
+}
+
 // ------------------------------------------------------------------ domain registry (MicroStrata 0.6.2): one module per domain, see domains/README.md
 const domains = {}, domainOrder = [];
 function registerDomain(def) { if (!def || !def.id) throw new Error('registerDomain: id missing'); if (!domains[def.id]) domainOrder.push(def.id); domains[def.id] = Object.assign(domains[def.id] || {}, def); return domains[def.id]; }
-const tools = { edt2, mErode, mDilate, mOpen, mClose, ccLabel, largestCC, fillHoles, pctOf, otsuR, labImage, downsample, blur, scaleBar, scaleBarAnyCorner, greyWindow, turbo };
-const api = { domains, domainOrder, registerDomain, tools, scaleBarAnyCorner, BOUNDARY_NAMES, LAYER_NAMES, PHASE_COL, PHASE_NAMES, CUES, GR, defaultParams, analyse, analyseStack, scaleBar, rotateCrop, inpaintGreen, stats, median, otsu,
+const tools = { traceTop, preFilter, edt2, mErode, mDilate, mOpen, mClose, ccLabel, largestCC, fillHoles, pctOf, otsuR, labImage, downsample, blur, scaleBar, scaleBarAnyCorner, greyWindow, turbo };
+const api = { meanCI, domains, domainOrder, registerDomain, tools, scaleBarAnyCorner, preFilter, preActive, BOUNDARY_NAMES, LAYER_NAMES, PHASE_COL, PHASE_NAMES, CUES, GR, defaultParams, analyse, analyseStack, scaleBar, rotateCrop, inpaintGreen, stats, median, otsu,
   phaseMap, falseColour, traceColour, traceWindow, labelMap, phaseMapStack, greyWindow, windowAround, turbo, blur,
   stackSample3, stackReflow, stackSample3Generic, stackBlank, syncLines, lineName, anchorOf, stackProblems, stackSummary, stackToText, parseStack, parseOnnx, unetRun, unetTile, unetLines, applyContours, contourLabels, polyCross, autoContour, unetContours };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.IMC = api;

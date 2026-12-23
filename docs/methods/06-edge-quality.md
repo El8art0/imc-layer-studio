@@ -8,7 +8,7 @@ c(x) = \frac{1}{n}\sum_{d=a_0}^{a_1}\big[G(x, y+d) - G(x, y-d)\big],\qquad \rho(
 ```math
 r(x) = \mathrm{clip}\!\left(\frac{\mathrm{sgn}(\tilde c)\,c(x)}{|\tilde c|},\,0,\,1\right)(1 - \rho(x)),\qquad \text{weak}(x) = \Big[\overline{r}_{\pm 0.5\,\mu m}(x) \lt  0.35\Big]
 ```
-with $`\tilde c`$ the median step along the line. A column is weak when the grey step across the line is small, of the wrong sign, or when a pore sits on the line. Hand-corrected columns are never weak. The share of weak columns is shown ("weak N %"), the line is drawn dotted there, and the thickness statistics are computed on clear columns only. Detection is not changed.
+with $`\tilde c`$ the median step along the line. A column is weak when the grey step across the line is small, of the wrong sign, or when a pore sits on the line. Hand-corrected columns are never weak. The share of weak columns is shown ("weak N %"), the line is drawn dotted there, and the results add a second mean computed on clear columns only ("On clear edges only"); the main mean, SD and percentiles still use all columns. Detection is not changed.
 
 ## 6.2 Edge confidence, stacks — `edgeConf`
 For GREY_RANGE lines, with $`w = \max(3, \mathrm{round}(p))`$:

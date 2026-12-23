@@ -11,6 +11,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
   image, and the library can filter and group by it. Detection exists for Soldering and Crimp; the others open for viewing and annotation.
 - **Crimp**: void rate, compaction, number of strands and their areas on a cross-section of a crimped terminal, with the void mask and
   the strands in colour.
+- **Pre-filters** in Set up, off by default: brightness, contrast, gamma, colour, local contrast, sharpening, noise, uneven lighting. The
+  detection reads a filtered copy; the image saved, exported and put in reports stays the original.
+- The summary gives a 95 % interval of each mean, for one field of view, and layers under 0.8 µm are marked "thin".
 - [Measurement methods](docs/methods/README.md): every method with its maths, for experts.
 - Images can be reordered in the list on the left, or with the arrows in Compile. The report follows that order.
 

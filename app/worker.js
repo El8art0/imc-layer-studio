@@ -24,19 +24,24 @@ onmessage = e => {
       else if (m.wantWork) { const c = Int32Array.from(s.work.px); workOut = { w: s.work.w, h: s.work.h, buf: c.buffer }; }
       let px = m.pxTyped > 0 ? m.pxTyped : (s.srcPx[m.barUm] ?? (s.srcPx[m.barUm] = IMC.scaleBarAnyCorner(s.src, m.barUm)));
       if (!(px > 0)) throw new Error('Scale bar not found: type the px/µm value in Set up.');
+      const preKey = IMC.preActive(m.pre) ? JSON.stringify(m.pre) + '@' + px : ''; // optional pre-filters (test10): detection reads the filtered copy, the picture shown and exported stays the original
+      if (workOut || s.preKey !== preKey || !s.det) { s.det = preKey ? IMC.preFilter(s.work, m.pre, px) : s.work; s.preKey = preKey; }
+      const det = s.det;
       let r, isStack = !!m.stack;
       // contours go last; a later correction of the same line must then follow its contour, otherwise it would have no effect
       const cc = [], ct = [], withContour = new Set();
       for (const c of m.corr || []) { if (c.contour) withContour.add(c.boundary); (withContour.has(c.boundary) ? ct : cc).push(c); }
       const DM = IMC.domains[m.domain || (isStack && m.stack.crimp ? 'crimp' : 'soldering')];
-      if (DM && DM.analyse) { r = DM.analyse(s.work, px, m); r.domainId = DM.id; r.isStack = false; if (m.noStore) { postMessage({ id, ok: true, res: pack(r) }); return; } s.res = r; const out = pack(r), tr = workOut ? [workOut.buf] : []; postMessage({ id, ok: true, res: out, work: workOut }, tr); return; }
-      if (isStack) r = IMC.analyseStack(s.work, m.stack, px, m.removeGreen, cc);
-      else { const p = Object.assign(IMC.defaultParams(), m.params, { pxum: px }); r = IMC.analyse(s.work, p, cc); }
-      if (ct.length) IMC.applyContours(r, ct, isStack, s.work);
+      if (DM && DM.analyse) { r = DM.analyse(det, px, m); r.domainId = DM.id; r.isStack = false; if (m.noStore) { postMessage({ id, ok: true, res: pack(r) }); return; } s.res = r; const out = pack(r), tr = workOut ? [workOut.buf] : []; postMessage({ id, ok: true, res: out, work: workOut }, tr); return; }
+      if (isStack) r = IMC.analyseStack(det, m.stack, px, m.removeGreen, cc);
+      else { const p = Object.assign(IMC.defaultParams(), m.params, { pxum: px }); r = IMC.analyse(det, p, cc); }
+      const ac = isStack && DM && DM.autoContours ? DM.autoContours(r, cc) : []; // contours found by the domain module, before the user's (Soldering thread patch)
+      if (ac.length || ct.length) IMC.applyContours(r, ac.concat(ct), isStack, det);
       r.isStack = isStack; if (m.noStore) { postMessage({ id, ok: true, res: pack(r, isStack) }); return; } s.res = r;
       const out = pack(r, isStack), tr = workOut ? [workOut.buf] : [];
       postMessage({ id, ok: true, res: out, work: workOut }, tr); return;
     }
+    if (m.op === 'prePreview') { const d = s.det || s.work; if (!d) throw new Error('Not detected yet'); const c = Int32Array.from(d.px); postMessage({ id, ok: true, w: d.w, h: d.h, buf: c.buffer }, [c.buffer]); return; }
     if (m.op === 'render') {
       const r = s.res; if (!r) throw new Error('No result'); let img;
       if (r.domainId && IMC.domains[r.domainId].render) img = IMC.domains[r.domainId].render(r, m.view, s.work, m);

@@ -306,6 +306,23 @@ body.dom-none #tabs [data-tab=fix],body.dom-none #toolSeg [data-t=poly],body.dom
       <div class="sl"><span>Fine turn</span><input type="range" id="rot" min="-5" max="5" step="0.01" value="0"><output id="rotOut">0.00°</output></div>
       <p class="hint">Turning crops the black corners away; the scale stays the one read on the original bar.</p>
     </section>
+    <section id="preSec">
+      <h3>Pre-filters before detection</h3>
+      <label class="ck"><input type="checkbox" id="preOn"> <span>Use pre-filters on this image (off = the picture as taken)</span></label>
+      <div id="preBox">
+        <div class="sl"><span>Brightness</span><input type="range" id="preBright" min="-100" max="100" step="1" value="0"><output id="preBrightOut">0</output></div>
+        <div class="sl"><span>Contrast</span><input type="range" id="preContrast" min="-100" max="100" step="1" value="0"><output id="preContrastOut">0</output></div>
+        <div class="sl"><span>Gamma</span><input type="range" id="preGamma" min="0.3" max="3" step="0.05" value="1"><output id="preGammaOut">1.00</output></div>
+        <div class="sl"><span>Colour (saturation)</span><input type="range" id="preSat" min="0" max="3" step="0.05" value="1"><output id="preSatOut">1.00</output></div>
+        <div class="sl"><span>Local contrast (CLAHE)</span><input type="range" id="preClahe" min="0" max="6" step="0.5" value="0"><output id="preClaheOut">off</output></div>
+        <div class="sl"><span>Sharpen</span><input type="range" id="preSharpen" min="0" max="3" step="0.1" value="0"><output id="preSharpenOut">off</output></div>
+        <div class="sl"><span>Uneven lighting (µm)</span><input type="range" id="preFlat" min="0" max="200" step="5" value="0"><output id="preFlatOut">off</output></div>
+        <div class="row"><label class="ck"><input type="checkbox" id="preAuto"> <span>Auto levels</span></label><label class="ck"><input type="checkbox" id="preWb"> <span>White balance</span></label></div>
+        <div class="row"><span>Noise</span><select id="preDenoise"><option value="0">no filter</option><option value="1">median 3×3</option><option value="2">median 5×5</option></select></div>
+        <div class="row"><label class="ck"><input type="checkbox" id="preShow"> <span>Show the filtered picture</span></label><button id="preReset">Reset</button><button id="preCopy" title="Use these filters on every open image of the same domain">Apply to all open</button></div>
+      </div>
+      <p class="hint">The detection reads the filtered copy; the saved picture, the reports and the training images stay the original. Settings are saved with each image. Check the values with and without filters before trusting them.</p>
+    </section>
     <section id="edgeSec">
       <h3>Edge search (test)</h3>
       <label class="ck"><input type="checkbox" id="edgeCol"> <span>Use the colour of the image too (a*, red–green) next to the grey</span></label>

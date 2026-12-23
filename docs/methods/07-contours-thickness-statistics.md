@@ -20,7 +20,15 @@ For the $`n`$ thickness values of a layer (one per column, or every 0.2 µm on t
 - mean $`\bar t`$, SD $`= \sqrt{\frac1n\sum (t - \bar t)^2}`$ (population SD, $`1/n`$),
 - median $`s_{\lfloor n/2\rfloor}`$, P10 $`= s_{\lfloor 0.1 n \rfloor}`$, P90 $`= s_{\min(n-1, \lfloor 0.9 n\rfloor)}`$, min, max.
 
-Neighbouring columns are strongly correlated (lines are smoothed), so $`n`$ is **not** the number of independent measurements: no standard error or confidence interval is given.
+Neighbouring columns are strongly correlated (lines are smoothed), so $`n`$ is **not** the number of independent measurements.
+
+**Interval of the mean** (`meanCI`). With $`r_1`$ the lag-1 autocorrelation of the profile, the profile is treated as an AR(1) series:
+```math
+n_{eff} = n\,\frac{1 - r_1}{1 + r_1},\qquad \bar t \pm t_{0.975,\,n_{eff}-1}\,\frac{s}{\sqrt{n_{eff}}},
+```
+with $`s`$ the SD ($`1/(n-1)`$) and $`t \approx 1.96 + 2.37/\nu + 2.8/\nu^2`$ ($`\nu = n_{eff} - 1`$). On a 2,500-column profile $`n_{eff}`$ is typically 20–50. The interval covers **one field of view**: the scatter between fields, specimens or sections is not in it and needs several pictures per condition.
+
+**Thin layers**: a layer whose median is below 0.8 µm is tagged "thin" (near the resolution of optical microscopy, ASTM B487); its value is indicative.
 
 ## 7.3 Outliers (box-plot rule)
 Quartiles with linear interpolation, $`Q(q) = s_l + (s_h - s_l)(i - l)`$ with $`i = q(n-1)`$. Fences

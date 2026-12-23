@@ -59,8 +59,8 @@ async function start(context, path, r) {
 // Since 0.6.1 Compile is a full screen of its own, which hides the side panel: go back to Analyse before another tab
 const tab = async (p, t) => { if (t !== 'comp' && await p.locator('#modeSeg [data-m=an]:not(.on)').count()) await p.click('#modeSeg [data-m=an]'); await p.click(`#tabs [data-tab=${t}]`); };
 const measured = async p => { await p.waitForFunction(() => /\d\.\d\d/.test(document.querySelector('#rt').innerText) && /Done/.test(document.querySelector('#stState').textContent)); await p.waitForTimeout(1200); };
-// "weak N %" is a warning next to the layer name (since 0.6.0), not a value: the thicknesses themselves must be equal
-const values = p => p.$$eval('#rt tbody tr', rows => rows.map(r => r.innerText.replace(/\s+/g, ' ').replace(/ weak \d+ %/, '').trim()));
+// "weak N %" (since 0.6.0) and "thin" (since 0.6.2) are warnings next to the layer name, not values: the thicknesses themselves must be equal
+const values = p => p.$$eval('#rt tbody tr', rows => rows.map(r => r.innerText.replace(/\s+/g, ' ').replace(/ weak \d+ %/, '').replace(/ thin\b/, '').trim()));
 // Since 0.6.2 the app asks for the domain when images are opened
 const openImage = async p => { await p.setInputFiles('#fileIn', IMAGE); if (await p.locator('#domModal').count()) await p.click('#domBtns [data-d=soldering]'); await measured(p); };
 const stackName = p => p.$eval('#stackSel', s => s.selectedOptions[0].textContent);
@@ -70,6 +70,7 @@ async function work(p, has) { // what the user sees of the work on the open imag
     annotations: await p.textContent('#annCount'), condition: await p.inputValue('#cond'), validated: await p.isChecked('#reviewed'),
     ...(has.condition ? { test: await p.$$eval('#tcType, [data-tc=reflow] [data-k]', e => e.map(x => x.value)), sample: await p.inputValue('#sample') } : {}),
     ...(has.sn ? { sn: await p.inputValue('#sn') } : {}),
+    ...(has.domain ? { domain: await p.inputValue('#domSel') } : {}), ...(has.pre ? { pre: [await p.isChecked('#preOn'), await p.inputValue('#preBright')] } : {}),
     ...(has.note ? { note: await p.inputValue('[data-k=note]') } : {}) };
 }
 async function download(p, button, dir) { // since 0.6.0, exports go to exports/ in the main folder when there is one
@@ -94,10 +95,12 @@ async function openFromLibrary(p, name = NAME) { await tab(p, 'lib'); await p.lo
 
 // ---- 1. an old version makes the work
 async function makeWork(p, dir) {
-  const has = { library: await p.locator('#tab-lib').count() > 0, compile: await p.locator('#tab-comp').count() > 0, condition: await p.locator('#tcType').count() > 0, note: await p.locator('[data-k=note]').count() > 0, sn: await p.locator('#sn').count() > 0 };
+  const has = { library: await p.locator('#tab-lib').count() > 0, compile: await p.locator('#tab-comp').count() > 0, condition: await p.locator('#tcType').count() > 0, note: await p.locator('[data-k=note]').count() > 0, sn: await p.locator('#sn').count() > 0,
+    domain: await p.locator('#domSel').count() > 0, pre: await p.locator('#preOn').count() > 0 };
   const stackFile = join(dir, 'to_import.imcstack'), s = IMC.stackReflow(); s.name = STACK; writeFileSync(stackFile, IMC.stackToText(s)); await addStack(p, stackFile);
   if (has.library) { await tab(p, 'lib'); await p.click('#libChoose'); }
   await openImage(p);
+  if (has.pre) { await tab(p, 'setup'); await p.check('#preOn'); await p.locator('#preBright').fill('10'); await p.waitForTimeout(1500); await measured(p); }
   await tab(p, 'view'); await p.locator('#lineW').fill('3');
   const box = await p.locator('#stage').boundingBox(), at = (x, y) => [box.x + box.width * x, box.y + box.height * y];
   await tab(p, 'fix'); await p.locator('#pickLines input').first().check(); await p.click('#toolSeg [data-t=poly]');
@@ -182,8 +185,8 @@ async function testVersion(tag) {
   await context.close(); console.log(r.lines.join('\n')); return r.failed;
 }
 let failed = 0;
-try { // two versions at a time
-  const todo = [...tags]; await Promise.all([1, 2].map(async () => { while (todo.length) { const n = await testVersion(todo.shift()); failed += n; } }));
+try { // three versions at a time
+  const todo = [...tags]; await Promise.all([1, 2, 3].map(async () => { while (todo.length) { const n = await testVersion(todo.shift()); failed += n; } }));
 } finally { await browser.close(); server.close(); if (!keep) rmSync(folder, { recursive: true, force: true }); }
 console.log(failed ? `${failed} check(s) failed: this version does not open everything made by the earlier ones.` : `Work made by ${tags.join(', ')} opens correctly.`);
 process.exit(failed ? 1 : 0);

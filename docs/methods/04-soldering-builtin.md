@@ -69,5 +69,5 @@ A freehand stroke replaces the line between its first and last column (linear in
 
 ## Limits
 - Tuned on one sample (sample 3, as-made and aged 150 d at 125 °C). The ceramic band position (rows 10–16 %) and grey levels are assumptions about that layout.
-- Cu6Sn5 and the Sn alloy overlap in grey, so a grey threshold alone tends to give a Cu6Sn5 layer that is too thin.
+- Cu6Sn5 and the Sn alloy overlap in grey, so the Cu6Sn5 top is the least certain line. Its automatic value also depends strongly on the pull $`h_{p6}`$.
 - The aged test uses a fixed contrast of 12 grey levels.
