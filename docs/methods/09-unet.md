@@ -15,9 +15,9 @@ Six operations: Conv (3×3 padding 1, and general), ConvTranspose (2×2, stride 
    Tiles run on up to 3 Web Workers.
 
 ## 9.3 From probabilities to lines — `unetLines`, `unetDp`
-Classes are ordered from top to bottom. For line $`k`$ (between classes $`\le k`$ and $`> k`$), the cumulative probability $`C_k(y) = \sum_{c \le k} P_c(y)`$ should be 1 above the line and 0 below. The agreement of a cut at row $`y`$ in column $`x`$ is
+Classes are ordered from top to bottom. For line $`k`$ (between classes $`\le k`$ and $`\gt  k`$), the cumulative probability $`C_k(y) = \sum_{c \le k} P_c(y)`$ should be 1 above the line and 0 below. The agreement of a cut at row $`y`$ in column $`x`$ is
 ```math
-S(x,y) = \sum_{y' < y} (2C_k - 1) - \sum_{y' \ge y}(2C_k - 1)
+S(x,y) = \sum_{y' \lt  y} (2C_k - 1) - \sum_{y' \ge y}(2C_k - 1)
 ```
 over the search band (from the previous line down to $`\text{max thickness} \times U`$). The cost $`-S`$ is scaled to a maximum of 50, and the line is the DP path of §3 with $`\Phi(d) = 8d^2`$, $`|d| \le 2`$, restricted to ±30 px (3 µm) around the column-wise best cut. Lines are found in order, each below the previous one.
 

@@ -4,9 +4,9 @@
 A line stored as one row per column cannot follow an undercut or a column of IMC rising into the solder. Since 0.6.0 a line can be replaced, partly or fully, by a **polyline** $`\mathcal P_k`$.
 
 - **Hand contour**: the stroke (snapped by §3.4 if guided) replaces the part of the current polyline between the vertices nearest to its two ends.
-- **Automatic contour** (stacks, `autoContour`): grey statistics just above ($`\mu_A, \sigma_A`$, 0.6–1.2 µm) and below ($`\mu_B, \sigma_B`$) the line. If $`|\mu_A - \mu_B| < 1.5\min(\sigma_A, \sigma_B)`$ nothing is done. Otherwise a pixel above the line, within the layer's maximum thickness (≤ 15 µm), is a candidate when it looks like the lower layer:
+- **Automatic contour** (stacks, `autoContour`): grey statistics just above ($`\mu_A, \sigma_A`$, 0.6–1.2 µm) and below ($`\mu_B, \sigma_B`$) the line. If $`|\mu_A - \mu_B| \lt  1.5\min(\sigma_A, \sigma_B)`$ nothing is done. Otherwise a pixel above the line, within the layer's maximum thickness (≤ 15 µm), is a candidate when it looks like the lower layer:
   ```math
-  |g - \mu_B| < 2.5\sigma_B \quad\text{and}\quad \frac{|g-\mu_B|}{\sigma_B} < \frac{|g - \mu_A|}{\sigma_A}.
+  |g - \mu_B| \lt  2.5\sigma_B \quad\text{and}\quad \frac{|g-\mu_B|}{\sigma_B} \lt  \frac{|g - \mu_A|}{\sigma_A}.
   ```
   Candidates are opened with a square of side $`2r_o + 1`$, $`r_o \approx 0.2`$ µm (removes specks and thin necks), the part connected to the lower layer is kept, and its upper outline is traced (Moore neighbour tracing, 5-point smoothing).
 - **Thickness with contours.** In each column $`x`$, all crossings of all polylines are sorted by $`y`$. Each crossing toggles the parity of its polyline; the layer index at a given $`y`$ is the number of polylines crossed an odd number of times. The thickness of layer $`i`$ in that column is the **total vertical length** where the index is $`i`$:

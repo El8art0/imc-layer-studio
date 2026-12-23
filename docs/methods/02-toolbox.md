@@ -12,7 +12,7 @@
   \sigma_B^2(t) = w_0(t)\,w_1(t)\,[\mu_0(t) - \mu_1(t)]^2 .
   ```
   The value returned is the upper edge of the chosen bin. `otsuR(v, lo, hi)` does the same on a fixed range.
-- **Two-threshold Otsu** `otsu3(v)`: 128 bins, exhaustive search of $`t_1 < t_2`$ maximising $`\sum_{j=0}^{2} S_j^2 / w_j`$ (equivalent to the between-class variance of three classes).
+- **Two-threshold Otsu** `otsu3(v)`: 128 bins, exhaustive search of $`t_1 \lt  t_2`$ maximising $`\sum_{j=0}^{2} S_j^2 / w_j`$ (equivalent to the between-class variance of three classes).
 
 ## 2.3 Euclidean distance transform — `edt2`
 Exact squared distance to the nearest pixel of a given value, by the separable lower-envelope method of Felzenszwalb & Huttenlocher (2012):
@@ -23,7 +23,7 @@ computed as two 1-D passes (columns, then rows), each $`O(n)`$.
 
 ## 2.4 Binary morphology with a disc
 With $`D_0`$ the squared distance to the background and $`D_1`$ the squared distance to the object:
-- erosion: $`E_r(M) = \{ M = 1 \text{ and } D_0 > r^2 \}`$,
+- erosion: $`E_r(M) = \{ M = 1 \text{ and } D_0 \gt  r^2 \}`$,
 - dilation: $`D_r(M) = \{ M = 1 \text{ or } D_1 \le r^2 \}`$,
 - opening $`O_r = D_r \circ E_r`$, closing $`C_r = E_r \circ D_r`$.
 

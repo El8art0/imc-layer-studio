@@ -3,7 +3,7 @@
 ## 1.1 Scale bar — `scaleBar`, `scaleBarAnyCorner` (core.js)
 The microscope writes a green T-shaped scale bar in the top-left corner (top-right on crimp pictures).
 
-1. Search area: $`x < 0.25W`$, $`y < 0.2H`$. A pixel is green when $`G - \max(R,B) > 50`$.
+1. Search area: $`x \lt  0.25W`$, $`y \lt  0.2H`$. A pixel is green when $`G - \max(R,B) \gt  50`$.
 2. The bar row $`y^*`$ is the row with the most green pixels (at least 10, else no bar).
 3. End caps: a column is a cap column when at least $`h = \max(6, \lfloor H/80 \rfloor)`$ green pixels lie in rows $`[y^*-h, y^*+h)`$. $`l_0`$ is the first cap column, $`r_1`$ the last.
 4. Bar length in px: $`L = (r_1 - l_0 + 1) - \mathrm{round}(0.025 (r_1 - l_0 + 1))`$, i.e. the outer length minus 2.5 % (half a cap width at each end). Without caps: $`L = 0.978 \times`$ (green run on the bar row).
@@ -42,7 +42,7 @@ c_{lin} = \begin{cases} c/12.92 & c \le 0.04045 \\ ((c+0.055)/1.055)^{2.4} & \te
 ```math
 L^* = 116 f(Y/Y_n) - 16,\quad a^* = 500\,[f(X/X_n) - f(Y/Y_n)],\quad b^* = 200\,[f(Y/Y_n) - f(Z/Z_n)]
 ```
-with $`f(t) = t^{1/3}`$ if $`t > 0.008856`$, else $`7.787t + 16/116`$, and $`(X_n, Y_n, Z_n) = (95.047, 100, 108.89)`$ (`labB`) or $`(0.95047, 1, 1.08883)`$ (`labImage`).
+with $`f(t) = t^{1/3}`$ if $`t \gt  0.008856`$, else $`7.787t + 16/116`$, and $`(X_n, Y_n, Z_n) = (95.047, 100, 108.89)`$ (`labB`) or $`(0.95047, 1, 1.08883)`$ (`labImage`).
 $`b^*`$ separates Ni (yellowish, high $`b^*`$) from its IMC; $`a^*`$ separates copper from tin phases.
 
 ## 1.6 Grey normalisation (sample 3 only) — `normaliseLevels`

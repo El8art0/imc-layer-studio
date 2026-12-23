@@ -3,10 +3,10 @@
 ## 6.1 Weak-edge warning, built-in detector — `lineWeak`
 For the alloy/Cu6Sn5 line ($`y_3`$). Per column, with $`a_0 = \max(1, \mathrm{round}(0.25P))`$, $`a_1 = \max(a_0 + 2, \mathrm{round}(P))`$, $`h = \max(2, \mathrm{round}(0.5P))`$:
 ```math
-c(x) = \frac{1}{n}\sum_{d=a_0}^{a_1}\big[G(x, y+d) - G(x, y-d)\big],\qquad \rho(x) = \frac{1}{2h+1}\#\{|d| \le h : G(x, y+d) < t_{void}\}
+c(x) = \frac{1}{n}\sum_{d=a_0}^{a_1}\big[G(x, y+d) - G(x, y-d)\big],\qquad \rho(x) = \frac{1}{2h+1}\#\{|d| \le h : G(x, y+d) \lt  t_{void}\}
 ```
 ```math
-r(x) = \mathrm{clip}\!\left(\frac{\mathrm{sgn}(\tilde c)\,c(x)}{|\tilde c|},\,0,\,1\right)(1 - \rho(x)),\qquad \text{weak}(x) = \Big[\overline{r}_{\pm 0.5\,\mu m}(x) < 0.35\Big]
+r(x) = \mathrm{clip}\!\left(\frac{\mathrm{sgn}(\tilde c)\,c(x)}{|\tilde c|},\,0,\,1\right)(1 - \rho(x)),\qquad \text{weak}(x) = \Big[\overline{r}_{\pm 0.5\,\mu m}(x) \lt  0.35\Big]
 ```
 with $`\tilde c`$ the median step along the line. A column is weak when the grey step across the line is small, of the wrong sign, or when a pore sits on the line. Hand-corrected columns are never weak. The share of weak columns is shown ("weak N %"), the line is drawn dotted there, and the thickness statistics are computed on clear columns only. Detection is not changed.
 
