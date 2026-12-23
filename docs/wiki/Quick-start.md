@@ -1,6 +1,6 @@
 # Quick start
 
-This uses a sample image, so you can compare your result with the expected values. First download and unzip the [sample pack](https://github.com/El8art0/imc-layer-studio/releases/tag/samples-v1).
+This uses a sample image, so you can compare your result with the expected values. First download and unzip the [sample pack](https://github.com/El8art0/microstrata/releases/tag/samples-v1).
 
 1. Open `IMC_layer_studio_offline.html` and click **Open micrographs**.
 2. Choose `sample3_aged_150d_125C.jpg`. Detection starts at once.
@@ -10,7 +10,7 @@ This uses a sample image, so you can compare your result with the expected value
 6. Zoom with the mouse wheel and check that each line follows its edge. If one does not, see [Fix lines](Fix-lines).
 7. In **4 Results**, click **Save everything (zip)**.
 
-The [expected values](https://github.com/El8art0/imc-layer-studio/blob/main/samples/README.md) of all the sample images are listed with them.
+The [expected values](https://github.com/El8art0/microstrata/blob/main/samples/README.md) of all the sample images are listed with them.
 
 > For the `reflow_…` images, first choose the **Reflow series** stack in **1 Set up**.
 

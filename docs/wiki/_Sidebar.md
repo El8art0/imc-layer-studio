@@ -20,4 +20,4 @@
 - [How the code works](How-the-code-works)
 - [FAQ](FAQ)
 
-[⬇ Download](https://github.com/El8art0/imc-layer-studio/releases/latest)
+[⬇ Download](https://github.com/El8art0/microstrata/releases/latest)

@@ -1,6 +1,6 @@
 # 4 Results and exports
 
-![Results](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/results.jpg)
+![Results](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/results.jpg)
 
 ## Reading the results
 

@@ -1,6 +1,6 @@
 # Compile a series
 
-![Compile tab](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/compile.jpg)
+![Compile tab](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/compile.jpg)
 
 The **Compile** tab makes one report from several processed images, for example the same joint after 1, 2, 3, 4, 7 and 10 reflows.
 
@@ -18,7 +18,7 @@ To try it, open the six `reflow_…` samples with the **Reflow series** stack.
 
 ## What the report contains
 
-![Pages of a report made from the reflow samples](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/report.jpg)
+![Pages of a report made from the reflow samples](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/report.jpg)
 
 - An automatic summary, then yours
 - The images, with their scale, corrections and context

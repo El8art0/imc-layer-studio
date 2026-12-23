@@ -2,7 +2,7 @@
 
 A stack describes your sample: its layers from top to bottom, and how to find each line between them.
 
-![Stack editor](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/stack_editor.jpg)
+![Stack editor](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/stack_editor.jpg)
 
 ## Make your own
 
@@ -14,7 +14,7 @@ A stack describes your sample: its layers from top to bottom, and how to find ea
 
 ## Example stacks
 
-![Example stacks](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/stack_examples.jpg)
+![Example stacks](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/stack_examples.jpg)
 
 | Example | Tested on real images? |
 |---|---|
