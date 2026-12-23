@@ -72,7 +72,7 @@ function appMap() {
     if (i) out.push(`<path d="M${X2(i - 1) + 24} ${y} H${x - 12}" stroke="${c}" stroke-width="4"${state === 'dev' ? ' stroke-dasharray="8 6"' : ''}/>`);
     out.push(`<circle cx="${x}" cy="${y}" r="11" fill="${state === 'dev' ? BG : c}" stroke="${c}" stroke-width="4"/>`,
       text(X2(i), y + 44, name, { size: 21, bold: true, fill: TEXT }), text(X2(i), y + 69, ver, { size: 17, bold: true, fill: c }), ...lines.map((l, j) => text(X2(i), y + 95 + j * 22, l, { size: 16.5 }))); });
-  return page(1200, 774, `Map of IMC layer studio ${version}: from image to series report, and version history`, out);
+  return page(1200, 774, `Map of MicroStrata ${version}: from image to series report, and version history`, out);
 }
 
 function codeMap() {
@@ -112,7 +112,7 @@ function codeMap() {
   zone(30, 836, 1140, 142, 'From the source to the download', TOOL);
   [['app/ + vendor/', ['source files and JSZip'], 246], ['build-offline.mjs', ['puts all in one file'], 246], ['dist/', ['one offline HTML file'], 246], ['package-release.mjs', ['app file, sample pack'], 258]]
     .reduce((x, [n, l, w], i) => { file(x, 884, w, 74, n, l); if (i) out.push(arrow(`M${x - 33} 921 H${x - 4}`)); return x + w + 36; }, 48);
-  return page(1200, 1002, `Map of the code of IMC layer studio ${version}: page, worker, storage and build`, out);
+  return page(1200, 1002, `Map of the code of MicroStrata ${version}: page, worker, storage and build`, out);
 }
 
 let stale = false;

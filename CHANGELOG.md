@@ -4,6 +4,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
+### Changed
+- The project is now called **MicroStrata** (before: IMC layer studio). Work saved with earlier versions stays valid.
+
 ## [0.6.0] - 2026-12-23
 
 ### Added
