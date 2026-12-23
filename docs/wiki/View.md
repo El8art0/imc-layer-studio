@@ -14,4 +14,6 @@ These views help you check the lines. They never change the measurement.
 
 ![False colour](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/false_colour.jpg)
 
+The band under the image explains the colours of the current view: lines, layers, or the colour scale with its grey range.
+
 In the **2 View** tab you can hide lines, change their width, hide the layer numbers, and adjust brightness, contrast and saturation. **Reset view** brings back the original look.

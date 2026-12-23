@@ -217,7 +217,20 @@ let viewTimer = null; const refreshSoon = () => { clearTimeout(viewTimer); viewT
 // ------------------------------------------------------------------ drawing
 const base = $('base'), ov = $('ov'), stage = $('stage');
 function fit() { const im = cur(); if (!im) return; const w = stage.clientWidth, h = stage.clientHeight, iw = im.work.width, ih = im.work.height; st.z = Math.min(w / iw, h / ih) * 0.98; st.ox = (w - iw * st.z) / 2; st.oy = (h - ih * st.z) / 2; }
-function draw() {
+// Colour legend band under the image (0.6.1, Nicolas): follows the view, the stack and the shown lines. Display only.
+const TURBO_CSS = 'linear-gradient(90deg,#30123b,#4686fb,#1ae4b6,#a2fc3c,#fabb39,#e4460a,#7a0403)';
+function legendHtml() { const im = cur(), m = st.view.mode, r = im && im.res; if (!r) return '';
+  const sw = (c, t) => `<span class="lg"><span class="sw" style="background:${c}"></span>${esc(t)}</span>`, ln = (c, t) => `<span class="lg"><span class="ln" style="background:${c}"></span>${esc(t)}</span>`, gr = (g, t) => `<span class="lg"><span class="gr" style="background:${g}"></span>${esc(t)}</span>`, hx = v => '#' + (v >>> 0).toString(16).padStart(6, '0').slice(-6), f0 = v => Math.round(v);
+  const lines = '<span class="lt">Lines</span>' + lineNames().filter(l => !l.hide && st.view.show[l.k] !== false).map(l => ln(l.c, l.n)).join('');
+  const custom = r.kind !== 'builtin', s = custom ? stack() : null;
+  if (m === 'image') return lines;
+  if (m === 'phase' || m === 'blend') { const ph = custom ? s.layers.map(L => sw(L.colour, L.name)).join('') : [0, 1, 2, 3, 4, 5, 6, 8, 7].map(i => (i === 8 && !r.aged) ? '' : sw(hx(IMC.PHASE_COL[i]), IMC.PHASE_NAMES[i])).join(''); return '<span class="lt">Layers</span>' + ph + (m === 'blend' ? ' ' + lines : ''); }
+  if (m === 'false') { if (custom) return '<span class="lt">False colour</span>' + gr(TURBO_CSS, 'dark → bright grey (2–98 % of the image)') + ' ' + lines;
+    const fc = st.view.fc; return '<span class="lt">False colour</span>' + gr('linear-gradient(90deg,#00ffff,#ff00ff)', `Ni / Ni-side IMC: grey ${f0(fc[0])}–${f0(fc[1])}`) + gr(TURBO_CSS, `Sn / Cu-Sn IMC: grey ${f0(fc[2])}–${f0(fc[3])}`) + sw('#3c3c3c', `pores (grey < ${f0(fc[2] - 26)})`) + sw('#261623', 'Al2O3') + sw('#a85a2a', 'Cu') + ' ' + lines; }
+  if (m === 'edges') return '<span class="lt">Edges</span>' + sw('#2a2a2a', `darker than ${f0(st.view.eLo)}`) + gr(st.view.eBands ? 'linear-gradient(90deg,#30123b 0 14%,#4686fb 14% 28%,#1ae4b6 28% 43%,#a2fc3c 43% 57%,#fabb39 57% 71%,#e4460a 71% 86%,#7a0403 86%)' : TURBO_CSS, `grey ${f0(st.view.eLo)}–${f0(st.view.eHi)}`) + sw('#e0e0e0', `brighter than ${f0(st.view.eHi)}`) + (custom ? '' : sw('#1a1020', 'Al2O3') + sw('#8a4a22', 'Cu')) + ' ' + lines;
+  return lines; }
+let legendLast = null; function legendUi() { const h = legendHtml(); if (h !== legendLast) { legendLast = h; $('legend').innerHTML = h; } }
+function draw() { legendUi();
   const dpr = window.devicePixelRatio || 1, w = stage.clientWidth, h = stage.clientHeight;
   for (const c of [base, ov]) { if (c.width !== Math.round(w * dpr) || c.height !== Math.round(h * dpr)) { c.width = Math.round(w * dpr); c.height = Math.round(h * dpr); } }
   const b = base.getContext('2d'), o = ov.getContext('2d'); b.setTransform(1, 0, 0, 1, 0, 0); b.clearRect(0, 0, base.width, base.height); o.setTransform(1, 0, 0, 1, 0, 0); o.clearRect(0, 0, ov.width, ov.height);
