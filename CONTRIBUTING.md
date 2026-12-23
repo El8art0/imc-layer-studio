@@ -24,6 +24,8 @@ The aim is for every change to be small, reviewed, tested and reversible.
 
 - **No new real data without Nicolas's agreement**: no micrographs, measurements or reports. The repository is public;
   only the images in `samples/` are published. Tests use synthetic images (`tests/synthetic.mjs`).
+- **Anonymous by default**: before sharing an image, cover printed labels (company, customer, tool or part names), use a neutral
+  file name and remove the metadata. Keep the original untouched, and check that the measured values stay the same.
 - Images are never sent out of the browser (see [ADR 0001](docs/adr/0001-calculation-in-the-browser.md)).
 - `core.js` is a port of the Fiji panel (IMC Layer Panel 1.7) and must give the same numbers.
   A change that alters a thickness says so in the PR and in `CHANGELOG.md`.
