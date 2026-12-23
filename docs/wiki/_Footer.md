@@ -1,1 +1,1 @@
-[Repository](https://github.com/El8art0/imc-layer-studio) · [Report a problem](https://github.com/El8art0/imc-layer-studio/issues) · MIT license
+[Repository](https://github.com/El8art0/microstrata) · [Report a problem](https://github.com/El8art0/microstrata/issues) · MIT license

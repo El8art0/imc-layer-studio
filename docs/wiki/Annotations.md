@@ -1,6 +1,6 @@
 # Annotations
 
-![Annotations](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/annotate.jpg)
+![Annotations](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/annotate.jpg)
 
 Click **Annotate** to add text, arrows, lines, rectangles, circles and a scale bar. They sit on their own layer, above the image and the measured lines, and **never change the measurements**.
 

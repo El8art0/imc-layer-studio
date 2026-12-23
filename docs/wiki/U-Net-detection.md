@@ -1,6 +1,6 @@
 # U-Net detection
 
-![U-Net detection](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/unet.jpg)
+![U-Net detection](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/unet.jpg)
 
 A U-Net is a neural network that learns the layers from images whose lines are already right. The app can use one instead of its automatic detection. It runs on your PC, without internet.
 

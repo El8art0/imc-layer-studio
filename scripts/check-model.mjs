@@ -51,7 +51,7 @@ export function warnings(info) {
 export function card(info, tag, file, sha256, stackFile) {
   const pct = regions(info), err = x => number(x) ? x.toFixed(2) + (pct ? ' %' : ' µm') : 'not measured', weak = warnings(info);
   const needs = pct ? `, in a version that has the ${info.domain || 'matching'} domain` : ' 0.5.0 or later';
-  return `A U-Net model for [IMC layer studio](https://github.com/El8art0/imc-layer-studio/releases/latest)${needs}. This is not a new version of the app.
+  return `A U-Net model for [MicroStrata](https://github.com/El8art0/microstrata/releases/latest)${needs}. This is not a new version of the app.
 ${weak.length ? '\n> [!WARNING]\n' + weak.map(x => '> - ' + x).join('\n') + '\n' : ''}
 | | |
 |---|---|
@@ -60,7 +60,7 @@ ${info.domain ? `| Domain | ${info.domain} |\n` : ''}| ${pct ? 'Regions' : 'Laye
 | Images | ${info.n_train} for training, ${+info.n_test || 0} for the test |
 | Scale | ${info.px_per_um} px/µm (the app resizes your image by itself) |${info.network ? `\n| Network | ${info.network} |` : ''}
 
-**Use it**: under **Assets**, download \`${file}\`${stackFile ? ` and \`${stackFile}\` (import it as a layer stack in **1 Set up**)` : ''}. Put the model in the \`models\` folder of your main folder, or load it in **1 Set up** with **Detection method: U-Net model**. See [U-Net detection](https://github.com/El8art0/imc-layer-studio/wiki/U-Net-detection).
+**Use it**: under **Assets**, download \`${file}\`${stackFile ? ` and \`${stackFile}\` (import it as a layer stack in **1 Set up**)` : ''}. Put the model in the \`models\` folder of your main folder, or load it in **1 Set up** with **Detection method: U-Net model**. See [U-Net detection](https://github.com/El8art0/microstrata/wiki/U-Net-detection).
 
 Check every ${pct ? 'region' : 'line'}: your images may give a different error.
 

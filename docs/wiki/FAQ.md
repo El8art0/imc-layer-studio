@@ -1,7 +1,7 @@
 # FAQ
 
 **The file shows a GitHub "404" page instead of the app.**
-The web page was saved instead of the file. Delete it, then open the [latest release](https://github.com/El8art0/imc-layer-studio/releases/latest) and click the `IMC_layer_studio….html` file under **Assets**.
+The web page was saved instead of the file. Delete it, then open the [latest release](https://github.com/El8art0/microstrata/releases/latest) and click the `IMC_layer_studio….html` file under **Assets**.
 
 **"Scale bar not found".**
 The app looks for a bright green bar in the top left of the image. If yours is different, type the scale in **Or type px/µm**.
@@ -28,7 +28,7 @@ It is recognised by the exact content of its file. A cropped, converted or re-sa
 No. Each version opens what the earlier ones saved. If you open the new file in the same browser, your work is usually still there; with a main folder, choose the same folder again.
 
 **Can I reuse the app and the images?**
-Yes, under the [MIT license](https://github.com/El8art0/imc-layer-studio/blob/main/LICENSE), if you keep the copyright notice.
+Yes, under the [MIT license](https://github.com/El8art0/microstrata/blob/main/LICENSE), if you keep the copyright notice.
 
 **Something does not work.**
-Open an [issue](https://github.com/El8art0/imc-layer-studio/issues). It is public, so do not attach confidential images.
+Open an [issue](https://github.com/El8art0/microstrata/issues). It is public, so do not attach confidential images.

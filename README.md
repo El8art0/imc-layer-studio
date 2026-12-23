@@ -3,15 +3,15 @@
 </p>
 
 <p align="center">
-  <a href="https://github.com/El8art0/imc-layer-studio/releases/latest"><img src="https://img.shields.io/github/v/release/El8art0/imc-layer-studio?filter=v*&color=c8542a&label=release" alt="Latest release"></a>
-  <a href="https://github.com/El8art0/imc-layer-studio/actions/workflows/ci.yml"><img src="https://github.com/El8art0/imc-layer-studio/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+  <a href="https://github.com/El8art0/microstrata/releases/latest"><img src="https://img.shields.io/github/v/release/El8art0/microstrata?filter=v*&color=c8542a&label=release" alt="Latest release"></a>
+  <a href="https://github.com/El8art0/microstrata/actions/workflows/ci.yml"><img src="https://github.com/El8art0/microstrata/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/license-MIT-3aa9e8" alt="MIT license"></a>
 </p>
 
 <p align="center">
-  <b><a href="https://github.com/El8art0/imc-layer-studio/releases/latest">⬇ Download the app</a></b>
-  &nbsp;·&nbsp; <a href="https://github.com/El8art0/imc-layer-studio/releases/tag/samples-v1">Sample pack (67 MB)</a>
-  &nbsp;·&nbsp; <a href="https://github.com/El8art0/imc-layer-studio/wiki">User guide</a>
+  <b><a href="https://github.com/El8art0/microstrata/releases/latest">⬇ Download the app</a></b>
+  &nbsp;·&nbsp; <a href="https://github.com/El8art0/microstrata/releases/tag/samples-v1">Sample pack (67 MB)</a>
+  &nbsp;·&nbsp; <a href="https://github.com/El8art0/microstrata/wiki">User guide</a>
   &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a>
 </p>
 
@@ -36,11 +36,11 @@ Open a micrograph, and it finds the lines between the layers. Correct them where
 
 ## Get started
 
-1. Open the [latest release](https://github.com/El8art0/imc-layer-studio/releases/latest). Under **Assets**, click the `IMC_layer_studio….html` file.
+1. Open the [latest release](https://github.com/El8art0/microstrata/releases/latest). Under **Assets**, click the `IMC_layer_studio….html` file.
 2. Move the file to a folder of its own and double-click it. It opens in Chrome or Edge.
-3. Click **Open micrographs** and choose an image. To try the app, use the [sample pack](https://github.com/El8art0/imc-layer-studio/releases/tag/samples-v1): 9 micrographs with their [expected values](samples/README.md).
+3. Click **Open micrographs** and choose an image. To try the app, use the [sample pack](https://github.com/El8art0/microstrata/releases/tag/samples-v1): 9 micrographs with their [expected values](samples/README.md).
 
-The [user guide](https://github.com/El8art0/imc-layer-studio/wiki) explains each step.
+The [user guide](https://github.com/El8art0/microstrata/wiki) explains each step.
 
 ## Tour
 
@@ -72,7 +72,7 @@ npm run check    # syntax, dist/ and maps up to date
 npm run compat   # work made by older versions still opens (needs "npm ci" and Chrome)
 ```
 
-[How the code works](https://github.com/El8art0/imc-layer-studio/wiki/How-the-code-works) shows the files and how data moves between them.
+[How the code works](https://github.com/El8art0/microstrata/wiki/How-the-code-works) shows the files and how data moves between them.
 
 To try a change, run `npm run build` and open the file in `dist/`.
 

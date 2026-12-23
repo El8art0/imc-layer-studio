@@ -1,6 +1,6 @@
 # 3 Fix lines
 
-![Correcting a line](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/fix_lines.jpg)
+![Correcting a line](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/fix_lines.jpg)
 
 ## Correct a line
 
@@ -24,7 +24,7 @@ Use **Shape** when a line is almost right.
 
 Each stroke is one correction, so **Undo** removes it. Smoothing also removes real roughness: use it only where the zigzag is an error of the detection.
 
-![Shape tool](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/shape.jpg)
+![Shape tool](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/shape.jpg)
 
 ## Undercuts and overhangs
 
@@ -35,7 +35,7 @@ A line can turn back on itself, for example around a scallop that leans over.
 
 Check the result on the image, then use **Undo** or draw over what is wrong.
 
-![Contour around an undercut](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/contour.jpg)
+![Contour around an undercut](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/contour.jpg)
 
 ## When the edge is hard to see
 
