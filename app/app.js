@@ -129,13 +129,13 @@ function renderEditor() {
     return `<tr class="${i === ed.sel ? 'sel' : ''}" data-i="${i}"><td>${i + 1}</td><td><input type="text" data-f="name" value="${esc(l.name)}"></td><td><input type="color" data-f="colour" value="${esc(l.colour)}"></td>` +
       (outer ? '<td colspan="2" class="hint">not measured</td>' : `<td><input type="number" data-f="minUm" step="0.1" min="0" value="${l.minUm}"></td><td><input type="number" data-f="maxUm" step="0.1" min="0" value="${l.maxUm}"></td>`) + '</tr>'; }).join('');
   $('edLines').tBodies[0].innerHTML = s.lines.map((l, k) => `<tr data-k="${k}"><td>${esc(IMC.lineName(s, k))}</td><td><select data-f="cue">${Object.keys(IMC.CUES).map(c => `<option value="${c}" ${c === l.cue ? 'selected' : ''}>${esc(IMC.CUES[c][0])}</option>`).join('')}</select></td>` +
-    `<td><input type="number" data-f="smooth" step="0.1" min="0.01" value="${l.smooth}"></td><td><input type="checkbox" data-f="rough" ${l.rough ? 'checked' : ''}></td><td><input type="number" data-f="even" step="0.1" min="0" value="${l.even}"></td><td><input type="radio" name="anc" data-f="anchor" ${k === a ? 'checked' : ''}></td></tr>`).join('');
+    `<td><input type="number" data-f="smooth" step="0.1" min="0.01" value="${l.smooth}"></td><td><input type="checkbox" data-f="rough" ${l.rough ? 'checked' : ''}></td><td><input type="checkbox" data-f="abs" title="Smooth the line itself, not the layer thickness: on a faint edge it stops copying the bumps of the line below" ${l.abs ? 'checked' : ''}></td><td><input type="number" data-f="even" step="0.1" min="0" value="${l.even}"></td><td><input type="radio" name="anc" data-f="anchor" ${k === a ? 'checked' : ''}></td></tr>`).join('');
   const c = s.lines[Math.min(ed.sel, s.lines.length - 1)]; $('edHelp').textContent = c ? IMC.CUES[c.cue][0] + ': ' + IMC.CUES[c.cue][1] : '';
 }
 function edInput(e) {
   const t = e.target, f = t.dataset.f; if (!f) return; const tr = t.closest('tr');
   if (tr.dataset.i != null) { const l = ed.s.layers[+tr.dataset.i]; if (f === 'name') { l.name = t.value.replace(/\|/g, '/'); $('edLines').querySelectorAll('tr').forEach((r, k) => { if (k > 0 && ed.s.lines[k - 1]) r.cells[0].textContent = IMC.lineName(ed.s, k - 1); }); } else if (f === 'colour') l.colour = t.value; else l[f] = parseFloat(t.value) || 0; }
-  else { const l = ed.s.lines[+tr.dataset.k]; if (f === 'cue') { l.cue = t.value; $('edHelp').textContent = IMC.CUES[l.cue][0] + ': ' + IMC.CUES[l.cue][1]; } else if (f === 'rough') l.rough = t.checked; else if (f === 'anchor') ed.s.lines.forEach((x, k) => x.anchor = k === +tr.dataset.k); else l[f] = parseFloat(t.value) || 0; }
+  else { const l = ed.s.lines[+tr.dataset.k]; if (f === 'cue') { l.cue = t.value; $('edHelp').textContent = IMC.CUES[l.cue][0] + ': ' + IMC.CUES[l.cue][1]; } else if (f === 'rough') l.rough = t.checked; else if (f === 'abs') l.abs = t.checked; else if (f === 'anchor') ed.s.lines.forEach((x, k) => x.anchor = k === +tr.dataset.k); else l[f] = parseFloat(t.value) || 0; }
 }
 function edMove(d) { const s = ed.s, i = ed.sel, j = i + d; if (j < 0 || j >= s.layers.length) return; [s.layers[i], s.layers[j]] = [s.layers[j], s.layers[i]]; ed.sel = j; renderEditor(); }
 async function edSave() {
@@ -161,9 +161,9 @@ async function openFiles(files) {
     await call({ op: 'load', key: im.key, w: im.w, h: im.h, buf: px.buffer }, [px.buffer]);
     im.sha1 = await sha1Of(await f.arrayBuffer()); im.file = f;
     { const t = document.createElement('canvas'), k = 160 / Math.max(c.width, c.height); t.width = Math.round(c.width * k); t.height = Math.round(c.height * k); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); im.thumb = t.toDataURL('image/jpeg', 0.7); }
-    if (!(await imgGet(im.sha1))) imgPut(im.sha1, f.name, f.type, f);
-    const prev = await wkGet(im.sha1); if (prev) { await wkApply(im, prev); im.wasKnown = prev.savedAt; toast(`${f.name}: recognised, restoring ${wkSummary(prev)}`); }
-    im.restored = true; if (UN.method === 'unet' && !im.unetCorr && unetOk(stack())) im.wantUnet = true;
+    im.hadImg = !!(await imgGet(im.sha1)); if (!im.hadImg) imgPut(im.sha1, f.name, f.type, f);
+    let prev = await wkGet(im.sha1); { const fr = await folderRec(im.sha1); if (fr && (!prev || fr.savedAt > prev.savedAt)) { if (prev && !sameWork(prev, fr)) im.setAside = prev; prev = fr; } } if (prev) { im.openRec = JSON.parse(JSON.stringify(prev)); await wkApply(im, prev); im.wasKnown = prev.savedAt; toast(`${f.name}: recognised, restoring ${wkSummary(prev)}`); }
+    im.restored = true; im.openSig = closeSig(im); await folderMeet(im); if (UN.method === 'unet' && !im.unetCorr && unetOk(stack())) im.wantUnet = true;
     st.imgs.push(im); renderThumbs(); select(st.imgs.length - 1); analyse(im);
   }
 }
@@ -236,10 +236,13 @@ function drawLines(o, im, z, ox, oy, lw, screen) {
   const r = im.res; if (!r) return; const f = r.f, W = r.W, step = Math.max(1, Math.floor(0.7 / (z * f)));
   const L = lineNames(); o.lineJoin = 'round';
   for (const l of L) { const k = l.k; if (l.hide || st.view.show[k] === false || !r.b[k]) continue;
-    const yb = r.b[k], ph = r.placeholder ? r.placeholder[k] : null; o.strokeStyle = l.c; o.lineWidth = lw;
+    const yb = r.b[k], ph = r.placeholder ? r.placeholder[k] : null, wk = screen && st.view.weak ? weakOf(r, k) : null, seg = i => (ph && ph[i]) ? 2 : 0; o.lineWidth = lw;
+    if (wk) { o.save(); o.strokeStyle = l.c; o.globalAlpha = 0.28; o.lineWidth = Math.max(7, 5 * lw); o.lineCap = 'butt'; o.setLineDash([]); let x = 0; // weak stretches: soft band behind the solid line (screen only, View > Show weak edges)
+      while (x < W) { if (!wk[x]) { x++; continue; } let x2 = x; while (x2 < W && wk[x2]) x2++; o.beginPath(); for (let i = x; i < x2; i += step) { const X = (i + 0.5) * f * z + ox, Y = (yb[i] + 0.5) * f * z + oy; i === x ? o.moveTo(X, Y) : o.lineTo(X, Y); } o.stroke(); x = x2; } o.restore(); }
+    o.strokeStyle = l.c;
     if (r.cont && r.cont[k]) { const C = r.cont[k]; o.beginPath(); for (let i = 0; i < C.length; i += 2) { const X = (C[i] + 0.5) * f * z + ox, Y = (C[i + 1] + 0.5) * f * z + oy; i ? o.lineTo(X, Y) : o.moveTo(X, Y); } o.stroke(); continue; }
-    let x = 0; while (x < W) { const p = ph ? ph[x] : 0; let x2 = x; while (x2 < W && (ph ? ph[x2] : 0) === p) x2++;
-      o.setLineDash(p ? [8 * lw / (screen ? 1 : 0.5), 6 * lw / (screen ? 1 : 0.5)] : []); o.beginPath();
+    let x = 0; while (x < W) { const p = seg(x); let x2 = x; while (x2 < W && seg(x2) === p) x2++; const u = lw / (screen ? 1 : 0.5);
+      o.setLineDash(p === 2 ? [8 * u, 6 * u] : []); o.beginPath();
       for (let i = x; i <= Math.min(W - 1, x2); i += step) { const X = (i + 0.5) * f * z + ox, Y = (yb[i] + 0.5) * f * z + oy; i === x ? o.moveTo(X, Y) : o.lineTo(X, Y); }
       o.stroke(); x = x2; } }
   o.setLineDash([]);
@@ -248,6 +251,9 @@ function drawLines(o, im, z, ox, oy, lw, screen) {
   if (st.view.nums) { const x = Math.floor(W * 0.93), fs = screen ? 14 : Math.max(24, Math.round(im.work.width / 70)); o.font = `700 ${fs}px Archivo, sans-serif`; o.fillStyle = '#ffeb3b'; o.strokeStyle = 'rgba(0,0,0,.6)'; o.lineWidth = 3;
     const ys = layerMids(r, x); ys.forEach(([y, lab], i) => { const X = (x + 0.5) * f * z + ox + (i % 2) * fs, Y = y * f * z + oy + fs / 3; o.strokeText(lab, X, Y); o.fillText(lab, X, Y); }); }
 }
+// weak edge: columns where the line has no clear edge (only GREY_RANGE lines are rated); a hand contour on that line overrides it
+function weakOf(r, k) { if (!r || !r.weak || !r.weak[k] || (r.cont && r.cont[k])) return null; const w = r.weak[k]; for (let i = 0; i < w.length; i++) if (w[i]) return w; return null; }
+function weakRow(r, i) { const a = weakOf(r, i - 1), b = weakOf(r, i); if (!a && !b) return null; const m = new Uint8Array(r.W); for (let x = 0; x < r.W; x++) m[x] = (a && a[x]) || (b && b[x]) ? 1 : 0; return m; }
 function layerMids(r, x) {
   if (r.kind === 'builtin') { const b = r.b; const out = [[b[0][x] / 2, '1'], [(b[0][x] + b[1][x]) / 2, '2'], [(b[1][x] + b[2][x]) / 2, '3'], [(b[2][x] + b[3][x]) / 2, '4'], [(b[3][x] + b[5][x]) / 2, '5']];
     if (r.aged && b[4][x] - b[5][x] > 0.8 * r.PX) out.push([(b[5][x] + b[4][x]) / 2, '6']); out.push([b[4][x] + 3 * r.PX, '7']); return out; }
@@ -355,10 +361,13 @@ function resultRows(im) {
   const S = v => IMC.stats(v);
   if (r.kind === 'builtin') { const pc = { 0: 1, 1: 2, 2: 3, 5: 6, 6: 8, 3: r.aged ? -1 : 6 }; const order = r.aged ? [0, 1, 2, 5, 6, 3, 4] : [0, 1, 2, 3, 4];
     const nm = ['2  Ni', '3  Ni-side IMC', '4  Sn-rich alloy', r.aged ? '5+6  Cu-Sn IMC total' : '5  Cu-Sn IMC', 'Total Al2O3 – Cu', '5  Cu6Sn5', '6  Cu3Sn'];
-    return order.map(L => ({ name: nm[L], col: pc[L] >= 0 && pc[L] != null ? hex6(IMC.PHASE_COL[pc[L]]) : null, st: S(r.thick[L]), v: r.thick[L], key: ['Ni', 'Ni_side_IMC', 'Sn_alloy', 'CuSn_IMC_total', 'total', 'Cu6Sn5', 'Cu3Sn'][L], est: false })); }
+    const wk = weakOf(r, 3), step = r.xUm.length > 1 ? Math.max(1, Math.round((r.xUm[1] - r.xUm[0]) * r.PX)) : 1;
+    return order.map(L => { const o = { name: nm[L], col: pc[L] >= 0 && pc[L] != null ? hex6(IMC.PHASE_COL[pc[L]]) : null, st: S(r.thick[L]), v: r.thick[L], key: ['Ni', 'Ni_side_IMC', 'Sn_alloy', 'CuSn_IMC_total', 'total', 'Cu6Sn5', 'Cu3Sn'][L], est: false };
+      if (wk && (L === 2 || L === 3 || L === 5)) { const v = r.thick[L], keep = [], m = v.length; let nw = 0; for (let i = 0; i < m; i++) { if (wk[Math.min(r.W - 1, i * step)]) nw++; else if (Number.isFinite(v[i])) keep.push(v[i]); } o.weakPct = 100 * nw / m; o.stStrong = keep.length ? S(keep) : null; } return o; }); }
   const s = im.stackSnap, nL = s.layers.length, out = [];
   const est = i => [i - 1, i].some(k => k >= 0 && k < r.b.length && r.placeholder[k].some(v => v));
-  for (let i = 1; i < nL - 1; i++) out.push({ name: (i + 1) + '  ' + s.layers[i].name, col: s.layers[i].colour, st: S(r.thick[i]), v: r.thick[i], key: s.layers[i].name.replace(/[^A-Za-z0-9]+/g, '_'), est: est(i) });
+  for (let i = 1; i < nL - 1; i++) { const wm = weakRow(r, i), o = { name: (i + 1) + '  ' + s.layers[i].name, col: s.layers[i].colour, st: S(r.thick[i]), v: r.thick[i], key: s.layers[i].name.replace(/[^A-Za-z0-9]+/g, '_'), est: est(i) };
+    if (wm) { const keep = Array.from(r.thick[i]).filter((t, x) => !wm[x] && Number.isFinite(t)), nw = wm.reduce((p, q) => p + q, 0); o.weakPct = 100 * nw / r.W; o.stStrong = keep.length ? S(keep) : null; } out.push(o); }
   if (nL > 3) { const t = new Float64Array(r.W); for (let x = 0; x < r.W; x++) { let sm = 0; for (let i = 1; i < nL - 1; i++) sm += r.thick[i][x]; t[x] = sm; } out.push({ name: 'Total ' + s.layers[1].name + ' – ' + s.layers[nL - 2].name, col: null, st: S(t), v: t, key: 'total', est: false }); }
   return out;
 }
@@ -367,25 +376,49 @@ function quart(v) { const a = Array.from(v).filter(Number.isFinite).sort((p, q) 
   const q1 = q(0.25), q3 = q(0.75), iqr = q3 - q1, lo = q1 - 1.5 * iqr, hi = q3 + 1.5 * iqr, inl = a.filter(x => x >= lo && x <= hi); return { q1, med: q(0.5), q3, lo, hi, wl: inl[0], wh: inl[inl.length - 1], min: a[0], max: a[n - 1], n }; }
 function outlierRows(im) { return resultRows(im).map(x => { const Q = quart(x.v); const isOut = Q ? Array.from(x.v, t => Number.isFinite(t) && (t < Q.lo || t > Q.hi)) : []; const nOut = isOut.filter(Boolean).length;
   return Object.assign({}, x, { Q, isOut, nOut, pctOut: Q ? 100 * nOut / Q.n : 0, stIn: nOut ? IMC.stats(Array.from(x.v).filter((t, i) => !isOut[i] && Number.isFinite(t))) : x.st }); }); }
-function drawBox(rows) { const c = $('boxPlot'); if (!c) return; const show = $('showBox').checked; c.style.display = show && rows.length ? '' : 'none'; if (!show || !rows.length) return;
-  const dpr = devicePixelRatio || 1, Wc = c.clientWidth || 300, rh = 22, Hc = rows.length * rh + 4; c.width = Wc * dpr; c.height = Hc * dpr; c.style.height = Hc + 'px'; const o = c.getContext('2d'); o.scale(dpr, dpr);
-  const dark = matchMedia('(prefers-color-scheme: dark)').matches, ink = dark ? '#ddd' : '#222', x0 = 140, x1 = Wc - 40; o.font = '11px Archivo, sans-serif'; o.textBaseline = 'middle';
-  rows.forEach((r, i) => { const y = 2 + i * rh + rh / 2, Q = r.Q; o.fillStyle = ink; o.fillText(r.name.replace(/\s+/g, ' ').slice(0, 20), 2, y); if (!Q) return;
-    const lo = Math.min(Q.min, Q.q1 - 0.1), hi = Math.max(Q.max, Q.q3 + 0.1), X = v => x0 + (v - lo) / (hi - lo) * (x1 - x0), col = r.col || ink;
+function drawBox(rows) { const c = $('boxPlot'), win = $('boxWin'); if (!c) return; const show = !win.hidden; if (!show) return;
+  if (!rows.length) { c.style.height = '0px'; $('boxNote').textContent = 'no results'; return; }
+  const same = $('boxSame').checked, dpr = devicePixelRatio || 1, Wc = Math.max(200, c.parentNode.clientWidth - 16), rh = 22, axis = same ? 18 : 0, Hc = rows.length * rh + 4 + axis;
+  c.width = Wc * dpr; c.height = Hc * dpr; c.style.height = Hc + 'px'; const o = c.getContext('2d'); o.scale(dpr, dpr);
+  const dark = matchMedia('(prefers-color-scheme: dark)').matches, ink = dark ? '#ddd' : '#222'; o.font = '11px Archivo, sans-serif'; o.textBaseline = 'middle';
+  const nm = r => r.name.replace(/\s+/g, ' '), tot = r => /total/i.test(r.name);
+  let lab = 0, vw = 0; rows.forEach(r => { lab = Math.max(lab, o.measureText(nm(r)).width); if (r.Q) vw = Math.max(vw, o.measureText(f2(r.Q.min)).width, o.measureText(f2(r.Q.max)).width); });
+  lab = Math.min(lab, Wc * 0.4); const x0 = 2 + lab + 8 + vw + 6, x1 = Wc - vw - 6;
+  let gLo = Infinity, gHi = -Infinity; if (same) rows.forEach(r => { if (r.Q && !tot(r)) { gLo = Math.min(gLo, r.Q.min); gHi = Math.max(gHi, r.Q.max); } }); if (same) { gLo = Math.min(0, gLo); if (!(gHi > gLo)) gHi = gLo + 1; }
+  $('boxNote').textContent = same ? 'one µm scale for all layers (totals: own scale)' : 'each row has its own scale (min … max)';
+  rows.forEach((r, i) => { const y = 2 + i * rh + rh / 2, Q = r.Q; o.fillStyle = ink; o.textAlign = 'left'; let t = nm(r); while (t.length > 3 && o.measureText(t).width > lab) t = t.slice(0, -2); if (t !== nm(r)) t += '…'; o.fillText(t, 2, y); if (!Q) return;
+    const own = !same || tot(r), lo = own ? Math.min(Q.min, Q.q1 - 0.1) : gLo, hi = own ? Math.max(Q.max, Q.q3 + 0.1) : gHi, X = v => x0 + (v - lo) / (hi - lo) * (x1 - x0), col = r.col || ink;
     o.strokeStyle = ink; o.lineWidth = 1; o.beginPath(); o.moveTo(X(Q.wl), y); o.lineTo(X(Q.q1), y); o.moveTo(X(Q.q3), y); o.lineTo(X(Q.wh), y); o.moveTo(X(Q.wl), y - 4); o.lineTo(X(Q.wl), y + 4); o.moveTo(X(Q.wh), y - 4); o.lineTo(X(Q.wh), y + 4); o.stroke();
     o.fillStyle = col; o.globalAlpha = 0.45; o.fillRect(X(Q.q1), y - 7, Math.max(1, X(Q.q3) - X(Q.q1)), 14); o.globalAlpha = 1; o.strokeRect(X(Q.q1), y - 7, Math.max(1, X(Q.q3) - X(Q.q1)), 14);
     o.lineWidth = 2; o.beginPath(); o.moveTo(X(Q.med), y - 7); o.lineTo(X(Q.med), y + 7); o.stroke(); o.lineWidth = 1;
-    o.fillStyle = '#e53935'; Array.from(r.v).forEach((t, j) => { if (r.isOut[j] && j % 2 === 0) o.fillRect(X(t) - 1, y - 1, 2, 2); });
-    o.fillStyle = ink; o.textAlign = 'right'; o.fillText(f2(Q.max), Wc - 2, y); o.textAlign = 'left'; o.fillText(f2(Q.min), x0 - 2 - o.measureText(f2(Q.min)).width, y + 0); });
+    o.fillStyle = '#e53935'; Array.from(r.v).forEach((t2, j) => { if (r.isOut[j] && j % 2 === 0) o.fillRect(X(t2) - 1, y - 1, 2, 2); });
+    o.fillStyle = ink; o.textAlign = 'right'; o.fillText(f2(Q.min), x0 - 4, y); o.textAlign = 'left'; o.fillText(f2(Q.max), x1 + 4, y); });
+  if (same) { const y = 4 + rows.length * rh, X = v => x0 + (v - gLo) / (gHi - gLo) * (x1 - x0), st2 = [0.5, 1, 2, 5, 10, 20].find(s2 => (gHi - gLo) / s2 <= 8) || 50; o.strokeStyle = ink; o.fillStyle = ink; o.textAlign = 'center'; o.beginPath(); o.moveTo(x0, y); o.lineTo(x1, y); o.stroke();
+    for (let v = Math.ceil(gLo / st2) * st2; v <= gHi + 1e-9; v += st2) { o.beginPath(); o.moveTo(X(v), y); o.lineTo(X(v), y + 3); o.stroke(); o.fillText(String(+v.toFixed(2)), X(v), y + 10); } o.textAlign = 'right'; o.fillText('µm', Wc - 2, y + 10); o.textAlign = 'left'; }
 }
+// floating box-plot window: movable, resizable, remembers place and size, live (redrawn by updateAll)
+const BOXW = { k: 'imc.boxWin' };
+function boxWinPlace() { const w = $('boxWin'), g = LS.get(BOXW.k, null), vw = innerWidth, vh = innerHeight; const W = Math.min(vw - 20, g && g.w || 460), H = Math.min(vh - 20, g && g.h || ((st.outRows || []).length * 22 + 110));
+  const x = g ? g.x : Math.max(10, vw - 390 - W - 30), y = g ? g.y : Math.max(60, vh - H - 60); w.style.width = W + 'px'; w.style.height = H + 'px'; w.style.left = Math.max(0, Math.min(vw - 80, x)) + 'px'; w.style.top = Math.max(0, Math.min(vh - 40, y)) + 'px'; }
+function boxWinSave() { const w = $('boxWin'); if (w.hidden) return; const b = w.getBoundingClientRect(); LS.set(BOXW.k, { x: Math.round(b.left), y: Math.round(b.top), w: Math.round(b.width), h: Math.round(b.height) }); }
+function boxWinShow(on) { const w = $('boxWin'); w.hidden = !on; $('showBox').classList.toggle('on', on); LS.set('imc.box2', on); if (on) { boxWinPlace(); drawBox(st.outRows || []); } }
+(() => { const w = $('boxWin'), h = $('boxHead'); let d = null;
+  h.addEventListener('pointerdown', e => { if (e.target.closest('button')) return; const b = w.getBoundingClientRect(); d = { dx: e.clientX - b.left, dy: e.clientY - b.top }; h.setPointerCapture(e.pointerId); });
+  h.addEventListener('pointermove', e => { if (!d) return; w.style.left = Math.max(0, Math.min(innerWidth - 80, e.clientX - d.dx)) + 'px'; w.style.top = Math.max(0, Math.min(innerHeight - 40, e.clientY - d.dy)) + 'px'; });
+  h.addEventListener('pointerup', () => { if (d) { d = null; boxWinSave(); } });
+  let raf = 0; new ResizeObserver(() => { if (w.hidden) return; cancelAnimationFrame(raf); raf = requestAnimationFrame(() => { drawBox(st.outRows || []); boxWinSave(); }); }).observe(w);
+  $('boxClose').onclick = () => boxWinShow(false); $('boxSame').checked = LS.get('imc.boxSame', false); $('boxSame').onchange = () => { LS.set('imc.boxSame', $('boxSame').checked); drawBox(st.outRows || []); };
+  addEventListener('resize', () => { if (!w.hidden) boxWinPlace(); }); })();
 function updateAll() {
   const im = cur(), r = im && im.res;
   $('resName').textContent = im ? im.name : 'No image yet'; $('resStack').textContent = im && im.stackSnap ? short(im.stackSnap.name) : '';
   $('resMeta').innerHTML = !im ? 'Open a micrograph to start.' : im.err ? `<span class="est">${esc(im.err)}</span>` : !r ? 'Detecting…' :
     esc([r.kind === 'builtin' ? (r.aged ? 'Aged' : 'As-made (T0)') : null, f2(r.pxumOrig) + ' px/µm', im.rot ? 'turned ' + im.rot.toFixed(2) + '°' : null, im.corr.length ? im.corr.length + ' correction' + (im.corr.length > 1 ? 's' : '') : 'no corrections'].filter(Boolean).join(' · '));
   const OR = im && r ? outlierRows(im) : [], ex = !!(im && im.exclOut); st.outRows = OR;
-  $('rt').tBodies[0].innerHTML = OR.map(x => { const S2 = ex ? x.stIn : x.st; return `<tr><td><span class="sw" style="background:${x.col || 'transparent'};${x.col ? '' : 'border-color:transparent'}"></span>${esc(x.name)}${x.est ? ' <span class="est">≈ trace line</span>' : ''}${x.nOut && ex ? ` <span class="hint" title="Outside 1.5 × IQR of the box plot">without ${x.pctOut.toFixed(0)} % outliers</span>` : ''}</td><td class="${x.est ? 'est' : ''}">${x.est ? '≈ ' : ''}${f2(S2[0])} ± ${f2(S2[1])}${x.nOut && ex ? `<br><span class="hint">all: ${f2(x.st[0])}</span>` : ''}</td><td>${f2(S2[2])}</td></tr>`; }).join('');
-  drawBox(OR); $('exclOut').checked = ex;
+  $('rt').tBodies[0].innerHTML = OR.map(x => { const S2 = ex ? x.stIn : x.st; return `<tr><td><span class="sw" style="background:${x.col || 'transparent'};${x.col ? '' : 'border-color:transparent'}"></span>${esc(x.name)}${x.est ? ' <span class="est">≈ trace line</span>' : ''}${x.weakPct >= 1 ? ` <span class="est" title="The line has no clear edge over ${x.weakPct.toFixed(0)} % of the width (View › Show weak edges marks it): the thickness there is a guess. Value on the clear part only: ${x.stStrong ? f2(x.stStrong[0]) + ' ± ' + f2(x.stStrong[1]) + ' µm' : '–'}">weak ${x.weakPct.toFixed(0)} %</span>` : ''}${x.nOut && ex ? ` <span class="hint" title="Outside 1.5 × IQR of the box plot">without ${x.pctOut.toFixed(0)} % outliers</span>` : ''}</td><td class="${x.est ? 'est' : ''}">${x.est ? '≈ ' : ''}${f2(S2[0])} ± ${f2(S2[1])}${x.nOut && ex ? `<br><span class="hint">all: ${f2(x.st[0])}</span>` : ''}</td><td>${f2(S2[2])}</td></tr>`; }).join('');
+  drawBox(OR); $('exclOut').checked = ex; { const WR = OR.filter(x => x.weakPct >= 1 && !/total/i.test(x.name)); $('exclNote').innerHTML = [ex && OR.some(x => x.nOut) ? 'Outliers excluded.' : '', WR.length ? 'Weak edge = no clear edge, the line is a guess there (View › Show weak edges). On clear edges only: ' + WR.map(x => `${esc(x.name.replace(/^\S+\s+/, ''))} <b>${x.stStrong ? f2(x.stStrong[0]) : '–'}</b>`).join(', ') + ' µm' : ''].filter(Boolean).join(' '); }
+  $('rtMini').innerHTML = OR.filter(x => !/total/i.test(x.name)).map(x => { const S2 = ex ? x.stIn : x.st; return `<span style="white-space:nowrap"><span class="sw" style="background:${x.col || 'transparent'}"></span>${esc(x.name.replace(/^\S+\s+/, ''))} <b>${x.est ? '≈' : ''}${f2(S2[0])}</b></span>`; }).join(' · ');
+  $('closeImg').hidden = !im; folderUi();
   $('scaleInfo').textContent = r ? `${f2(r.pxumOrig)} px/µm ${im.pxTyped > 0 ? '(typed)' : '(read from the ' + im.barUm + ' µm bar)'}` : '–';
   renderLineLists(); renderCorr(); renderMeasures(); drawCharts(); draw();
 }
@@ -433,6 +466,7 @@ function summaryText(im) { const r = im.res, rows = resultRows(im); let s = `IMC
   if (r.kind === 'builtin') s += `Cu side: ${r.aged ? 'aged, Cu3Sn + Cu6Sn5 separated' : 'single Cu-Sn layer (T0)'} (Cu3Sn contrast ${r.cu3snContrast.toFixed(1)} grey)\n`;
   s += 'Layer\tmean\tSD\tmedian\tP10\tP90\n'; rows.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}${x.est ? ' (estimate: hand line not drawn everywhere)' : ''}\t${f2(x.st[0])}\t${f2(x.st[1])}\t${f2(x.st[2])}\t${f2(x.st[3])}\t${f2(x.st[4])}\n`);
   const OR = outlierRows(im).filter(x => x.nOut); if (OR.length) { s += `Outliers (beyond 1.5 × IQR)${im.exclOut ? ', excluded in the app' : ''}:\n`; OR.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}\t${x.pctOut.toFixed(1)} % of positions\tmean without ${f2(x.stIn[0])} ± ${f2(x.stIn[1])}\tmedian without ${f2(x.stIn[2])}\n`); }
+  const WR = rows.filter(x => x.weakPct >= 1); if (WR.length) { s += 'Weak edges (no clear edge; thickness there is a guess):\n'; WR.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}\t${x.weakPct.toFixed(1)} % of positions\tmean on clear edges only ${x.stStrong ? f2(x.stStrong[0]) + ' ± ' + f2(x.stStrong[1]) : '–'}\tmedian ${x.stStrong ? f2(x.stStrong[2]) : '–'}\n`); }
   if (im.res && im.res.cont && im.res.cont.some(Boolean)) s += 'Contours: some lines turn back (undercuts); thickness = total height of the layer in each column.\n';
   s += `Corrections: ${im.corr.length}\n`; return s; }
 async function annotatedBlob(im) { const c = document.createElement('canvas'); c.width = im.work.width; c.height = im.work.height; const o = c.getContext('2d'); o.drawImage(im.work, 0, 0);
@@ -563,7 +597,7 @@ $('runAll').onclick = () => { for (const im of st.imgs) analyse(im); };
 $('showLines').onchange = e => { const k = e.target.dataset.k; if (k != null) { st.view.show[k] = e.target.checked; saveView(); draw(); } };
 $('pickLines').onchange = e => { const k = e.target.dataset.k; if (k != null) st.pick = +k; };
 bindRange('brushR', v => { $('brushR').nextElementSibling.textContent = v; });
-bindRange('lineW', v => { st.view.lineW = v; saveView(); draw(); }); $('nums').onchange = e => { st.view.nums = e.target.checked; saveView(); draw(); };
+bindRange('lineW', v => { st.view.lineW = v; saveView(); draw(); }); $('nums').onchange = e => { st.view.nums = e.target.checked; saveView(); draw(); }; $('weakShow').onchange = e => { st.view.weak = e.target.checked; saveView(); draw(); };
 for (const [id, k] of [['vB', 'B'], ['vC', 'C'], ['vS', 'S']]) bindRange(id, v => { st.view[k] = v; saveView(); draw(); });
 $('vReset').onclick = () => { for (const [id, k] of [['vB', 'B'], ['vC', 'C'], ['vS', 'S']]) { st.view[k] = 100; $(id).value = 100; $(id).nextElementSibling.textContent = 100; } saveView(); draw(); };
 for (let i = 0; i < 4; i++) bindRange('fc' + i, v => { st.view.fc[i] = v; saveView(); refreshSoon(); });
@@ -577,7 +611,8 @@ $('presets').onclick = async e => { const b = e.target.closest('button'); if (!b
   st.pick = pick; renderLineLists(); $('edgeInfo').textContent = `Showing ${label} (grey ${Math.round(win[0])}–${Math.round(win[1])}). Line '${lineNames()[pick].n}' selected: trace it, then Snap.`;
   st.view.mode = 'edges'; refreshView(); };
 $('exclOut').onchange = e => { const im = cur(); if (!im) return; im.exclOut = e.target.checked; updateAll(); wkSave(im); };
-$('showBox').onchange = () => { LS.set('imc.box', $('showBox').checked); updateAll(); }; $('showOutImg').onchange = () => draw(); $('showBox').checked = LS.get('imc.box', true);
+$('showBox').onclick = () => boxWinShow($('boxWin').hidden); $('showOutImg').onchange = () => draw(); if (LS.get('imc.box2', false)) setTimeout(() => boxWinShow(true), 0);
+$('rtFold').onclick = () => { const f = !$('res').classList.contains('fold'); $('res').classList.toggle('fold', f); LS.set('imc.rtFold', f); $('rtFold').textContent = f ? 'Table' : 'Fold'; $('rtFold').classList.toggle('on', f); }; if (LS.get('imc.rtFold', false)) $('rtFold').click();
 $('autoContBtn').onclick = async () => { const im = cur(); if (!im || !im.res) return; setState('Finding the contour…', true); try { const r = await call({ op: 'autoContour', key: im.key, k: st.pick }); if (!r.pts) { setState('Done'); toast('No contour found: the two layers are too alike in grey here'); return; } im.corr.push({ boundary: st.pick, xs: r.pts.map(p => +p[0].toFixed(2)), ys: r.pts.map(p => +p[1].toFixed(2)), guided: false, contour: true, auto: true }); renderCorr(); analyse(im); } catch (e) { setState('Done'); toast(e.message); } };
 $('snapBtn').onclick = () => useDraft(true); $('asDrawnBtn').onclick = () => useDraft(false); $('cancelDraw').onclick = () => { st.draft = null; st.pend = []; draftChanged(); draw(); }; $('undoStroke').onclick = () => { (st.pend || []).pop(); draftChanged(); draw(); };
 $('undoBtn').onclick = () => { const im = cur(); if (im && im.corr.length) { im.corr.pop(); analyse(im); renderCorr(); } };
@@ -777,7 +812,7 @@ async function wkImport(file) {
 $('wkExport').onclick = () => wkExport(false); $('wkExportAll').onclick = () => wkExport(true);
 $('wkImport').onclick = () => $('wkIn').click(); $('wkIn').onchange = e => { const f = e.target.files[0]; e.target.value = ''; if (f) wkImport(f); };
 $('wkForget').onclick = async () => { const im = cur(); if (!im || !im.sha1) return; const b = $('wkForget'); if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'Click again to forget'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'Forget this image'; }, 3000); return; }
-  b.dataset.arm = ''; b.textContent = 'Forget this image'; clearTimeout(WK.timers.get(im.sha1)); await wkDel(im.sha1); await idbReq('img', 'readwrite', s => s.delete(im.sha1)); im.saved = null; im.wasKnown = null; im.restored = false; toast('Saved work removed for this image (the open view is unchanged until you close the page)'); wkStatus(); };
+  b.dataset.arm = ''; b.textContent = 'Forget this image'; clearTimeout(WK.timers.get(im.sha1)); await wkDel(im.sha1); await idbReq('img', 'readwrite', s => s.delete(im.sha1)); im.saved = null; im.wasKnown = null; im.restored = false; toast(LIB.dir ? 'Saved work removed from this browser; the image folder on your PC is kept' : 'Saved work removed for this image (the open view is unchanged until you close the page)'); wkStatus(); };
 $('reviewed').onchange = e => { const im = cur(); if (im) { if (e.target.checked && !im.stackChosen) { const sn = stack().name; if (!confirm(`Validate with the layer stack "${sn}"?\n\nThe training data will use these layers. If this image needs another stack, press Cancel and choose it in 1 Set up first.`)) { e.target.checked = false; return; } } if (e.target.checked) im.stackChosen = true; im.reviewed = e.target.checked; if (im.reviewed) { im.validatedAt = new Date().toISOString(); im.toCheck = false; } wkSave(im); trainStateUi(); } };
 $('sample').onchange = e => { const im = cur(); if (im) { im.sample = e.target.value.trim(); wkSave(im); } };
 $('cond').onchange = e => { const im = cur(); if (im) { im.cond = e.target.value.trim(); wkSave(im); } };
@@ -797,9 +832,26 @@ async function readFile(dir, path) { const parts = path.split('/'); let d = dir;
 async function findDir(sha1, name, create) { const tail = '_' + sha1.slice(0, 8); try { for await (const [n, h] of LIB.dir.entries()) if (h.kind === 'directory' && n.endsWith(tail)) return h; } catch (e) { } return LIB.dir.getDirectoryHandle(folderName(name, sha1), { create }); }
 async function imgDir(im, create) { return findDir(im.sha1, im.name, create); }
 // light files written at every save; heavy images only with "Save everything"
+// Work already in the main folder is never lost: an image without work in this browser takes it over, otherwise the replaced record is copied to earlier_work/ first.
+async function folderRec(sha1) { if (!LIB.dir || !(await dirOk(false))) return null; const tail = '_' + sha1.slice(0, 8);
+  try { for await (const [n, h] of LIB.dir.entries()) if (h.kind === 'directory' && n.endsWith(tail)) { const r = JSON.parse(await (await readFile(h, 'work.json')).text()); return r && r.sha1 === sha1 ? r : null; } } catch (e) { } return null; }
+function sameWork(a, b) { const f = r => JSON.stringify(['rot', 'pxTyped', 'stackId', 'corr', 'ann', 'measures', 'cond', 'tc', 'sample', 'reviewed', 'slice'].map(k => { const v = r[k]; return v == null || v === '' || v === 0 || v === false || (Array.isArray(v) && !v.length) ? null : v; })); return f(a) === f(b); }
+// first contact of an open image with the current main folder, before anything is written there
+function folderMeet(im, adopt) { if (!LIB.dir || !im.sha1) return Promise.resolve(); if (im.meet && im.meet.dir === LIB.dir) return im.meet.p;
+  const dir = LIB.dir, m = { dir }; m.p = (async () => { if (!(await dirOk(false))) { if (im.meet === m) im.meet = null; return; }
+    let mine = false; for (const h of im.mine || []) { try { if (h === dir || (h.isSameEntry && await h.isSameEntry(dir))) mine = true; } catch (e) { } }
+    im.hadFolder = mine ? false : await folderExists(im); if (im.hadFolder === false && !mine) (im.mine = im.mine || []).push(dir);
+    if (mine) return; const keep = []; if (im.setAside) { keep.push(im.setAside); im.setAside = null; }
+    const fr = im.hadFolder ? await folderRec(im.sha1) : null;
+    if (fr && !(im.saved && im.saved.savedAt === fr.savedAt)) {
+      if (adopt && !im.openRec && !im.busy && closeSig(im) === im.openSig) { clearTimeout(WK.timers.get(im.sha1)); im.openRec = JSON.parse(JSON.stringify(fr)); await wkApply(im, fr); im.wasKnown = fr.savedAt; im.openSig = closeSig(im); toast(`${im.name}: work found in the main folder, restoring ${wkSummary(fr)}`); if (im === cur()) select(st.cur); await analyse(im); }
+      else if (!sameWork(fr, wkRecord(im))) { keep.push(fr); if (!im.openRec) im.openRec = JSON.parse(JSON.stringify(fr)); } }
+    if (keep.length) { const d = await findDir(im.sha1, im.name, true); for (const k of keep) await writeFile(d, 'earlier_work/work_' + String(k.savedAt || 'unknown').replace(/[^0-9TZ]+/g, '-') + '.json', JSON.stringify(k, null, 1)); toast(`${im.name}: other work was already in this folder, a copy is kept in earlier_work`); }
+  })(); im.meet = m; return m.p; }
+async function folderSaveAll() { for (const im of st.imgs) if (im.res && im.sha1) { await folderMeet(im, true); await folderSave(im, wkRecord(im), false); } }
 async function folderSave(im, rec, heavy) {
-  if (!LIB.dir || !(await dirOk(false))) return false;
-  try { const d = await imgDir(im, true), b = baseName(im);
+  if (!LIB.dir) return false; if (!(await dirOk(false))) { if (im && im.sha1) await folderPendAdd(im.sha1); folderUi(); return false; }
+  try { await folderMeet(im); const d = await imgDir(im, true), b = baseName(im);
     let has = false; try { for await (const _ of (await d.getDirectoryHandle('image')).keys()) { has = true; break; } } catch (e) { } if (!has) { const blob = im.file || (await imgGet(im.sha1) || {}).blob; if (blob) await writeFile(d, 'image/' + im.name, blob); }
     await writeFile(d, 'work.json', JSON.stringify(rec, null, 1));
     if (im.res) for (const f of await resultFiles(im, heavy)) await writeFile(d, f.path, f.data);
@@ -809,13 +861,12 @@ async function folderSave(im, rec, heavy) {
 // handle needs: name, entries(), getDirectoryHandle(n,{create}), getFileHandle(n,{create}), keys() on subfolders,
 // queryPermission(), requestPermission(); file handles: getFile(), createWritable() → write(), close(). Not stored in the browser.
 window.imcUseFolder = async (handle, name) => { LIB.canFolder = true; LIB.dir = handle; LIB.dirName = name || handle.name || 'main folder'; LIB.external = true;
-  for (const im of st.imgs) if (im.res && im.sha1) await folderSave(im, wkRecord(im), false); renderLibrary(); if (typeof unetUi === 'function') unetUi(); return true; };
+  await folderSaveAll(); renderLibrary(); if (typeof unetUi === 'function') unetUi(); return true; };
 async function chooseFolder() {
   if (!LIB.canFolder) { toast('This view cannot write to a folder: use the offline file in Chrome or Edge'); return; }
   try { LIB.dir = await window.showDirectoryPicker({ id: 'imc-studio', mode: 'readwrite' }); } catch (e) { if (e && e.name !== 'AbortError') toast('Folder access refused here: use the offline file in Chrome or Edge'); return; }
   LIB.dirName = LIB.dir.name; await metaPut('dir', LIB.dir); toast('Main folder: ' + LIB.dirName);
-  for (const im of st.imgs) if (im.res && im.sha1) await folderSave(im, wkRecord(im), false);
-  renderLibrary();
+  await folderReconnect();
 }
 async function scanFolder() {
   const out = []; if (!LIB.dir || !(await dirOk(false))) return out;
@@ -853,9 +904,22 @@ $('libList').onclick = async e => { const b = e.target.closest('button'), row = 
   if (b.dataset.a === 'open') libOpen(s); else { const r = libCache.find(x => x.sha1 === s); if (r) { const c = Object.assign({}, r); delete c._folder; delete c._browser; saveFile(folderName(r.name, r.sha1) + '.imcwork', new Blob([JSON.stringify({ app: 'IMC layer studio', kind: 'saved work', version: 1, items: [c] }, null, 1)], { type: 'application/json' })); } } };
 $('libSearch').oninput = () => renderLibrary();
 $('libChoose').onclick = chooseFolder;
-$('libReconnect').onclick = async () => { if (await dirOk(true)) { toast('Folder connected'); for (const im of st.imgs) if (im.res && im.sha1) await folderSave(im, wkRecord(im), false); } renderLibrary(); };
+$('libReconnect').onclick = folderReconnect; $('folderRe').onclick = folderReconnect;
 $('libExportAll').onclick = () => wkExport(true); $('libImport').onclick = () => $('wkIn').click();
-metaGet('dir').then(d => { if (d && d.kind === 'directory' && !LIB.external) { LIB.dir = d; LIB.dirName = d.name; } renderLibrary(); });
+metaGet('dir').then(d => { if (d && d.kind === 'directory' && !LIB.external) { LIB.dir = d; LIB.dirName = d.name; } renderLibrary(); folderUi(); });
+// Main-folder access (0.6.0): browsers withdraw it when the page is reopened. While it is missing, a warning sits under the image name with a
+// Reconnect button, and every image saved meanwhile is listed in meta 'folderPending' (sha1s); on reconnect they are all written.
+async function folderPendAdd(sha1) { const l = (await metaGet('folderPending')) || []; if (!l.includes(sha1)) { l.push(sha1); await metaPut('folderPending', l); } }
+async function folderUi() { const w = $('folderWarn'); if (!w) return; if (!LIB.dir || await dirOk(false)) { w.hidden = true; return; }
+  const n = ((await metaGet('folderPending')) || []).length; $('folderWarnT').textContent = `Not written to the main folder "${LIB.dirName}": the browser asks for access again after the page is reopened.${n ? ` ${n} image${n > 1 ? 's' : ''} waiting.` : ''} Work is kept in this browser meanwhile.`; w.hidden = false; }
+async function folderReconnect() { if (!LIB.dir) return; if (!(await dirOk(true))) { toast('Folder access refused'); folderUi(); return; }
+  setState('Writing to the main folder…', true); await folderSaveAll(); let n = 0;
+  for (const sha1 of (await metaGet('folderPending')) || []) { if (st.imgs.some(im => im.sha1 === sha1)) { n++; continue; } const rec = await wkGet(sha1); if (!rec) continue;
+    try { const fr = await folderRec(sha1); if (fr && (fr.savedAt || '') >= (rec.savedAt || '')) continue; const d = await findDir(sha1, rec.name, true);
+      if (fr) await writeFile(d, 'earlier_work/work_' + String(fr.savedAt || 'unknown').replace(/[^0-9TZ]+/g, '-') + '.json', JSON.stringify(fr, null, 1));
+      let has = false; try { for await (const _ of (await d.getDirectoryHandle('image')).keys()) { has = true; break; } } catch (e) { } if (!has) { const ib = await imgGet(sha1); if (ib && ib.blob) await writeFile(d, 'image/' + (ib.name || rec.name), ib.blob); }
+      await writeFile(d, 'work.json', JSON.stringify(rec, null, 1)); n++; } catch (e) { toast('Folder not written: ' + (e.message || e)); } }
+  await metaPut('folderPending', []); setState(`Main folder connected, ${n} image${n !== 1 ? 's' : ''} written`, false); toast('Folder connected'); folderUi(); renderLibrary(); }
 
 // ------------------------------------------------------------------ compile mode: a series report across processed images (one slice per image)
 const CP = Object.assign({ title: 'IMC growth series', xName: 'Number of reflows', xUnit: '', layer: '', summary: '', discussion: '', conclusion: '' }, LS.get('imc.compile', {}));
@@ -1234,9 +1298,37 @@ $('tcType').onchange = tcChanged; document.querySelectorAll('.tcf [data-k]').for
 
 // ------------------------------------------------------------------ start
 { const v = APP_VERSION, d = APP_DATE, dd = d ? new Date(d + 'T12:00:00') : null;
-  $('appVer').textContent = (v ? 'v' + v : '') + (dd && !isNaN(dd) ? ' · ' + dd.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : ''); }
+  $('appVer').textContent = (v ? 'v' + v.replace(/-test(\d+)$/, ' test $1') : '') + (dd && !isNaN(dd) ? ' · ' + dd.toLocaleDateString([], { day: 'numeric', month: 'short', year: 'numeric' }) : ''); }
 for (const [id, k] of [['vB', 'B'], ['vC', 'C'], ['vS', 'S']]) { $(id).value = st.view[k]; $(id).nextElementSibling.textContent = st.view[k]; }
-$('lineW').value = st.view.lineW; $('lineWOut').textContent = st.view.lineW; $('nums').checked = st.view.nums;
+$('lineW').value = st.view.lineW; $('lineWOut').textContent = st.view.lineW; $('nums').checked = st.view.nums; $('weakShow').checked = !!st.view.weak;
 for (let i = 0; i < 4; i++) { $('fc' + i).value = st.view.fc[i]; $('fc' + i).nextElementSibling.textContent = st.view.fc[i]; }
 loadStacks(); renderStackSel(); renderAdv(); updateAll(); connectStore(); connectDownloads();
+// ------------------------------------------------------------------ close an image (0.6.0): asks Save and close / Close without saving / Cancel
+// "Without saving" puts back the saved work the image had when it was opened (the app saves as you go); an image opened for the first time then leaves no saved work.
+async function folderExists(im) { if (!LIB.dir || !(await dirOk(false))) return null; const tail = '_' + im.sha1.slice(0, 8); try { for await (const [n, h] of LIB.dir.entries()) if (h.kind === 'directory' && n.endsWith(tail)) return true; } catch (e) { return null; } return false; }
+function closeSig(im) { const r = wkRecord(im); for (const k of ['savedAt', 'results', 'appVersion', 'unetCorr', 'unetModel', 'thumb', 'validatedAt']) delete r[k]; return JSON.stringify(r); }
+function closeInfo(im) { const pend = (st.pend || []).length + (st.draft && st.draft.pts && st.draft.pts.length > 1 && st.draft.kind !== 'measure' ? 1 : 0); return { pend, changed: closeSig(im) !== im.openSig }; }
+async function closeImage() { const im = cur(); if (!im) return; if (typeof annCommit === 'function') annCommit();
+  const { pend, changed } = closeInfo(im); if (!changed && !pend) return doClose(im, 'save');
+  const p = []; if (changed) p.push(im.openRec ? `This image has changes since you opened it (its work is saved as you go).` : 'This image was opened for the first time here and has work on it.');
+  if (pend) p.push(`${pend} stroke${pend > 1 ? 's are' : ' is'} drawn but not applied: closing drops ${pend > 1 ? 'them' : 'it'} in both cases. Press Cancel, then Snap or Use as drawn, to keep ${pend > 1 ? 'them' : 'it'}.`);
+  p.push(im.openRec ? `<b>Save and close</b> keeps everything; the image stays in the Library. <b>Close without saving</b> puts back the work saved before you opened it (${esc(fmtDate(im.openRec.savedAt))}); nothing older is deleted.` : `<b>Save and close</b> keeps it in the Library. <b>Close without saving</b> leaves no saved work for this image.`);
+  $('clText').innerHTML = p.join('<br><br>'); $('clSave').disabled = false; $('closeModal').classList.add('on'); $('clSave').focus(); }
+async function doClose(im, mode) { $('closeModal').classList.remove('on'); setState('Closing ' + im.name + '…', true);
+  clearTimeout(WK.timers.get(im.sha1)); WK.timers.delete(im.sha1); while (im.busy) await new Promise(r => setTimeout(r, 100));
+  try {
+    if (mode === 'save') { if (im.res && !im.err) { const rec = wkRecord(im); rec.thumb = im.thumb; im.saved = rec; await wkPut(rec); await folderSave(im, rec, false); await trainingSync(im); } }
+    else if (im.openRec) { const wasRev = !!(im.wasReviewed || im.reviewed); await wkApply(im, JSON.parse(JSON.stringify(im.openRec))); im.wasReviewed = wasRev || im.reviewed; im.wantUnet = false;
+      await analyse(im); clearTimeout(WK.timers.get(im.sha1)); const rec = JSON.parse(JSON.stringify(im.openRec)); im.saved = rec; await wkPut(rec); await folderSave(im, rec, false); await trainingSync(im); }
+    else { if (im.reviewed || im.wasReviewed) { im.reviewed = false; im.wasReviewed = true; await trainingSync(im); }
+      await wkDel(im.sha1); if (!im.hadImg) await idbReq('img', 'readwrite', s2 => s2.delete(im.sha1));
+      if (im.hadFolder === false && LIB.dir && await dirOk(false)) { const tail = '_' + im.sha1.slice(0, 8); try { for await (const [n, h] of LIB.dir.entries()) if (h.kind === 'directory' && n.endsWith(tail)) { await LIB.dir.removeEntry(n, { recursive: true }); break; } } catch (e) { } } }
+  } catch (e) { toast('Close: ' + (e.message || e)); }
+  clearTimeout(WK.timers.get(im.sha1)); const i = st.imgs.indexOf(im); if (i >= 0) st.imgs.splice(i, 1); try { await call({ op: 'drop', key: im.key }); } catch (e) { }
+  st.pend = []; st.draft = null; select(st.imgs.length ? Math.min(i, st.imgs.length - 1) : -1); updateSeries(); setState('Closed ' + im.name, false);
+  toast(mode === 'save' ? `${im.name} closed, its work is in the Library` : im.openRec ? `${im.name} closed, work put back as it was when opened` : `${im.name} closed, nothing saved`);
+  if ($('tab-lib').classList.contains('on')) renderLibrary(); }
+$('closeImg').onclick = closeImage; $('clCancel').onclick = () => $('closeModal').classList.remove('on');
+$('clSave').onclick = () => { const im = cur(); if (im) doClose(im, 'save'); }; $('clDiscard').onclick = () => { const im = cur(); if (im) doClose(im, 'discard'); };
+$('closeModal').addEventListener('keydown', e => { if (e.key === 'Escape') $('closeModal').classList.remove('on'); });
 }

@@ -43,6 +43,7 @@ The thickness limits are typical starting values, not measurements. **Check ever
 
 - **Smooth**: higher gives a flatter line.
 - **Rough**: allows steep steps, for scallops.
+- **Smooth line**: smooths the line itself instead of the layer thickness. Try it when a faint line copies the bumps of the line next to it. Off by default.
 - **Keep even**: pulls the line towards the typical thickness of the layer. 0 turns it off.
 
 ## Share a stack

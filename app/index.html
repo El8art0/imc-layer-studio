@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <title>IMC layer studio</title>
 <meta name="imc-version" content="0.6.0">
-<meta name="imc-release-date" content="2026-12-22">
+<meta name="imc-release-date" content="2026-12-23">
 <meta name="claude:search" content="A browser tool that measures intermetallic and metal layer thicknesses on optical cross-section micrographs, such as Ni, IMC, Cu6Sn5 and Cu3Sn on copper. You open micrographs, the layer lines are detected, you correct them by drawing, and you read and export the thickness statistics. It looks like a compact image-analysis workstation with a dark image stage, coloured boundary lines and a results sidebar; similar to an ImageJ or Fiji plugin panel.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -65,12 +65,20 @@ nav.tabs button{padding-inline:6px;white-space:nowrap;font-size:14px}
 #hint{position:absolute;left:12px;bottom:12px;background:rgba(10,10,12,.82);color:#fff;padding:8px 12px;border-radius:8px;font-size:13px;max-width:min(560px,80%);display:none}
 .side{border-left:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column;min-height:0}
 .side>#res,.side>.tabs{flex:none}.side>.tab.on{flex:1 1 0;min-height:0;overflow:auto}
-#res{padding:12px 14px;border-bottom:1px solid var(--line)}
+.mini{min-height:0;padding:2px 8px;font-size:12px;border-radius:6px}
+#res{padding:8px 12px;border-bottom:1px solid var(--line)}
 #res .head{display:flex;justify-content:space-between;align-items:baseline;gap:8px}
 #res .img{font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 #res .meta{font-size:13px;color:var(--mute)}
 table{border-collapse:collapse;width:100%}
-#rt td,#rt th{padding:5px 4px;border-bottom:1px solid var(--line);font-size:14px;text-align:right;white-space:nowrap}
+#rtWrap{max-height:28vh;overflow:auto}@media (max-height:720px){#rtWrap{max-height:21vh}#rt td,#rt th{padding:1px 4px!important;font-size:12px!important}#res{padding:6px 10px!important}#res .meta{font-size:12px}}
+.fwarn{margin:4px 0;padding:5px 8px;border-radius:8px;background:#fff3cd;color:#5c4400;border:1px solid #e0b300;font-size:12px;line-height:1.35}.fwarn .mini{margin-left:4px}@media (prefers-color-scheme:dark){.fwarn{background:#3d3000;color:#ffe08a;border-color:#8a6d00}}
+#res .hbtn{display:flex;gap:4px;flex:none}#res .mini.on{background:var(--acc);color:#fff;border-color:var(--acc)}#exclNote{display:block;font-size:12px;line-height:1.3;margin-top:3px}#exclNote:empty{display:none}#res .head .img{min-width:0;flex:1}#res .head{align-items:center}#res.fold #rtWrap{display:none}#rtMini{display:none;font-size:12px;line-height:1.35}#res.fold #rtMini{display:block}
+.fwin{position:fixed;z-index:15;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.35);resize:both;overflow:hidden;display:flex;flex-direction:column;min-width:300px;min-height:140px}.fwin[hidden]{display:none}
+.fwh{cursor:move;display:flex;gap:8px;align-items:baseline;padding:6px 8px 6px 12px;border-bottom:1px solid var(--line);user-select:none}.fwh .hint{flex:1;font-size:11px}.fwh .x{border:0;background:transparent;font-size:16px;min-height:0;padding:0 6px;cursor:pointer}
+.fwb{flex:1;min-height:0;overflow:auto;padding:4px 8px}.fwb canvas{width:100%;display:block}.fwf{padding:4px 10px 6px;flex-wrap:wrap;gap:4px 14px;border-top:1px solid var(--line)}.fwf label.ck{font-size:12px;min-height:0;margin:0;gap:4px}.fwf label.ck input{width:14px;height:14px;margin:0}
+#res .head .mini{flex:none}
+#rt td,#rt th{padding:3px 4px;border-bottom:1px solid var(--line);font-size:13px;text-align:right;white-space:nowrap}
 #rt th{font-size:12px;color:var(--mute);font-weight:600}
 #rt td:first-child,#rt th:first-child{text-align:left;white-space:normal}
 .sw{display:inline-block;width:11px;height:11px;border-radius:3px;margin-right:7px;vertical-align:-1px;border:1px solid rgba(0,0,0,.25)}
@@ -188,11 +196,11 @@ svg text{fill:var(--mute);font-size:11px}
 
 <aside class="side">
   <div id="res">
-    <div class="head"><span class="img" id="resName">No image yet</span><span class="meta" id="resStack"></span></div>
+    <div class="head"><span class="img" id="resName">No image yet</span><span class="meta" id="resStack"></span><span class="hbtn"><button class="mini" id="showBox" title="Box plot in a floating window">Box plot</button><button class="mini" id="rtFold" title="Fold the table to one line to give the tabs more room">Fold</button><button class="mini" id="closeImg" title="Close this image. Its work stays in the Library." hidden>✕ Close</button></span></div>
+    <div id="folderWarn" class="fwarn" hidden><span id="folderWarnT"></span> <button class="mini pri" id="folderRe">Reconnect folder</button></div>
     <div class="meta" id="resMeta">Open a micrograph to start.</div>
-    <table id="rt"><thead><tr><th>Layer</th><th>Mean ± SD (µm)</th><th>Median</th></tr></thead><tbody></tbody></table>
-    <canvas id="boxPlot" style="width:100%;display:none"></canvas>
-    <div class="row outrow"><label class="ck hint"><input type="checkbox" id="showBox"> Box plot</label><label class="ck hint" title="Outliers: values beyond 1.5 × the interquartile range of the box plot. Real scallops can be outliers too: look before you exclude."><input type="checkbox" id="exclOut"> Exclude outliers</label><label class="ck hint"><input type="checkbox" id="showOutImg"> Show them on the image</label></div>
+    <div id="rtWrap"><table id="rt"><thead><tr><th>Layer</th><th>Mean ± SD (µm)</th><th>Median</th></tr></thead><tbody></tbody></table><span class="hint" id="exclNote"></span></div>
+    <div id="rtMini" class="hint"></div>
   </div>
   <nav class="tabs" id="tabs"><button data-tab="setup" class="on">1 Set up</button><button data-tab="view">2 View</button><button data-tab="fix">3 Fix</button><button data-tab="save">4 Results</button><button data-tab="lib">Library</button><button data-tab="comp">Compile</button></nav>
 
@@ -267,7 +275,7 @@ svg text{fill:var(--mute);font-size:11px}
   <div class="tab" id="tab-view">
     <section><h3>Lines</h3><div class="grid2 lines" id="showLines"></div>
       <div class="sl"><span>Line width</span><input type="range" id="lineW" min="0" max="6" step="0.5" value="1"><output id="lineWOut">1</output></div>
-      <label class="ck"><input type="checkbox" id="nums" checked> Layer numbers</label></section>
+      <label class="ck"><input type="checkbox" id="nums" checked> Layer numbers</label><label class="ck" title="A soft band behind the line where it has no clear edge (the line stays solid)"><input type="checkbox" id="weakShow"> Show weak edges</label></section>
     <section><h3>Brightness and colour (view only)</h3>
       <div class="sl"><span>Brightness</span><input type="range" id="vB" min="40" max="200" value="100"><output>100</output></div>
       <div class="sl"><span>Contrast</span><input type="range" id="vC" min="40" max="300" value="100"><output>100</output></div>
@@ -370,6 +378,12 @@ svg text{fill:var(--mute);font-size:11px}
 </aside>
 </div>
 
+<div id="boxWin" class="fwin" hidden role="dialog" aria-label="Box plot"><div class="fwh" id="boxHead"><b>Box plot</b><span class="hint" id="boxNote"></span><button class="x" id="boxClose" title="Close">✕</button></div>
+  <div class="fwb"><canvas id="boxPlot"></canvas></div>
+  <div class="row outrow fwf"><label class="ck hint" title="One µm axis for all layers (totals keep their own)"><input type="checkbox" id="boxSame"> Same µm scale</label><label class="ck hint" title="Outliers: values beyond 1.5 × the interquartile range of the box plot. Real scallops can be outliers too: look before you exclude."><input type="checkbox" id="exclOut"> Exclude outliers</label><label class="ck hint"><input type="checkbox" id="showOutImg"> Show them on the image</label></div></div>
+<div class="modal" id="closeModal"><div class="box" role="dialog" aria-modal="true" aria-labelledby="clTitle" style="max-width:520px">
+  <h2 id="clTitle">Close this image?</h2><p id="clText"></p>
+  <div class="row" style="justify-content:flex-end;gap:8px;flex-wrap:wrap"><button id="clCancel">Cancel</button><button id="clDiscard">Close without saving</button><button class="pri" id="clSave">Save and close</button></div></div></div>
 <div class="modal" id="edModal"><div class="box" role="dialog" aria-modal="true" aria-labelledby="edTitle">
   <h2 id="edTitle">Layer stack</h2>
   <div class="grid2"><label class="hint">Name<br><input type="text" id="edName" style="width:100%"></label><label class="hint">Description<br><input type="text" id="edDesc" style="width:100%"></label></div>
@@ -377,7 +391,7 @@ svg text{fill:var(--mute);font-size:11px}
   <div class="scroll"><table class="ed" id="edLayers"><thead><tr><th>#</th><th>Layer</th><th>Colour</th><th>Min µm</th><th>Max µm</th></tr></thead><tbody></tbody></table></div>
   <div class="row"><button id="edAdd">Add layer below</button><button id="edRem">Remove layer</button><button id="edUp">Move up</button><button id="edDown">Move down</button></div>
   <h3 style="margin:14px 0 6px">2 · How each line between two layers is found</h3>
-  <div class="scroll"><table class="ed" id="edLines"><thead><tr><th>Line</th><th>Method</th><th>Smooth</th><th>Rough</th><th>Keep even</th><th>Start here</th></tr></thead><tbody></tbody></table></div>
+  <div class="scroll"><table class="ed" id="edLines"><thead><tr><th>Line</th><th>Method</th><th>Smooth</th><th>Rough</th><th title="Smooth the line itself, not the layer thickness">Smooth line</th><th>Keep even</th><th>Start here</th></tr></thead><tbody></tbody></table></div>
   <p class="hint" id="edHelp"></p>
   <p class="hint">The "Start here" line is searched in the whole image (pick the clearest, e.g. the copper). The others are found one after the other, inside the min–max thickness of the layer between them and the line already found. "Trace by hand" lines are dashed placeholders until you draw them; their layers show ≈. Smooth: higher = flatter. Rough: allows steep steps (scallops). Keep even: pulls the line to the layer's typical thickness (0 = off).</p>
   <p class="hint est" id="edErr"></p>

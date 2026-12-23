@@ -279,8 +279,21 @@ function analyse(src, p, corr) {
     if (!r.aged) b[5][x] = b[4][x]; if (b[5][x] > b[4][x]) b[5][x] = b[4][x]; if (b[5][x] < b[3][x]) b[5][x] = b[3][x]; }
   const av = []; for (let x = 0; x < W; x += 3) for (let y = r.b[2][x] + 5; y < r.b[3][x] - 5; y += 2) av.push(FL[y * W + x]);
   const t3 = otsu3(av); r.tVoid = isNaN(p.tVoid) ? t3[0] : p.tVoid; r.tDark = isNaN(p.tDark) ? t3[1] : p.tDark;
+  r.weak = []; r.weak[3] = lineWeak(r.FL, r.b[3], W, H, PX, r.tVoid, corr, 3, f);
   computeThickness(r, p);
   return r;
+}
+// Weak stretches of a line found by grey steps (built-in detector): little grey difference across the line, or the wrong sign, or a dark spot (pore, below the void threshold) on it.
+// raw = (step across the line / median step) × (1 − dark share within ±0.5 µm); weak where its ±0.5 µm average is below 0.35. Hand-corrected columns are never weak.
+function lineWeak(G, yb, W, H, px, darkThr, corr, k, f) {
+  const a0 = Math.max(1, jround(0.25 * px)), a1 = Math.max(a0 + 2, jround(1.0 * px)), h = Math.max(2, jround(0.5 * px)), c = new Float64Array(W), dk = new Float64Array(W);
+  for (let x = 0; x < W; x++) { const y = yb[x]; let sa = 0, sb = 0, n = 0; for (let d = a0; d <= a1; d++) { sa += G[clampI(y - d, 0, H - 1) * W + x]; sb += G[clampI(y + d, 0, H - 1) * W + x]; n++; } c[x] = (sb - sa) / n;
+    let nd = 0; for (let d = -h; d <= h; d++) if (G[clampI(y + d, 0, H - 1) * W + x] < darkThr) nd++; dk[x] = nd / (2 * h + 1); }
+  const md = Float64Array.from(c).sort()[W >> 1], sg = md < 0 ? -1 : 1, med = Math.max(1e-6, Math.abs(md)), raw = new Float64Array(W); for (let x = 0; x < W; x++) raw[x] = Math.max(0, Math.min(1, sg * c[x] / med)) * (1 - dk[x]); // the step must have the usual sign
+  const cs = new Float64Array(W + 1), wk = new Uint8Array(W); for (let x = 0; x < W; x++) cs[x + 1] = cs[x] + raw[x];
+  for (let x = 0; x < W; x++) { const l = Math.max(0, x - h), r2 = Math.min(W, x + h + 1); wk[x] = (cs[r2] - cs[l]) / (r2 - l) < 0.35 ? 1 : 0; }
+  if (corr) for (const q of corr) if (q.boundary === k && q.xs && q.xs.length > 1) { const x0 = Math.max(0, Math.floor(Math.min(...q.xs) / f)), x1 = Math.min(W - 1, Math.ceil(Math.max(...q.xs) / f)); for (let x = x0; x <= x1; x++) wk[x] = 0; }
+  return wk;
 }
 function computeThickness(r, p) {
   const step = Math.max(1, jround(p.stepUm * r.PX)), m = trunc((r.W - 1) / step) + 1;
@@ -406,10 +419,10 @@ function stackSummary(s) { if (s.builtin) return 'Built-in detector: 7 layers, a
   return `${s.layers.length} layers · ${n - m} line${n - m === 1 ? '' : 's'} found automatically` + (m ? ` · ${m} to trace by hand` : ''); }
 const fx2 = v => (Math.round(v * 100) / 100).toFixed(2);
 function stackToText(s) {
-  let b = "# IMC Layer Panel stack. Layers top to bottom; each 'line' sits between the layer before and after it.\n# layer = name | colour | min thickness um | max thickness um   (first and last layer are not measured)\n# line  = method | smoothness | rough (true/false) | keep thickness even | start here (true/false)\n# methods: " + Object.keys(CUES).join(' ') + ' \n';
+  let b = "# IMC Layer Panel stack. Layers top to bottom; each 'line' sits between the layer before and after it.\n# layer = name | colour | min thickness um | max thickness um   (first and last layer are not measured)\n# line  = method | smoothness | rough (true/false) | keep thickness even | start here (true/false) | optional: image (smooth the line in the image, not its thickness)\n# methods: " + Object.keys(CUES).join(' ') + ' \n';
   b += 'name = ' + s.name + '\n'; if (s.description) b += 'description = ' + s.description.replace(/\n/g, ' ') + '\n'; if (s.builtin) b += 'builtin = true\n';
   s.layers.forEach((l, i) => { b += `layer = ${l.name} | ${l.colour.toLowerCase()} | ${fx2(l.minUm)} | ${fx2(l.maxUm)}\n`;
-    if (i < s.lines.length) { const n = s.lines[i]; b += `line = ${n.cue} | ${fx2(n.smooth)} | ${n.rough} | ${fx2(n.even)} | ${n.anchor}\n`; } });
+    if (i < s.lines.length) { const n = s.lines[i]; b += `line = ${n.cue} | ${fx2(n.smooth)} | ${n.rough} | ${fx2(n.even)} | ${n.anchor}${n.abs ? ' | image' : ''}\n`; } });
   return b;
 }
 function parseStack(text) {
@@ -419,7 +432,7 @@ function parseStack(text) {
     if (k === 'name') s.name = v; else if (k === 'description') s.description = v; else if (k === 'builtin') s.builtin = v === 'true';
     else if (k === 'layer') s.layers.push(L(f[0], /^#[0-9a-f]{6}$/i.test(f[1] || '') ? f[1] : '#888888', f.length > 2 ? num(f[2]) : 0, f.length > 3 ? num(f[3]) : 10));
     else if (k === 'line') { const cue = (f[0] || '').toUpperCase(); if (!CUES[cue]) throw new Error('Unknown method: ' + f[0]);
-      s.lines.push(N(cue, { smooth: f[1] ? num(f[1]) : 1, rough: f[2] === 'true', even: f[3] ? num(f[3]) : 0, anchor: f[4] === 'true' })); } }
+      s.lines.push(N(cue, { smooth: f[1] ? num(f[1]) : 1, rough: f[2] === 'true', even: f[3] ? num(f[3]) : 0, anchor: f[4] === 'true', abs: f[5] === 'image' })); } }
   if (s.layers.length < 2) throw new Error('No layers found in this file.');
   syncLines(s); return s;
 }
@@ -450,13 +463,16 @@ function analyseStack(src, cfg, pxum, removeGreen, corr) {
       R.placeholder[k].fill(1);
     } else fillCost(cost, ln.cue, ref, offs, down, G, RB, Y, W, H, pxum, tCu, R, k);
     if (corr) for (const c of corr) if (c.boundary === k) corrStack(cost, c, ref, offs, W, H, pxum, R.placeholder[k]);
-    let t = dpStack(cost, T, W, ln, pxum);
+    let t = dpStack(cost, T, W, ln, pxum, ref);
     if (ln.even > 0 && k !== a && ln.cue !== 'MANUAL') {
       const tt = Int32Array.from(t).sort(), med = tt[tt.length >> 1];
       for (let i = 0; i < T; i++) { const pen = ln.even * Math.abs(i - med) / pxum; for (let x = 0; x < W; x++) if (cost[i * W + x] < BIG / 2) cost[i * W + x] += pen; }
-      t = dpStack(cost, T, W, ln, pxum);
+      t = dpStack(cost, T, W, ln, pxum, ref);
     }
     const y = new Int32Array(W); for (let x = 0; x < W; x++) y[x] = clampI(ref[x] + offs[t[x]], 0, H); R.b[k] = y;
+    if (ln.cue === 'GREY_RANGE' && k !== a) { const cf = edgeConf(R, k, ln.cue, cost, t, ref, offs, G, W, H, pxum); R.conf = R.conf || []; R.weak = R.weak || []; R.conf[k] = cf.conf; R.weak[k] = cf.weak;
+      if (corr) for (const c of corr) if (c.boundary === k && c.xs && c.xs.length > 1) { const x0 = Math.max(0, Math.floor(Math.min(...c.xs))), x1 = Math.min(W - 1, Math.ceil(Math.max(...c.xs))); for (let x = x0; x <= x1; x++) cf.weak[x] = 0; } }
+
   }
   const nL = cfg.layers.length; R.thick = []; R.xUm = new Float64Array(W); for (let x = 0; x < W; x++) R.xUm[x] = x / pxum;
   for (let i = 0; i < nL; i++) { const t = new Float64Array(W); for (let x = 0; x < W; x++) t[x] = (i === 0 || i === nL - 1) ? NaN : (R.b[i][x] - R.b[i - 1][x]) / pxum; R.thick.push(t); }
@@ -478,7 +494,7 @@ function fillCost(cost, cue, ref, offs, down, G, RB, Y, W, H, px, tCu, R, k) {
     let D = 0; for (const o of offs) D = Math.max(D, Math.abs(o)); D++;
     { const f1 = D - 1, f2 = f1 + jround(2 * px), fv = []; for (let x = 0; x < W; x += 2) for (let d = f1; d < f2; d++) fv.push(G[clampI(ref[x] + sg * d, 0, H - 1) * W + x]);
       const fs = Float64Array.from(fv).sort(), med = s[nn >> 1], far = fs[trunc(GR.farp * (fs.length - 1))]; if (far > med) hi = Math.max(hi, 0.5 * (med + far)); else lo = Math.min(lo, 0.5 * (med + far)); }
-    R.lineTh[k] = hi; const win = jround(2 * px), maxDark = jround(1.0 * px), csK = new Float64Array(D + 1);
+    R.gr = R.gr || []; R.gr[k] = { lo, hi, sg }; R.lineTh[k] = hi; const win = jround(2 * px), maxDark = jround(1.0 * px), csK = new Float64Array(D + 1);
     for (let x = 0; x < W; x++) { let inRun = true; csK[0] = 0;
       for (let d = 0; d < D; d++) { const g = G[clampI(ref[x] + sg * d, 0, H - 1) * W + x]; let inn = g >= lo && g <= hi;
         if (inRun && g < lo && d < maxDark) inn = true; else if (d > 0) inRun = false; csK[d + 1] = csK[d] + (inn ? 1 : 0); }
@@ -503,10 +519,42 @@ function corrStack(cost, c, ref, offs, W, H, px, placeholder) {
     for (let t = 0; t < T; t++) { const d = Math.abs(ref[x] + offs[t] - yc); if (c.guided ? (d > tol && t !== best) : t !== best) cost[t * W + x] = BIG; else if (!c.guided) cost[t * W + x] = 0; }
     placeholder[x] = 0; }
 }
-function dpStack(cost, T, W, ln, px) {
+// Edge confidence per column, 0 (no edge, the line is a guess) … 1 (clean edge); weak = below 0.35 after ±0.5 µm smoothing.
+// GREY_RANGE: share of layer-grey pixels inside the layer (last 1 µm) + share of other pixels in the 1 µm beyond, minus 1.
+// Other cues: how much the chosen height beats heights ≥ 0.5 µm away in the cost (fixed scale per cue).
+function edgeConf(R, k, cue, cost, t, ref, offs, G, W, H, px) {
+  const raw = new Float64Array(W), w = Math.max(3, jround(px)), T = offs.length;
+  if (cue === 'GREY_RANGE' && R.gr && R.gr[k]) { const { lo, hi, sg } = R.gr[k];
+    for (let x = 0; x < W; x++) { const y0 = ref[x] + offs[t[x]]; let a1 = 0, n1 = 0, a2 = 0, n2 = 0;
+      for (let i = 1; i <= w; i++) { const yi = y0 - sg * i; if (sg * (yi - ref[x]) <= 0) break; const g = G[clampI(yi, 0, H - 1) * W + x]; n1++; if (g >= lo && g <= hi) a1++; }
+      for (let i = 0; i < w; i++) { const g = G[clampI(y0 + sg * i, 0, H - 1) * W + x]; n2++; if (!(g >= lo && g <= hi)) a2++; }
+      raw[x] = Math.max(0, (n1 ? a1 / n1 : 1) + a2 / n2 - 1); } }
+  else { const dd = Math.max(2, jround(0.5 * px)), m = new Float64Array(W);
+    for (let x = 0; x < W; x++) { const c0 = cost[t[x] * W + x]; let mm = Infinity; for (let u = 0; u < T; u++) if (Math.abs(u - t[x]) >= dd && cost[u * W + x] < mm) mm = cost[u * W + x]; m[x] = mm === Infinity ? 1 : mm - c0; }
+    const q = cue === 'DARK_LINE' ? 1.5 : 0.5; for (let x = 0; x < W; x++) raw[x] = Math.max(0, Math.min(1, m[x] / q)); } // absolute scales: z-score for DARK_LINE, normalised step, µm of wrong pixels
+  const hw = Math.max(2, jround(0.5 * px)), cs = new Float64Array(W + 1), conf = new Float32Array(W), weak = new Uint8Array(W); for (let x = 0; x < W; x++) cs[x + 1] = cs[x] + raw[x];
+  for (let x = 0; x < W; x++) { const a0 = Math.max(0, x - hw), b0 = Math.min(W, x + hw + 1); conf[x] = (cs[b0] - cs[a0]) / (b0 - a0); weak[x] = conf[x] < 0.35 ? 1 : 0; }
+  return { conf, weak };
+}
+function dpStack(cost, T, W, ln, px, ref) {
   const unit = 15 / px, back = new Int32Array(W * T); let acc = new Float64Array(T);
   for (let t = 0; t < T; t++) acc[t] = cost[t * W];
-  if (ln.rough) {
+  if (ln.abs && ref) { // smoothness on the line's own height (image space), not on the layer thickness: a weak edge no longer copies the reference line's bumps
+    const lam = Math.max(0.01, ln.smooth) * 0.3 * unit, sm = Math.max(0.01, ln.smooth) * 0.3, f = new Float64Array(T), b = new Float64Array(T), fi = new Int32Array(T), bi = new Int32Array(T), nacc = new Float64Array(T);
+    for (let x = 1; x < W; x++) { const d = ref[x] - ref[x - 1];
+      if (ln.rough) { // g(s) = min_u acc[u] + lam·|s − u|, read at s = t + d (same height in the image)
+        let cm = Infinity, ci = 0; for (let t = 0; t < T; t++) { const m = acc[t] - lam * t; if (m < cm) { cm = m; ci = t; } f[t] = cm + lam * t; fi[t] = ci; }
+        cm = Infinity; ci = T - 1; for (let t = T - 1; t >= 0; t--) { const m = acc[t] + lam * t; if (m < cm) { cm = m; ci = t; } b[t] = cm - lam * t; bi[t] = ci; }
+        for (let t = 0; t < T; t++) { const s2 = t + d; let v, bt;
+          if (s2 < 0) { v = b[0] - lam * s2; bt = bi[0]; } else if (s2 >= T) { v = f[T - 1] + lam * (s2 - T + 1); bt = fi[T - 1]; }
+          else if (f[s2] <= b[s2]) { v = f[s2]; bt = fi[s2]; } else { v = b[s2]; bt = bi[s2]; }
+          nacc[t] = v + cost[t * W + x]; back[x * T + t] = bt; } }
+      else { const M = Math.max(2, jround(px / 10));
+        for (let t = 0; t < T; t++) { let best = Infinity, bt = t; for (let s2 = -M; s2 <= M; s2++) { const u = t + d + s2; if (u < 0 || u >= T) continue; const v = acc[u] + sm * (s2 * unit) ** 2; if (v < best) { best = v; bt = u; } }
+          if (best === Infinity) for (let u = 0; u < T; u++) { const v = acc[u] + sm * ((t + d - u) * unit) ** 2; if (v < best) { best = v; bt = u; } }
+          nacc[t] = best + cost[t * W + x]; back[x * T + t] = bt; } }
+      acc.set(nacc); }
+  } else if (ln.rough) {
     const lam = Math.max(0.01, ln.smooth) * 0.3 * unit, f = new Float64Array(T), b = new Float64Array(T), fi = new Int32Array(T), bi = new Int32Array(T);
     for (let x = 1; x < W; x++) { let cm = Infinity, ci = 0;
       for (let t = 0; t < T; t++) { const m = acc[t] - lam * t; if (m < cm) { cm = m; ci = t; } f[t] = cm + lam * t; fi[t] = ci; }

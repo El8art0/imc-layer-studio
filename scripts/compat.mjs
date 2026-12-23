@@ -55,7 +55,8 @@ async function start(context, path, r) {
 }
 const tab = (p, t) => p.click(`#tabs [data-tab=${t}]`);
 const measured = async p => { await p.waitForFunction(() => /\d\.\d\d/.test(document.querySelector('#rt').innerText) && /Done/.test(document.querySelector('#stState').textContent)); await p.waitForTimeout(1200); };
-const values = p => p.$$eval('#rt tbody tr', rows => rows.map(r => r.innerText.replace(/\s+/g, ' ').trim()));
+// "weak N %" is a warning next to the layer name (since 0.6.0), not a value: the thicknesses themselves must be equal
+const values = p => p.$$eval('#rt tbody tr', rows => rows.map(r => r.innerText.replace(/\s+/g, ' ').replace(/ weak \d+ %/, '').trim()));
 const stackName = p => p.$eval('#stackSel', s => s.selectedOptions[0].textContent);
 const stored = (p, key) => p.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
 async function work(p, has) { // what the user sees of the work on the open image
@@ -126,6 +127,10 @@ async function openWork(tag, old, r) {
       await p.waitForTimeout(1500); const now = await readMain(p), images = o => [...new Set(Object.keys(o).map(k => k.split('/')[0]))].filter(k => k.startsWith('reflow_10')).sort();
       same('no second folder for the image', images(now), images(old.main));
       same('no old file removed', Object.keys(old.main).filter(k => !(k in now)), []);
+    }));
+    await r.step(`${tag}: new browser, old main folder, image opened from the PC`, () => fresh(async p => {
+      await writeMain(p, old.main); await tab(p, 'lib'); await p.click('#libChoose'); await p.waitForSelector('.lib');
+      await p.setInputFiles('#fileIn', IMAGE); await measured(p); same('work of the folder restored, not overwritten', await work(p, has), before);
     }));
     await r.step(`${tag}: new browser, old .imcwork file`, () => fresh(async p => {
       await p.setInputFiles('#wkIn', files.work); await p.waitForTimeout(800);

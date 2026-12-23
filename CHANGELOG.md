@@ -4,25 +4,37 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
-## [0.6.0] - 2026-12-22
+## [0.6.0] - 2026-12-23
 
 ### Added
 - Contours in 3 Fix: a line that turns back is kept as it is, so overhangs and undercuts are measured. **Find contour on this line**
   looks for them (layer stacks only, not the built-in Sample 3 detector), and U-Net detection finds them too.
 - **Shape** tool in 3 Fix: drag on a line to pull it into place, or smooth its zigzags. Each stroke is one correction, with Undo.
 - Strokes add up in 3 Fix: draw several pieces, on one line or several, then apply them together.
-- Box plot under the results, and **Exclude outliers** (beyond 1.5 × IQR) in the results table. All the values stay in the files.
+- **Close** button for an image: Save and close, Close without saving, or Cancel. Without saving, the image goes back to the work it had
+  when you opened it.
+- **Box plot** in a window you can move and resize, with one µm scale if you want, and **Exclude outliers** (beyond 1.5 × IQR).
+  All the values stay in the files.
+- Weak edges: where a line has no clear edge to follow, the results show the share of the width concerned and the value on clear edges
+  only. **Show weak edges** in 2 View marks these stretches with a soft band. This is a warning: the detection and the values do not change.
+- **Smooth line** option for each line in the stack editor, off by default: it smooths the line itself instead of the layer thickness.
+- Warning with a **Reconnect folder** button when the browser has withdrawn access to the main folder. Images worked on meanwhile are
+  written when you reconnect.
 - Notes in the test condition, for every type.
 - Training data: `contours/` holds the full shape of each line.
 - Procedure and checks to release a U-Net model on its own, without a new version of the app.
 
 ### Changed
+- The results table is more compact, scrolls, and folds to one line, so the tabs have more room.
 - The app is one `.html` file to download, without a zip.
 - A Freehand line that turns back by more than 2 px is now kept as a contour. Before, it was reduced to one height per column.
 - Where a line turns back, thickness is the total height of the layer in the column. Without contours, the values do not change.
 
 ### Fixed
 - In 2 View and 3 Fix, the buttons and boxes to choose a line were cut off from the line names (since 0.5.0).
+- Opening an image whose work was only in the main folder, for example on another PC, replaced that work with an empty one.
+  The work is now restored. If an image has different work in the browser and in the folder, a copy of the one replaced is kept in
+  `earlier_work/`.
 
 ## [0.5.0] - 2026-12-22
 
