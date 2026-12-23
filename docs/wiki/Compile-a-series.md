@@ -1,12 +1,12 @@
 # Compile a series
 
-![Compile tab](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/compile.jpg)
+![Compile screen](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/compile.jpg)
 
-The **Compile** tab makes one report from several processed images, for example the same joint after 1, 2, 3, 4, 7 and 10 reflows.
+**Compile**, at the top, makes one report from several processed images, for example the same joint after 1, 2, 3, 4, 7 and 10 reflows.
 
 ## Build a report
 
-1. Open the images of the series and check the lines of each one. Images already in the library can be used too.
+1. Open the images of the series and check the lines of each one. To use closed images as well, tick **Also list closed images from the Library** in the next step.
 2. In **Compile**, type the report title, the series variable, such as "Number of reflows", and its unit if it has one.
 3. Under **Slices**, tick the images. **Tick all open images** selects them in one click.
 4. For each image, check or type a label such as "R10", its value such as 10, and its context: sample, condition, remarks. If you set a [test condition](Set-up), they are already filled in.

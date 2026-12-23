@@ -53,7 +53,8 @@ async function start(context, path, r) {
   p.on('dialog', d => d.accept());
   await p.goto(url + path, { waitUntil: 'load' }); return p;
 }
-const tab = (p, t) => p.click(`#tabs [data-tab=${t}]`);
+// Since 0.6.1 Compile is a full screen of its own, which hides the side panel: go back to Analyse before another tab
+const tab = async (p, t) => { if (t !== 'comp' && await p.locator('#modeSeg [data-m=an]:not(.on)').count()) await p.click('#modeSeg [data-m=an]'); await p.click(`#tabs [data-tab=${t}]`); };
 const measured = async p => { await p.waitForFunction(() => /\d\.\d\d/.test(document.querySelector('#rt').innerText) && /Done/.test(document.querySelector('#stState').textContent)); await p.waitForTimeout(1200); };
 // "weak N %" is a warning next to the layer name (since 0.6.0), not a value: the thicknesses themselves must be equal
 const values = p => p.$$eval('#rt tbody tr', rows => rows.map(r => r.innerText.replace(/\s+/g, ' ').replace(/ weak \d+ %/, '').trim()));
@@ -63,6 +64,7 @@ async function work(p, has) { // what the user sees of the work on the open imag
   return { values: await values(p), stack: await stackName(p), corrections: /(\d+|no) correction/.exec(await p.innerText('#resMeta'))[1],
     annotations: await p.textContent('#annCount'), condition: await p.inputValue('#cond'), validated: await p.isChecked('#reviewed'),
     ...(has.condition ? { test: await p.$$eval('#tcType, [data-tc=reflow] [data-k]', e => e.map(x => x.value)), sample: await p.inputValue('#sample') } : {}),
+    ...(has.sn ? { sn: await p.inputValue('#sn') } : {}),
     ...(has.note ? { note: await p.inputValue('[data-k=note]') } : {}) };
 }
 async function download(p, button, dir) { // since 0.6.0, exports go to exports/ in the main folder when there is one
@@ -87,7 +89,7 @@ async function openFromLibrary(p, name = NAME) { await tab(p, 'lib'); await p.lo
 
 // ---- 1. an old version makes the work
 async function makeWork(p, dir) {
-  const has = { library: await p.locator('#tab-lib').count() > 0, compile: await p.locator('#tab-comp').count() > 0, condition: await p.locator('#tcType').count() > 0, note: await p.locator('[data-k=note]').count() > 0 };
+  const has = { library: await p.locator('#tab-lib').count() > 0, compile: await p.locator('#tab-comp').count() > 0, condition: await p.locator('#tcType').count() > 0, note: await p.locator('[data-k=note]').count() > 0, sn: await p.locator('#sn').count() > 0 };
   const stackFile = join(dir, 'to_import.imcstack'), s = IMC.stackReflow(); s.name = STACK; writeFileSync(stackFile, IMC.stackToText(s)); await addStack(p, stackFile);
   if (has.library) { await tab(p, 'lib'); await p.click('#libChoose'); }
   await p.setInputFiles('#fileIn', IMAGE); await measured(p);
@@ -101,7 +103,7 @@ async function makeWork(p, dir) {
     await p.click('#toolSeg [data-t=free]'); await p.mouse.move(...at(.1, .68)); await p.mouse.down(); for (const q of [[.2, .62], [.16, .59], [.26, .62], [.28, .68]]) await p.mouse.move(...at(...q), { steps: 5 }); await p.mouse.up();
     await p.click('#asDrawnBtn'); await p.waitForTimeout(500); await measured(p); }
   await p.click('#annBtn'); await p.click('#annSeg [data-t=a-bar]'); await p.mouse.click(...at(.7, .8));
-  if (has.condition) { await tab(p, 'setup'); await p.selectOption('#tcType', 'reflow'); await p.fill('[data-k=n]', '10'); await p.fill('[data-k=peak]', '260'); await p.locator('[data-k=peak]').blur(); if (has.note) { await p.fill('[data-k=note]', NOTE); await p.locator('[data-k=note]').blur(); } await tab(p, 'save'); await p.fill('#sample', 'sample A'); await p.locator('#sample').blur(); }
+  if (has.condition) { await tab(p, 'setup'); await p.selectOption('#tcType', 'reflow'); await p.fill('[data-k=n]', '10'); await p.fill('[data-k=peak]', '260'); await p.locator('[data-k=peak]').blur(); if (has.note) { await p.fill('[data-k=note]', NOTE); await p.locator('[data-k=note]').blur(); } await tab(p, has.sn ? 'setup' : 'save'); await p.fill('#sample', 'sample A'); await p.locator('#sample').blur(); if (has.sn) { await p.fill('#sn', '2'); await p.locator('#sn').blur(); } }
   await tab(p, 'save'); await p.fill('#cond', CONDITION); await p.locator('#cond').blur(); await p.check('#reviewed');
   if (has.compile) { await tab(p, 'comp'); await p.waitForSelector('.cps'); await p.fill('#cp_title', NOTE); await p.click('#cpAllOpen'); await p.waitForTimeout(400);
     await p.fill('.cps [data-f=label]', 'R10'); await p.fill('.cps [data-f=x]', '10'); await p.fill('.cps [data-f=notes]', NOTE); await p.locator('.cps [data-f=notes]').blur(); }
@@ -129,8 +131,8 @@ async function openWork(tag, old, r) {
     await r.step(`${tag}: new browser, old main folder`, () => fresh(async p => {
       await writeMain(p, old.main); await tab(p, 'lib'); await p.click('#libChoose'); await p.waitForSelector('.lib');
       await openFromLibrary(p); same('work restored from the folder', await work(p, has), before); if (has.compile) await sliceKept(p);
-      await p.waitForTimeout(1500); const now = await readMain(p), images = o => [...new Set(Object.keys(o).map(k => k.split('/')[0]))].filter(k => k.startsWith('reflow_10')).sort();
-      same('no second folder for the image', images(now), images(old.main));
+      await p.waitForTimeout(1500); const now = await readMain(p), images = o => [...new Set(Object.keys(o).map(k => /^(library\/)?reflow_10[^/]*(?=\/)/.exec(k)?.[0]).filter(Boolean))].sort(); // in library/ since 0.6.1, at the root before
+      check('the version made an image folder', images(old.main).length === 1); same('no second folder for the image', images(now), images(old.main));
       same('no old file removed', Object.keys(old.main).filter(k => !(k in now)), []);
     }));
     await r.step(`${tag}: new browser, old main folder, image opened from the PC`, () => fresh(async p => {

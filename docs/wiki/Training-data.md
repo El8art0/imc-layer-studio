@@ -7,8 +7,8 @@ To train a U-Net, you need images whose lines have been checked by a person. The
 ## Validate an image
 
 1. Check every line of the image, and [correct](Fix-lines) those that are wrong.
-2. In **4 Results**, fill in **Sample**. Use the same text for all the images of the same specimen, so that they are not used both to train and to test a model.
-3. Tick **Validated**. The box names the layer stack. If you have not chosen a stack for this image, the app asks you to confirm it, because the training data uses its layers.
+2. In **1 Set up**, fill in **Sample**, and **SN** if there are several pieces. Use the same values for all the images of one piece, so that they are not used both to train and to test a model.
+3. In **4 Results**, tick **Validated**. The box names the layer stack. If you have not chosen a stack for this image, the app asks you to confirm it, because the training data uses its layers.
 
 With a [main folder](Library-and-saved-work), the image goes to its `training/` folder and is updated when you change a line. Without one, use **Training data of this image (zip)**, or **Training data of all validated images (zip)** in the library.
 
@@ -23,7 +23,7 @@ If you untick **Validated**, the files stay, but they are marked as not reviewed
 | `previews/` | The same map in colour |
 | `boundaries/` | The position of each line, one height per column, corrected and automatic |
 | `contours/` | The full shape of each line, including where it turns back |
-| `meta/` | Scale, stack, condition, sample, validated or not |
+| `meta/` | Scale, stack, condition, sample, SN, validated or not |
 
 ## Import images from other people
 

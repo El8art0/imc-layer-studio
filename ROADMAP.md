@@ -13,6 +13,7 @@ New ideas start with an issue.
 
 ## Done
 
+- v0.6.1: full-screen Library and Compile, sample and SN, delete from the library, check for updates.
 - v0.6.0: contours for undercuts, Shape tool, strokes that add up, box plot and outliers, weak edges, Close button, app as a single file.
 - v0.5.0: U-Net detection with your own model, validated images, contributor zips, test conditions, compatibility check.
 - v0.4.0: compile mode (series report), map of the app and diagram of the code.

@@ -4,6 +4,24 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
+## [0.6.1] - 2026-12-23
+
+### Added
+- **Analyse | Library | Compile** switch at the top. The library and the series report each have a full screen.
+- Library as a table: sort, search, filter by stack, condition or status, group by sample, condition, stack or month with the mean of
+  each group, choose the layers shown, and save the table as CSV.
+- **Delete selected** in the library. In the main folder, the image folders move to `deleted/`, so you can bring them back.
+- **SN** field next to **Sample**, for several pieces of the same sample: `TRT` and `2` give `TRT_2` in the lists, tables and files.
+- **Check for updates**: asks GitHub for the latest version of the app and the latest published model, only when you click.
+- A **✕** on each image of the list, to close it. The right panel can be made wider by dragging its edge.
+
+### Changed
+- In the main folder, new image folders go into `library/`. Folders made by earlier versions stay where they are and are still used.
+- Compile lists the open images only. **Also list closed images from the Library** brings back the others.
+- **Sample** moved from 4 Results to the top of 1 Set up.
+- The toolbar runs across the full width, above the image and the panels.
+- Training data: `sample` holds the sample with its SN, so each piece counts as one specimen. Without an SN, nothing changes.
+
 ## [0.6.0] - 2026-12-23
 
 ### Added

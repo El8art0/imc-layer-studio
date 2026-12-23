@@ -12,25 +12,26 @@ const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 // ---- what the app map says. State: 'done' (available) or 'dev' (in development)
 const STEPS = {
   image: ['Image', ['PNG or JPG, stays', 'on your PC'], 'done'],
-  setup: ['1  Set up', ['layer stack, scale,', 'levelling, U-Net model'], 'done'],
+  setup: ['1  Set up', ['sample, stack, scale,', 'levelling, U-Net model'], 'done'],
   view: ['2  View', ['phases, false colour,', 'edges'], 'done'],
   fix: ['3  Fix lines', ['redraw or shape a', 'line, check by hand'], 'done'],
   save: ['4  Save', ['thicknesses, series', 'table, CSV, PNG, zip'], 'done'],
   stacks: ['Stack editor', ['your layers, or an', 'example to start from'], 'done'],
   notes: ['Annotations', ['text, arrows, shapes,', 'scale bar'], 'done'],
   training: ['Training data', ['validated images,', 'to train a U-Net'], 'done'],
-  library: ['Library', ['one folder per image,', 'reopen with its work'], 'done'],
+  library: ['Library', ['one folder per image,', 'sort, group, reopen'], 'done'],
   compile: ['Compile', ['several images, with', 'the condition of each'], 'done'],
   report: ['Report', ['charts and growth', 'across the series'], 'done']
 };
 const HISTORY = [
-  ['Fiji panel', 'v1.1 to v1.7', ['the original ImageJ', 'plugin'], 'done'],
+  ['Fiji panel', 'v1.1 to v1.7', ['the original', 'ImageJ plugin'], 'done'],
   ['Web app', 'v0.1.0', ['same detection,', 'in the browser'], 'done'],
   ['Annotations', 'v0.2.0', ['sample images,', 'first release zip'], 'done'],
   ['Library', 'v0.3.0', ['saved work, one', 'folder per image'], 'done'],
-  ['Compile mode', 'v0.4.0', ['a report from', 'several images'], 'done'],
+  ['Compile', 'v0.4.0', ['a report from', 'several images'], 'done'],
   ['U-Net', 'v0.5.0', ['your own model,', 'validated images'], 'done'],
-  ['Contours', 'v0.6.0', ['undercuts, Shape', 'tool, outliers'], 'done']
+  ['Contours', 'v0.6.0', ['undercuts, Shape', 'tool, outliers'], 'done'],
+  ['Full screens', 'v0.6.1', ['library table,', 'Compile, SN'], 'done']
 ];
 const latest = HISTORY.filter(h => h[3] === 'done').at(-1)[1];
 if (latest !== 'v' + version) throw new Error(`HISTORY ends at ${latest} but package.json says ${version}: update scripts/build-maps.mjs`);

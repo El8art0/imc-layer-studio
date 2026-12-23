@@ -10,7 +10,7 @@ A cropped, converted or re-saved image has a different fingerprint, so it counts
 
 ## Close an image
 
-Click **✕ Close** next to the image name. If nothing changed, the image closes at once. Otherwise, choose:
+Click **✕ Close** next to the image name, or the **✕** in the image list. If nothing changed, the image closes at once. Otherwise, choose:
 
 - **Save and close**: keeps everything. The image stays in the library.
 - **Close without saving**: goes back to the work the image had when you opened it. If it was opened for the first time, nothing is kept.
@@ -20,19 +20,27 @@ Strokes that you drew but did not apply are dropped when the image closes.
 
 ## The library
 
-The **Library** tab lists every image you have processed, with its date, stack and thicknesses. Search by name, stack or condition, then click **Open**.
+Click **Library** at the top. The table lists every image you have processed, with its sample, condition, stack, date and thicknesses.
+
+- **Find**: search, or filter by stack, condition or status. Click a column title to sort.
+- **Group by**: puts the images of a sample, condition, stack or month together, with the mean of each layer.
+- **Layers shown**: chooses the thickness columns.
+- **Open**: double-click a row, or tick several and click **Open selected**.
+- **Table as CSV**: saves the rows shown.
+
+The **Library** tab of the right panel is a shorter list, with the choice of the main folder and the imports.
 
 ## One folder per image
 
 By default, the work is kept in your browser. To keep it on your PC as well:
 
-1. Click **Choose folder…** in the note at the top right, or **Choose main folder…** in the **Library** tab.
+1. Click **Choose folder…** in the note at the top right, or **Choose main folder…** in the **Library** tab of the right panel.
 2. Choose a folder, for example the one that holds the app, and allow the browser to write to it. The browser refuses Downloads, Desktop and Documents themselves, but accepts a folder inside them.
 
-This works in Chrome and Edge. Each image then gets its own folder:
+This works in Chrome and Edge. Each image then gets its own folder, inside `library/`:
 
 ```text
-sample3_aged_150d_125C_d728324e/     name + first 8 characters of the SHA-1
+library/sample3_aged_150d_125C_d728324e/     name + first 8 characters of the SHA-1
 ├── image/                           the original image
 ├── work.json                        the saved work
 ├── results/                         profile, summary, pictures
@@ -43,6 +51,8 @@ sample3_aged_150d_125C_d728324e/     name + first 8 characters of the SHA-1
 The light files are updated as you work. The pictures are written when you click **Save everything (zip)**, which writes to the folder instead of making a zip.
 
 Chrome and Edge withdraw the access when you reopen the page. A yellow warning then appears under the image name: click **Reconnect folder**. Until then, the work is kept in the browser, and the images you worked on are written to the folder when you reconnect.
+
+Folders made before version 0.6.1 are directly in the main folder. They stay there and are still used.
 
 If you rename an image and open it again, the app keeps using its existing folder, under the first name.
 
@@ -56,6 +66,7 @@ The main folder can also hold:
 | `exports/` | The files you export. An export never replaces an earlier one: the next one ends in `_2` |
 | `training/` | [Validated images](Training-data) and their layers |
 | `models/` | [U-Net models](U-Net-detection) you put there yourself. The app only reads them |
+| `deleted/` | The folders of the images you deleted from the library |
 
 ## Newer versions open older work
 
@@ -67,4 +78,6 @@ In **4 Results** or in the library, export one image or all of them as an `.imcw
 
 ## Remove saved work
 
-In **4 Results**, under **Saved work**, click **Forget this image** twice. This removes the saved work and the copy of the image from the browser. It does not delete the image's folder on your PC. If a main folder is connected, the image stays in the library until you delete that folder.
+In the library, tick the images and click **Delete selected**. Their work leaves the browser, and their folders move to `deleted/` in the main folder. To bring one back, move its folder to `library/`. Validated images stay in `training/`.
+
+For the open image only: in **4 Results**, under **Saved work**, click **Forget this image** twice. This removes the saved work and the copy of the image from the browser. It does not delete the image's folder on your PC. If a main folder is connected, the image stays in the library until you delete that folder.

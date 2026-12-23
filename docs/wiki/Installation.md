@@ -16,4 +16,6 @@ To try the app, also download the [sample pack](https://github.com/El8art0/imc-l
 
 ## Updating
 
-Download the new file and open it in the same browser. Your saved work and layer stacks are kept in the browser, not in the app file, so Chrome and Edge show them again. As a precaution, first click **Export all** in the **Library** tab, and export the stacks you made (see [Layer stacks](Layer-stacks)).
+To see if there is a newer version, click **Check for updates** at the top. This is the only time the app uses the internet, and it sends nothing about your work.
+
+Download the new file and open it in the same browser. Your saved work and layer stacks are kept in the browser, not in the app file, so Chrome and Edge show them again. As a precaution, first click **Export all** in the **Library** tab of the right panel, and export the stacks you made (see [Layer stacks](Layer-stacks)).

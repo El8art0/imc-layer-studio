@@ -1,5 +1,9 @@
 # 1 Set up
 
+## Sample
+
+Type the name of the **Sample**, and its **SN** if you have several pieces of it. `TRT` and `2` give `TRT_2`. This name appears in the image list, the library, the reports and the files, and the library can group the pieces of a sample.
+
 ## Layer stack
 
 The stack tells the app which layers to expect, from the top of the image to the bottom. Two are included:

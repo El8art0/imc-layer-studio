@@ -170,13 +170,13 @@ async function openFiles(files) {
 function select(i) { if (typeof annCommit === 'function') { annCommit(); ann.sel = -1; } st.pend = []; st.cur = i; const im = cur(); st.draft = null; st.viewKey = ''; st.viewCanvas = null; $('empty').style.display = im ? 'none' : '';
   if (im && im.stackId !== st.stackId && st.stacks.some(s => s.id === im.stackId)) { st.stackId = im.stackId; $('stackSel').value = st.stackId; stackChanged(false); }
   $('rot').value = im ? im.rot : 0; $('rotOut').textContent = (im ? im.rot : 0).toFixed(2) + '°';
-  if (im) { $('barUm').value = im.barUm; $('pxTyped').value = im.pxTyped > 0 ? im.pxTyped : ''; $('reviewed').checked = !!im.reviewed; $('cond').value = im.cond || ''; $('sample').value = im.sample || ''; trainStateUi(); } if (typeof tcUi === 'function') tcUi();
+  if (im) { $('barUm').value = im.barUm; $('pxTyped').value = im.pxTyped > 0 ? im.pxTyped : ''; $('reviewed').checked = !!im.reviewed; $('cond').value = im.cond || ''; $('sample').value = im.sample || ''; $('sn').value = im.sn || ''; sidUi(); trainStateUi(); } if (typeof tcUi === 'function') tcUi();
   fit(); renderThumbs(); refreshView(); updateAll(); if (typeof wkStatus === 'function') { wkStatus(); annUi(); unetUi(); } }
 function renderThumbs() {
-  $('thumbs').innerHTML = st.imgs.map((im, i) => `<button class="thumb ${i === st.cur ? 'on' : ''}" data-i="${i}"><canvas width="112" height="84" data-t="${i}"></canvas><span><span class="n">${esc(im.name)}</span><br><span class="s">${im.busy ? 'detecting…' : im.err ? 'error' : im.res ? thumbLine(im) : 'waiting'}</span></span></button>`).join('');
+  $('thumbs').innerHTML = st.imgs.map((im, i) => `<button class="thumb ${i === st.cur ? 'on' : ''}" data-i="${i}"><span class="tx" data-x="${i}" role="button" title="Close this image (its work stays in the Library)" aria-label="Close ${esc(im.name)}">✕</span><canvas width="112" height="84" data-t="${i}"></canvas><span><span class="n">${esc(im.name)}</span><br><span class="s">${im.busy ? 'detecting…' : im.err ? 'error' : im.res ? thumbLine(im) : 'waiting'}</span></span></button>`).join('');
   $('thumbs').querySelectorAll('canvas').forEach(c => { const im = st.imgs[+c.dataset.t]; const x = c.getContext('2d'); const s = Math.max(112 / im.w, 84 / im.h); x.drawImage(im.src, (112 - im.w * s) / 2, (84 - im.h * s) / 2, im.w * s, im.h * s); });
 }
-function thumbLine(im) { const rows = resultRows(im); const r = rows.find(r => /Cu6Sn5/.test(r.name)) || rows.find(r => /IMC/.test(r.name) && !/total|Ni-side/i.test(r.name)) || rows[0]; return r ? `${r.name.replace(/^\d\S*\s+/, '')} ${f2(r.st[0])} µm` : ''; }
+function thumbLine(im) { const rows = resultRows(im); const r = rows.find(r => /Cu6Sn5/.test(r.name)) || rows.find(r => /IMC/.test(r.name) && !/total|Ni-side/i.test(r.name)) || rows[0]; const v = r ? `${r.name.replace(/^\d\S*\s+/, '')} ${f2(r.st[0])} µm` : ''; const t = sid(im); return t ? esc(t) + (v ? ' · ' + v : '') : v; }
 
 // ------------------------------------------------------------------ detection
 let timer = null;
@@ -474,7 +474,7 @@ function thicknessCsv(im) {
   for (let x = 0; x < r.W; x += step) s += (x / r.PX).toFixed(3) + ',' + rows.map(q => q.v[x].toFixed(3)).join(',') + ',' + r.b.map(b => b[x]).join(',') + '\n'; return s;
 }
 function summaryText(im) { const r = im.res, rows = resultRows(im); let s = `IMC layer studio – ${im.name}\nStack: ${im.stackSnap.name}\nScale ${f2(r.pxumOrig)} px/µm, field ${(r.W * r.f / r.pxumOrig).toFixed(1)} µm, rotation ${im.rot.toFixed(2)}°\n`;
-  if (im.tc && im.tc.type) s += `Test condition: ${tcSummary(im.tc)}\n`; else if (im.cond) s += `Condition: ${im.cond}\n`; if (im.sample) s += `Sample: ${im.sample}\n`;
+  if (im.tc && im.tc.type) s += `Test condition: ${tcSummary(im.tc)}\n`; else if (im.cond) s += `Condition: ${im.cond}\n`; if (im.sample || im.sn) s += `Sample: ${sid(im)}\n`;
   if (r.kind === 'builtin') s += `Cu side: ${r.aged ? 'aged, Cu3Sn + Cu6Sn5 separated' : 'single Cu-Sn layer (T0)'} (Cu3Sn contrast ${r.cu3snContrast.toFixed(1)} grey)\n`;
   s += 'Layer\tmean\tSD\tmedian\tP10\tP90\n'; rows.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}${x.est ? ' (estimate: hand line not drawn everywhere)' : ''}\t${f2(x.st[0])}\t${f2(x.st[1])}\t${f2(x.st[2])}\t${f2(x.st[3])}\t${f2(x.st[4])}\n`);
   const OR = outlierRows(im).filter(x => x.nOut); if (OR.length) { s += `Outliers (beyond 1.5 × IQR)${im.exclOut ? ', excluded in the app' : ''}:\n`; OR.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}\t${x.pctOut.toFixed(1)} % of positions\tmean without ${f2(x.stIn[0])} ± ${f2(x.stIn[1])}\tmedian without ${f2(x.stIn[2])}\n`); }
@@ -528,12 +528,12 @@ async function trainingAdd(z, im) {
   await z.file('contours/' + id + '.json', JSON.stringify({ format: 1, id, coords: 'work image pixels, x right, y down; one polyline per boundary, top to bottom; a polyline may turn back (undercut)', boundaries: ord.map((k, j) => ({ name: names[j], final: polyOf(r, k), auto: autoRes ? polyOf(autoRes, k) : null, contour: !!(r.cont && r.cont[k]) })) }));
   const classes = builtin ? ['Al2O3', 'Ni', 'Ni-side IMC', 'Sn-rich alloy', 'Cu6Sn5', 'Cu3Sn', 'Cu'] : sn.layers.map(l => l.name), now = new Date(), date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const cond = (im.cond || '').trim() || (builtin ? (r.aged ? 'aged' : 'T0') : ''), rev = !!im.reviewed; if (rev && !im.validatedAt) im.validatedAt = now.toISOString();
-  await z.file('meta/' + id + '.json', JSON.stringify({ format: 3, id, sha1: im.sha1 || null, stack: sn.name, condition: cond, test_condition: im.tc || undefined, sample: (im.sample || '').trim(), source_image: im.name, px_per_um: r.pxumOrig, rotation_deg: im.rot, width: w, height: h, aged_mode: builtin ? r.aged : undefined, corrections: im.corr.length, unet_model: im.unetCorr ? im.unetModel || 'U-Net' : undefined, reviewed: rev, validated_at: rev ? im.validatedAt : null, contributor: im.contributor || undefined, panel_version: 'web ' + APP_VERSION, exported: date, classes: Object.fromEntries(classes.map((c, i) => [i, c])) }, null, 2));
+  await z.file('meta/' + id + '.json', JSON.stringify({ format: 3, id, sha1: im.sha1 || null, stack: sn.name, condition: cond, test_condition: im.tc || undefined, sample: sid(im), sample_name: (im.sample || '').trim() || undefined, sn: im.sn || undefined, source_image: im.name, px_per_um: r.pxumOrig, rotation_deg: im.rot, width: w, height: h, aged_mode: builtin ? r.aged : undefined, corrections: im.corr.length, unet_model: im.unetCorr ? im.unetModel || 'U-Net' : undefined, reviewed: rev, validated_at: rev ? im.validatedAt : null, contributor: im.contributor || undefined, panel_version: 'web ' + APP_VERSION, exported: date, classes: Object.fromEntries(classes.map((c, i) => [i, c])) }, null, 2));
   await z.file('meta/' + id + '.imcstack', IMC.stackToText(sn));
   return [id, cond, im.name, r.pxumOrig.toFixed(4), im.rot.toFixed(3), w, h, sn.name, im.corr.length, rev, date].map(v => /[",]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v).join(',') + '\n';
 }
 async function trainingZip() { const im = cur(); if (!im || !im.res) return; if (!window.JSZip) { toast('Zip library not loaded'); return; } setState('Preparing training data…', true);
-  im.cond = $('cond').value.trim(); im.sample = $('sample').value.trim(); im.reviewed = $('reviewed').checked; const z = new JSZip(), row = await trainingAdd(z, im); z.file('index.csv', TRAIN_HEAD + row); const id = baseName(im);
+  im.cond = $('cond').value.trim(); im.sample = $('sample').value.trim(); im.sn = $('sn').value.trim(); im.reviewed = $('reviewed').checked; const z = new JSZip(), row = await trainingAdd(z, im); z.file('index.csv', TRAIN_HEAD + row); const id = baseName(im);
   const blob = await z.generateAsync({ type: 'blob' }); setState('Done'); await saveFile(id + '_training.zip', blob); }
 async function copyText(t) { try { await navigator.clipboard.writeText(t); toast('Copied'); } catch (e) { toast('Copy refused by the browser'); } }
 
@@ -571,10 +571,10 @@ $('openBtn').onclick = $('openBtn2').onclick = async () => {
   $('fileIn').click(); };
 $('fileIn').onchange = e => { openFiles([...e.target.files]); e.target.value = ''; };
 for (const t of [document.body]) { t.addEventListener('dragover', e => { e.preventDefault(); }); t.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) openFiles([...e.dataTransfer.files]); }); }
-$('thumbs').onclick = e => { const b = e.target.closest('.thumb'); if (b) select(+b.dataset.i); };
+$('thumbs').onclick = e => { const x = e.target.closest('.tx'); if (x) { e.stopPropagation(); const i = +x.dataset.x; if (i !== st.cur) select(i); closeImage(); return; } const b = e.target.closest('.thumb'); if (b) select(+b.dataset.i); };
 $('seriesTable').onclick = e => { const r = e.target.closest('tr[data-i]'); if (r) select(+r.dataset.i); };
 $('helpBtn').onclick = () => $('helpModal').classList.add('on'); $('helpClose').onclick = () => $('helpModal').classList.remove('on');
-$('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab)); if (b.dataset.tab === 'save') { drawCharts(); updateSeries(); } if (b.dataset.tab === 'lib') renderLibrary(); if (b.dataset.tab === 'comp') renderCompile(); };
+$('tabs').onclick = e => { const b = e.target.closest('button'); if (!b) return; document.querySelectorAll('#tabs button').forEach(x => x.classList.toggle('on', x === b)); document.querySelectorAll('.tab').forEach(t => t.classList.toggle('on', t.id === 'tab-' + b.dataset.tab)); if (b.dataset.tab === 'save') { drawCharts(); updateSeries(); } if (b.dataset.tab === 'lib') renderLibrary(); if (b.dataset.tab === 'comp') { if (typeof setMode === 'function') setMode('comp'); else renderCompile(); } };
 $('viewSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; st.view.mode = b.dataset.v; refreshView(); };
 $('toolSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; annCommit(); ann.sel = -1; document.querySelectorAll('#annSeg button').forEach(x => x.classList.remove('on')); st.tool = b.dataset.t; document.querySelectorAll('#toolSeg button').forEach(x => x.classList.toggle('on', x === b)); stage.className = st.tool === 'pan' ? 'pan' : 'draw';
   if (st.tool !== 'pan' && st.tool !== 'measure') { document.querySelector('#tabs [data-tab=fix]').click(); } st.draft = null; draftChanged(); draw(); };
@@ -786,7 +786,7 @@ function wkRecord(im) {
   return { sha1: im.sha1, app: 'IMC layer studio', version: 2, appVersion: APP_VERSION, name: im.name, w: im.w, h: im.h, savedAt: new Date().toISOString(),
     rot: im.rot, barUm: im.barUm, pxTyped: im.pxTyped, removeGreen: st.removeGreen, stackId: s.id, stackName: s.name, stackText: s.builtin ? null : IMC.stackToText(s),
     params: s.builtin ? st.params : null, corr: im.corr, ann: im.ann || [], measures: im.measures.map(m => ({ x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, len: m.len, auto: m.auto })),
-    cond: im.cond || '', tc: im.tc || null, sample: im.sample || '', reviewed: !!im.reviewed, validatedAt: im.validatedAt || null, toCheck: !!im.toCheck, exclOut: !!im.exclOut, stackChosen: !!im.stackChosen, contributor: im.contributor || null, slice: im.slice || null, unetCorr: im.unetCorr || null, unetModel: im.unetModel || null,
+    cond: im.cond || '', tc: im.tc || null, sample: im.sample || '', sn: im.sn || '', reviewed: !!im.reviewed, validatedAt: im.validatedAt || null, toCheck: !!im.toCheck, exclOut: !!im.exclOut, stackChosen: !!im.stackChosen, contributor: im.contributor || null, slice: im.slice || null, unetCorr: im.unetCorr || null, unetModel: im.unetModel || null,
     results: im.res ? { pxum: im.res.pxumOrig, aged: im.res.kind === 'builtin' ? im.res.aged : undefined, rows: rows.map(r => ({ layer: r.name.replace(/\s+/g, ' '), mean: +r.st[0].toFixed(3), sd: +r.st[1].toFixed(3), median: +r.st[2].toFixed(3), p10: +r.st[3].toFixed(3), p90: +r.st[4].toFixed(3), estimate: r.est })) } : null };
 }
 function wkSave(im) { if (!im || !im.sha1 || !im.restored) return; clearTimeout(WK.timers.get(im.sha1)); WK.timers.set(im.sha1, setTimeout(async () => { im.saved = wkRecord(im); im.saved.thumb = im.thumb; await wkPut(im.saved); await folderSave(im, im.saved, false); await trainingSync(im); if (im === cur()) wkStatus(); if ($('tab-lib').classList.contains('on')) renderLibrary(); }, 800)); }
@@ -797,7 +797,7 @@ function wkSummary(r) { const p = []; if (r.corr && r.corr.length) p.push(r.corr
 // apply a saved record to an open image (before its detection runs)
 async function wkApply(im, r) {
   im.rot = +r.rot || 0; im.corr = Array.isArray(r.corr) ? r.corr : []; im.ann = Array.isArray(r.ann) ? r.ann : []; im.measures = Array.isArray(r.measures) ? r.measures : [];
-  if (r.barUm > 0) im.barUm = r.barUm; im.pxTyped = r.pxTyped > 0 ? r.pxTyped : 0; im.cond = r.cond || ''; im.tc = r.tc || null; im.reviewed = !!r.reviewed; im.wasReviewed = im.reviewed; im.sample = r.sample || ''; im.validatedAt = r.validatedAt || null; im.toCheck = !!r.toCheck; im.exclOut = !!r.exclOut; im.stackChosen = !!(r.stackChosen || r.reviewed); im.contributor = r.contributor || null; im.annHist = [];
+  if (r.barUm > 0) im.barUm = r.barUm; im.pxTyped = r.pxTyped > 0 ? r.pxTyped : 0; im.cond = r.cond || ''; im.tc = r.tc || null; im.reviewed = !!r.reviewed; im.wasReviewed = im.reviewed; im.sample = r.sample || ''; im.sn = r.sn || ''; im.validatedAt = r.validatedAt || null; im.toCheck = !!r.toCheck; im.exclOut = !!r.exclOut; im.stackChosen = !!(r.stackChosen || r.reviewed); im.contributor = r.contributor || null; im.annHist = [];
   let s = st.stacks.find(x => x.id === r.stackId);
   if (!s && r.stackText) { s = fromText(r.stackText, r.stackId || 'u' + Date.now().toString(36)); if (s) { if (st.stacks.some(x => x.name.toLowerCase() === s.name.toLowerCase())) s.name += ' (restored)'; st.stacks.push(s); await persistStack(s); renderStackSel(); } }
   if (s) im.stackId = s.id;
@@ -829,7 +829,11 @@ $('wkImport').onclick = () => $('wkIn').click(); $('wkIn').onchange = e => { con
 $('wkForget').onclick = async () => { const im = cur(); if (!im || !im.sha1) return; const b = $('wkForget'); if (b.dataset.arm !== '1') { b.dataset.arm = '1'; b.textContent = 'Click again to forget'; setTimeout(() => { b.dataset.arm = ''; b.textContent = 'Forget this image'; }, 3000); return; }
   b.dataset.arm = ''; b.textContent = 'Forget this image'; clearTimeout(WK.timers.get(im.sha1)); await wkDel(im.sha1); await idbReq('img', 'readwrite', s => s.delete(im.sha1)); im.saved = null; im.wasKnown = null; im.restored = false; toast(LIB.dir ? 'Saved work removed from this browser; the image folder on your PC is kept' : 'Saved work removed for this image (the open view is unchanged until you close the page)'); wkStatus(); };
 $('reviewed').onchange = e => { const im = cur(); if (im) { if (e.target.checked && !im.stackChosen) { const sn = stack().name; if (!confirm(`Validate with the layer stack "${sn}"?\n\nThe training data will use these layers. If this image needs another stack, press Cancel and choose it in 1 Set up first.`)) { e.target.checked = false; return; } } if (e.target.checked) im.stackChosen = true; im.reviewed = e.target.checked; if (im.reviewed) { im.validatedAt = new Date().toISOString(); im.toCheck = false; } wkSave(im); trainStateUi(); } };
-$('sample').onchange = e => { const im = cur(); if (im) { im.sample = e.target.value.trim(); wkSave(im); } };
+function sid(r) { const a = (r.sample || '').trim(), n = (r.sn || '').trim(); return a && n ? a + '_' + n : a || (n ? 'SN ' + n : ''); }
+function sidUi() { const t = sid({ sample: $('sample').value, sn: $('sn').value }); $('sidShow').textContent = t || 'SAMPLE_SN'; }
+$('sample').oninput = $('sn').oninput = sidUi;
+$('sample').onchange = $('sn').onchange = () => { const im = cur(); if (im) { im.sample = $('sample').value.trim(); im.sn = $('sn').value.trim(); wkSave(im); renderThumbs(); } sidUi(); };
+$('cpClosed').checked = !!LS.get('imc.cpClosed', false); $('cpClosed').onchange = e => { LS.set('imc.cpClosed', e.target.checked); renderCompile(); };
 $('cond').onchange = e => { const im = cur(); if (im) { im.cond = e.target.value.trim(); wkSave(im); } };
 
 // ------------------------------------------------------------------ library: every processed image, in this browser and (optionally) in a folder on the PC
@@ -844,13 +848,19 @@ async function dirOk(ask) { const d = LIB.dir; if (!d) return false; try { const
 async function writeFile(dir, path, data) { const parts = path.split('/'); let d = dir; for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
   const fh = await d.getFileHandle(parts[parts.length - 1], { create: true }), w = await fh.createWritable(); await w.write(data); await w.close(); }
 async function readFile(dir, path) { const parts = path.split('/'); let d = dir; for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p); return (await d.getFileHandle(parts[parts.length - 1])).getFile(); }
-async function findDir(sha1, name, create) { const tail = '_' + sha1.slice(0, 8); try { for await (const [n, h] of LIB.dir.entries()) if (h.kind === 'directory' && n.endsWith(tail)) return h; } catch (e) { } return LIB.dir.getDirectoryHandle(folderName(name, sha1), { create }); }
+// Image folders (0.6.1, Nicolas): new ones go in <main folder>/library/; folders made by 0.5–0.6.0 at the root are still found and used where they are.
+const LIB_SUB = 'library', LIB_RESERVED = new Set(['library', 'exports', 'training', 'models', 'compilations', 'earlier_work', 'deleted']);
+async function* imgFolders() { // yields [name, handle, parent, path]
+  try { const L = await LIB.dir.getDirectoryHandle(LIB_SUB); for await (const [n, h] of L.entries()) if (h.kind === 'directory') yield [n, h, L, LIB_SUB + '/' + n]; } catch (e) { }
+  for await (const [n, h] of LIB.dir.entries()) if (h.kind === 'directory' && !LIB_RESERVED.has(n)) yield [n, h, LIB.dir, n]; }
+async function findEntry(sha1) { const tail = '_' + sha1.slice(0, 8); try { for await (const e of imgFolders()) if (e[0].endsWith(tail)) return e; } catch (e) { } return null; }
+async function findDir(sha1, name, create) { const e = await findEntry(sha1); if (e) return e[1]; return (await LIB.dir.getDirectoryHandle(LIB_SUB, { create })).getDirectoryHandle(folderName(name, sha1), { create }); }
 async function imgDir(im, create) { return findDir(im.sha1, im.name, create); }
 // light files written at every save; heavy images only with "Save everything"
 // Work already in the main folder is never lost: an image without work in this browser takes it over, otherwise the replaced record is copied to earlier_work/ first.
 async function folderRec(sha1) { if (!LIB.dir || !(await dirOk(false))) return null; const tail = '_' + sha1.slice(0, 8);
-  try { for await (const [n, h] of LIB.dir.entries()) if (h.kind === 'directory' && n.endsWith(tail)) { const r = JSON.parse(await (await readFile(h, 'work.json')).text()); return r && r.sha1 === sha1 ? r : null; } } catch (e) { } return null; }
-function sameWork(a, b) { const f = r => JSON.stringify(['rot', 'pxTyped', 'stackId', 'corr', 'ann', 'measures', 'cond', 'tc', 'sample', 'reviewed', 'slice'].map(k => { const v = r[k]; return v == null || v === '' || v === 0 || v === false || (Array.isArray(v) && !v.length) ? null : v; })); return f(a) === f(b); }
+  try { const e = await findEntry(sha1); if (e) { const r = JSON.parse(await (await readFile(e[1], 'work.json')).text()); return r && r.sha1 === sha1 ? r : null; } } catch (e) { } return null; }
+function sameWork(a, b) { const f = r => JSON.stringify(['rot', 'pxTyped', 'stackId', 'corr', 'ann', 'measures', 'cond', 'tc', 'sample', 'sn', 'reviewed', 'slice'].map(k => { const v = r[k]; return v == null || v === '' || v === 0 || v === false || (Array.isArray(v) && !v.length) ? null : v; })); return f(a) === f(b); }
 // first contact of an open image with the current main folder, before anything is written there
 function folderMeet(im, adopt) { if (!LIB.dir || !im.sha1) return Promise.resolve(); if (im.meet && im.meet.dir === LIB.dir) return im.meet.p;
   const dir = LIB.dir, m = { dir }; m.p = (async () => { if (!(await dirOk(false))) { if (im.meet === m) im.meet = null; return; }
@@ -885,7 +895,7 @@ async function chooseFolder() {
 }
 async function scanFolder() {
   const out = []; if (!LIB.dir || !(await dirOk(false))) return out;
-  try { for await (const [n, h] of LIB.dir.entries()) { if (h.kind !== 'directory') continue; try { const r = JSON.parse(await (await (await h.getFileHandle('work.json')).getFile()).text()); if (r && r.sha1) { r._folder = n; out.push(r); } } catch (e) { } } } catch (e) { }
+  try { for await (const [n, h, , path] of imgFolders()) { try { const r = JSON.parse(await (await (await h.getFileHandle('work.json')).getFile()).text()); if (r && r.sha1) { r._folder = path; out.push(r); } } catch (e) { } } } catch (e) { }
   return out;
 }
 async function libItems() {
@@ -899,7 +909,7 @@ async function renderLibrary() {
   $('libFolder').textContent = LIB.dir ? `Main folder: ${LIB.dirName}${await dirOk(false) ? '' : ' (click "Reconnect folder" to allow access again)'}` : LIB.canFolder ? 'No main folder yet: the work is kept in this browser only.' : 'Folders are not available in this view (they work in the offline file with Chrome or Edge). The work is kept in this browser; use Export to keep a copy.';
   $('libReconnect').style.display = LIB.dir && !(await dirOk(false)) ? '' : 'none'; $('libChoose').style.display = LIB.canFolder ? '' : 'none'; $('libChoose').textContent = LIB.dir ? 'Change main folder…' : 'Choose main folder…';
   const q = ($('libSearch').value || '').toLowerCase(); libCache = await libItems();
-  const list = libCache.filter(r => !q || (r.name + ' ' + (r.stackName || '') + ' ' + (r.cond || '') + ' ' + (r.sample || '') + (r.toCheck ? ' to check' : '') + (r.reviewed ? ' validated' : '')).toLowerCase().includes(q));
+  const list = libCache.filter(r => !q || (r.name + ' ' + (r.stackName || '') + ' ' + (r.cond || '') + ' ' + sid(r) + (r.toCheck ? ' to check' : '') + (r.reviewed ? ' validated' : '')).toLowerCase().includes(q));
   $('libCount').textContent = `${libCache.length} processed image${libCache.length !== 1 ? 's' : ''}`;
   box.innerHTML = list.length ? list.map(r => { const rows = (r.results && r.results.rows || []).filter(x => !/total/i.test(x.layer)).slice(0, 3); const open = st.imgs.some(im => im.sha1 === r.sha1);
     return `<div class="lib" data-s="${esc(r.sha1)}">${r.thumb ? `<img src="${esc(r.thumb)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(r.name)}</b>${open ? ' <span class="tag">open</span>' : ''}${r.reviewed ? ' <span class="tag" style="background:#2c7a3a">validated</span>' : ''}${r.toCheck ? ` <span class="tag" style="background:#b07a00" title="From ${esc(r.contributor || 'a contributor')}">to check</span>` : ''}<br><span class="hint">${esc(fmtDate(r.savedAt))} · ${esc(short(r.stackName || ''))}${r.cond ? ' · ' + esc(r.cond) : ''}</span><br>` +
@@ -910,7 +920,7 @@ async function libOpen(sha1) {
   const i = st.imgs.findIndex(im => im.sha1 === sha1); if (i >= 0) { select(i); return; }
   const r = libCache.find(x => x.sha1 === sha1); let blob = null, name = r ? r.name : 'image';
   const g = await imgGet(sha1); if (g && g.blob) { blob = g.blob; name = g.name || name; }
-  if (!blob && r && r._folder && LIB.dir && await dirOk(true)) { try { const idir = await (await LIB.dir.getDirectoryHandle(r._folder)).getDirectoryHandle('image'); for await (const [n, h] of idir.entries()) if (h.kind === 'file') { blob = await h.getFile(); name = n; break; } } catch (e) { } }
+  if (!blob && r && r._folder && LIB.dir && await dirOk(true)) { try { let fd = LIB.dir; for (const part of r._folder.split('/')) fd = await fd.getDirectoryHandle(part); const idir = await fd.getDirectoryHandle('image'); for await (const [n, h] of idir.entries()) if (h.kind === 'file') { blob = await h.getFile(); name = n; break; } } catch (e) { } }
   if (!blob) { toast('The image file is not stored here: open ' + name + ' from your PC, its work will be restored'); $('fileIn').click(); return; }
   if (r && !(await wkGet(sha1))) await wkPut(Object.assign({}, r, { _folder: undefined, _browser: undefined }));
   await openFiles([new File([blob], name, { type: blob.type || g && g.type || 'image/png' })]);
@@ -945,7 +955,7 @@ const layerKey = n => n.replace(/^[0-9+]+\s+/, '').replace(/\s+/g, ' ').trim();
 let cpItems = [];
 async function cpSetSlice(sha1, patch) {
   const r = cpItems.find(x => x.sha1 === sha1); if (!r) return; r.slice = Object.assign({ on: false, label: '', x: '', notes: '' }, r.slice, patch);
-  { const l0 = tcLevel(r.tc), pre = { label: l0 ? l0[3] : '', x: l0 ? l0[0] : '', notes: [r.tc ? tcSummary(r.tc) : r.cond || '', r.sample || ''].filter(Boolean).join(', ') }; for (const k of ['label', 'x', 'notes']) if ((r.slice[k] === '' || r.slice[k] == null) && !(k in patch)) r.slice[k] = pre[k]; }
+  { const l0 = tcLevel(r.tc), pre = { label: l0 ? l0[3] : '', x: l0 ? l0[0] : '', notes: [r.tc ? tcSummary(r.tc) : r.cond || '', sid(r)].filter(Boolean).join(', ') }; for (const k of ['label', 'x', 'notes']) if ((r.slice[k] === '' || r.slice[k] == null) && !(k in patch)) r.slice[k] = pre[k]; }
   const im = st.imgs.find(x => x.sha1 === sha1); if (im) { im.slice = r.slice; if (im.saved) im.saved.slice = r.slice; }
   const rec = await wkGet(sha1); if (rec) { rec.slice = r.slice; await wkPut(rec); if (LIB.dir && rec._folder !== undefined) { } }
   if (im) wkSave(im); else if (LIB.dir && await dirOk(false)) { try { const d = await findDir(sha1, r.name, true); const c = Object.assign({}, rec || r); delete c._folder; delete c._browser; c.slice = r.slice; await writeFile(d, 'work.json', JSON.stringify(c, null, 1)); } catch (e) { } }
@@ -953,12 +963,14 @@ async function cpSetSlice(sha1, patch) {
 }
 async function renderCompile() {
   for (const k of ['title', 'xName', 'xUnit', 'summary', 'discussion', 'conclusion']) if (document.activeElement !== $('cp_' + k)) $('cp_' + k).value = CP[k];
-  cpItems = await libItems(); for (const im of st.imgs) { const r = cpItems.find(x => x.sha1 === im.sha1); if (r && im.slice) r.slice = im.slice; }
+  { const all = await libItems(), open = st.imgs.map(im => all.find(x => x.sha1 === im.sha1)).filter(Boolean); cpItems = $('cpClosed').checked ? open.concat(all.filter(r => !open.includes(r))) : open;
+    const nc = all.length - open.length; $('cpOnly').textContent = $('cpClosed').checked ? '' : `Only the images open in the list on the left are shown${nc > 0 ? ` (${nc} closed image${nc > 1 ? 's' : ''} in the Library)` : ''}. Open more from the Library, or tick the box above.`; }
+  for (const im of st.imgs) { const r = cpItems.find(x => x.sha1 === im.sha1); if (r && im.slice) r.slice = im.slice; }
   const layers = []; cpItems.forEach(r => (r.results && r.results.rows || []).forEach(x => { const k = layerKey(x.layer); if (!/total/i.test(k) && !layers.includes(k)) layers.push(k); }));
   if (!CP.layer || !layers.includes(CP.layer)) CP.layer = layers.find(k => /IMC|Cu6Sn5/.test(k) && !/total|Ni-side/i.test(k)) || layers[0] || '';
   $('cp_layer').innerHTML = layers.map(k => `<option ${k === CP.layer ? 'selected' : ''}>${esc(k)}</option>`).join('');
   const lv = cpItems.map(r => tcLevel(r.tc)).filter(l => l && l[1]); if (lv.length && (!CP.xName || CP.xName === 'Number of reflows') && !cpItems.some(r => r.slice && r.slice.x !== '' && r.slice.x != null)) { CP.xName = lv[0][1]; CP.xUnit = lv[0][2] || ''; saveCP(); for (const k of ['xName', 'xUnit']) $('cp_' + k).value = CP[k]; }
-  $('cpList').innerHTML = cpItems.length ? cpItems.map(r => { const l0 = tcLevel(r.tc), s = Object.assign({ label: l0 ? l0[3] : '', x: l0 ? l0[0] : '', notes: [r.tc ? tcSummary(r.tc) : r.cond || '', r.sample || ''].filter(Boolean).join(', ') }, Object.fromEntries(Object.entries(r.slice || {}).filter(([, v]) => v !== '' && v != null)));
+  $('cpList').innerHTML = cpItems.length ? cpItems.map(r => { const l0 = tcLevel(r.tc), s = Object.assign({ label: l0 ? l0[3] : '', x: l0 ? l0[0] : '', notes: [r.tc ? tcSummary(r.tc) : r.cond || '', sid(r)].filter(Boolean).join(', ') }, Object.fromEntries(Object.entries(r.slice || {}).filter(([, v]) => v !== '' && v != null)));
     return `<div class="cps" data-s="${esc(r.sha1)}"><label class="ck"><input type="checkbox" data-f="on" ${s.on ? 'checked' : ''}><b>${esc(r.name)}</b></label><span class="hint">${esc(short(r.stackName || ''))}${(r.tc ? tcSummary(r.tc) : r.cond) ? ' · ' + esc(r.tc ? tcSummary(r.tc) : r.cond) : ''}${r.sample ? ' · ' + esc(r.sample) : ''}</span>
       <div class="grid3"><label class="hint">Label<input type="text" data-f="label" value="${esc(s.label || '')}" placeholder="e.g. R10"></label><label class="hint">Value (${esc(CP.xName || 'x')})<input type="number" step="any" data-f="x" value="${esc(s.x ?? '')}"></label></div>
       <label class="hint">Context for this slice (sample, condition, remarks)<textarea data-f="notes" rows="2">${esc(s.notes || '')}</textarea></label></div>`; }).join('') : '<p class="hint">No processed image yet.</p>';
@@ -987,11 +999,11 @@ function svgTrend(sl, k, w, h, withFits) {
   pts.forEach(p => g += `<text x="${X(p.x)}" y="${h - 20}" text-anchor="middle">${p.x}</text>`);
   return `<svg viewBox="0 0 ${w} ${h}" width="100%" style="max-width:${w}px;font:12px sans-serif">${g}</svg>`;
 }
-function cpChart() { const sl = cpSlices(); $('cpCount').textContent = `${sl.length} slice${sl.length !== 1 ? 's' : ''} selected`; $('cpChart').innerHTML = sl.length ? svgTrend(sl, CP.layer, 360, 220, true) : ''; }
+function cpChart() { const sl = cpSlices(); $('cpCount').textContent = `${sl.length} slice${sl.length !== 1 ? 's' : ''} selected`; const big = !!$('tab-comp').closest('#compPage'); $('cpChart').innerHTML = sl.length ? svgTrend(sl, CP.layer, big ? 560 : 360, big ? 340 : 220, true) : ''; }
 function cpCsv(sl) { const layers = []; sl.forEach(r => (r.results && r.results.rows || []).forEach(x => { const k = layerKey(x.layer); if (!layers.includes(k)) layers.push(k); }));
   const q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
   let s = ['label', CP.xName + (CP.xUnit ? ' (' + CP.xUnit + ')' : ''), 'image', 'sha1', 'stack', 'px_per_um', 'corrections', ...layers.flatMap(k => [k + ' mean', k + ' SD', k + ' median', k + ' P10', k + ' P90']), 'context', 'condition', 'condition_type', 'sample'].map(q).join(',') + '\n';
-  sl.forEach(r => { s += [r.slice.label, isNaN(r.xv) ? '' : r.xv, r.name, r.sha1, r.stackName, r.results ? (+r.results.pxum).toFixed(3) : '', (r.corr || []).length, ...layers.flatMap(k => { const x = rowOf(r, k); return x ? [x.mean, x.sd, x.median, x.p10, x.p90] : ['', '', '', '', '']; }), r.slice.notes, r.tc ? tcSummary(r.tc) : r.cond || '', r.tc ? r.tc.type : '', r.sample || ''].map(q).join(',') + '\n'; }); return s; }
+  sl.forEach(r => { s += [r.slice.label, isNaN(r.xv) ? '' : r.xv, r.name, r.sha1, r.stackName, r.results ? (+r.results.pxum).toFixed(3) : '', (r.corr || []).length, ...layers.flatMap(k => { const x = rowOf(r, k); return x ? [x.mean, x.sd, x.median, x.p10, x.p90] : ['', '', '', '', '']; }), r.slice.notes, r.tc ? tcSummary(r.tc) : r.cond || '', r.tc ? r.tc.type : '', sid(r)].map(q).join(',') + '\n'; }); return s; }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function ensureOpen(r) { let im = st.imgs.find(x => x.sha1 === r.sha1); if (!im) { await libOpen(r.sha1); im = st.imgs.find(x => x.sha1 === r.sha1); } if (!im) return null;
   for (let t = 0; t < 300 && (im.busy || !im.res); t++) await sleep(200); return im.res ? im : null; }
@@ -1131,7 +1143,7 @@ async function generateReport() {
   const html = toHtml(CP.title, B), docx = await toDocx(CP.title, B), d = now, stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   let base = (CP.title.replace(/[^A-Za-z0-9_\- ]+/g, '').trim().replace(/ +/g, '_') || 'series') + '_' + stamp;
   const sl2 = S.map(s => Object.assign({}, s.r, { results: { pxum: s.im.res.pxumOrig, rows: resultRows(s.im).map(x => ({ layer: x.name.replace(/\s+/g, ' '), mean: x.st[0], sd: x.st[1], median: x.st[2], p10: x.st[3], p90: x.st[4], estimate: x.est })) } }));
-  const csv = cpCsv(sl2), cfg = JSON.stringify({ app: 'IMC layer studio', kind: 'compilation', settings: CP, slices: S.map(s => ({ sha1: s.r.sha1, name: s.r.name, slice: s.r.slice, condition: s.r.cond || '', test_condition: s.r.tc || null, sample: s.r.sample || '' })) }, null, 1);
+  const csv = cpCsv(sl2), cfg = JSON.stringify({ app: 'IMC layer studio', kind: 'compilation', settings: CP, slices: S.map(s => ({ sha1: s.r.sha1, name: s.r.name, slice: s.r.slice, condition: s.r.cond || '', test_condition: s.r.tc || null, sample: s.r.sample || '', sn: s.r.sn || '' })) }, null, 1);
   if (LIB.dir && await dirOk(true)) { try { const comp = await LIB.dir.getDirectoryHandle('compilations', { create: true }); let nb = base;
     for (let i = 2; i < 100; i++) { try { await comp.getDirectoryHandle(nb); nb = base + '_' + i; } catch (e) { break; } } base = nb; const dd = await comp.getDirectoryHandle(base, { create: true });
     await writeFile(dd, base + '.docx', docx); await writeFile(dd, base + '.html', html); await writeFile(dd, 'series.csv', csv); await writeFile(dd, 'compilation.json', cfg); setState('Done'); toast(`Report saved in ${LIB.dirName}/compilations/${base}`); return; } catch (e) { toast('Folder not written: ' + (e.message || e)); } }
@@ -1263,7 +1275,7 @@ async function importContrib(file) {
         if (C && C.length > 1) corr.push({ boundary: builtin ? (ord[j] ?? j) : j, xs: C.map(q => q[0]), ys: C.map(q => q[1]), guided: false, contour: true, imported: true });
         else if (xs.length > 1) corr.push({ boundary: builtin ? (ord[j] ?? j) : j, xs, ys, guided: false, imported: true }); } }
     const rec = { sha1, app: 'IMC layer studio', version: 2, appVersion: APP_VERSION, name, w, h, savedAt: new Date().toISOString(), rot: 0, barUm: 7.5, pxTyped: +meta.px_per_um > 0 ? +meta.px_per_um : 0, stackId, stackName: meta.stack || '', stackText,
-      params: null, corr, ann: [], measures: [], cond: meta.condition || '', tc: meta.test_condition || null, sample: meta.sample || '', reviewed: false, validatedAt: null, toCheck: true, contributor: who, slice: null, unetCorr: null, unetModel: null, results: null, thumb: t.toDataURL('image/jpeg', 0.7) };
+      params: null, corr, ann: [], measures: [], cond: meta.condition || '', tc: meta.test_condition || null, sample: meta.sample_name != null ? meta.sample_name : meta.sample || '', sn: meta.sn || '', reviewed: false, validatedAt: null, toCheck: true, contributor: who, slice: null, unetCorr: null, unetModel: null, results: null, thumb: t.toDataURL('image/jpeg', 0.7) };
     await imgPut(sha1, name, 'image/png', new File([blob], name, { type: 'image/png' })); await wkPut(rec); added++;
   }
   setState('Done'); toast(`${added} image${added === 1 ? '' : 's'} added as "to check"` + (known ? `, ${known} already in the library` : '')); renderLibrary();
@@ -1322,7 +1334,7 @@ for (let i = 0; i < 4; i++) { $('fc' + i).value = st.view.fc[i]; $('fc' + i).nex
 loadStacks(); renderStackSel(); renderAdv(); updateAll(); connectStore(); connectDownloads();
 // ------------------------------------------------------------------ close an image (0.6.0): asks Save and close / Close without saving / Cancel
 // "Without saving" puts back the saved work the image had when it was opened (the app saves as you go); an image opened for the first time then leaves no saved work.
-async function folderExists(im) { if (!LIB.dir || !(await dirOk(false))) return null; const tail = '_' + im.sha1.slice(0, 8); try { for await (const [n, h] of LIB.dir.entries()) if (h.kind === 'directory' && n.endsWith(tail)) return true; } catch (e) { return null; } return false; }
+async function folderExists(im) { if (!LIB.dir || !(await dirOk(false))) return null; try { return !!(await findEntry(im.sha1)); } catch (e) { return null; } }
 function closeSig(im) { const r = wkRecord(im); for (const k of ['savedAt', 'results', 'appVersion', 'unetCorr', 'unetModel', 'thumb', 'validatedAt']) delete r[k]; return JSON.stringify(r); }
 function closeInfo(im) { const pend = (st.pend || []).length + (st.draft && st.draft.pts && st.draft.pts.length > 1 && st.draft.kind !== 'measure' ? 1 : 0); return { pend, changed: closeSig(im) !== im.openSig }; }
 async function closeImage() { const im = cur(); if (!im) return; if (typeof annCommit === 'function') annCommit();
@@ -1339,7 +1351,7 @@ async function doClose(im, mode) { $('closeModal').classList.remove('on'); setSt
       await analyse(im); clearTimeout(WK.timers.get(im.sha1)); const rec = JSON.parse(JSON.stringify(im.openRec)); im.saved = rec; await wkPut(rec); await folderSave(im, rec, false); await trainingSync(im); }
     else { if (im.reviewed || im.wasReviewed) { im.reviewed = false; im.wasReviewed = true; await trainingSync(im); }
       await wkDel(im.sha1); if (!im.hadImg) await idbReq('img', 'readwrite', s2 => s2.delete(im.sha1));
-      if (im.hadFolder === false && LIB.dir && await dirOk(false)) { const tail = '_' + im.sha1.slice(0, 8); try { for await (const [n, h] of LIB.dir.entries()) if (h.kind === 'directory' && n.endsWith(tail)) { await LIB.dir.removeEntry(n, { recursive: true }); break; } } catch (e) { } } }
+      if (im.hadFolder === false && LIB.dir && await dirOk(false)) { try { const e = await findEntry(im.sha1); if (e) await e[2].removeEntry(e[0], { recursive: true }); } catch (e) { } } }
   } catch (e) { toast('Close: ' + (e.message || e)); }
   clearTimeout(WK.timers.get(im.sha1)); const i = st.imgs.indexOf(im); if (i >= 0) st.imgs.splice(i, 1); try { await call({ op: 'drop', key: im.key }); } catch (e) { }
   st.pend = []; st.draft = null; select(st.imgs.length ? Math.min(i, st.imgs.length - 1) : -1); updateSeries(); setState('Closed ' + im.name, false);
@@ -1348,5 +1360,98 @@ async function doClose(im, mode) { $('closeModal').classList.remove('on'); setSt
 $('closeImg').onclick = closeImage; $('clCancel').onclick = () => $('closeModal').classList.remove('on');
 $('clSave').onclick = () => { const im = cur(); if (im) doClose(im, 'save'); }; $('clDiscard').onclick = () => { const im = cur(); if (im) doClose(im, 'discard'); };
 $('closeModal').addEventListener('keydown', e => { if (e.key === 'Escape') $('closeModal').classList.remove('on'); });
+
+// Check for updates (0.6.1, on click only): asks the public GitHub repo for its releases; nothing about the user's work is sent.
+const vNum = v => String(v || '').replace(/^v/, '').replace(/-test\d+$/, '').split('.').map(n => parseInt(n, 10) || 0), vCmp = (a, b) => { const x = vNum(a), y = vNum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
+$('updBtn').onclick = async () => { const b = $('updBtn'); b.disabled = true; b.textContent = 'Checking…';
+  try { const r = await fetch('https://api.github.com/repos/El8art0/imc-layer-studio/releases?per_page=50', { headers: { Accept: 'application/vnd.github+json' } }); if (!r.ok) throw new Error('GitHub answered ' + r.status);
+    const L = (await r.json()).filter(x => !x.draft && !x.prerelease), apps = L.filter(x => /^v?\d+\.\d+\.\d+$/.test(x.tag_name)).sort((p, q) => vCmp(q.tag_name, p.tag_name)), models = L.filter(x => /^model-/.test(x.tag_name)).sort((p, q) => (q.published_at || '').localeCompare(p.published_at || ''));
+    const a = apps[0], m = models[0], cmp = a ? vCmp(a.tag_name, APP_VERSION) : 0, isTest = /-test\d+$/.test(APP_VERSION);
+    const appLine = !a ? 'No app release found.' : cmp > 0 ? `<b>New app version ${esc(a.tag_name)}</b> (${esc(fmtDate(a.published_at))}): <a href="${esc(a.html_url)}" target="_blank" rel="noopener">download</a>.` : cmp === 0 && isTest ? `You use a test build of ${esc(a.tag_name)}, which is now published: <a href="${esc(a.html_url)}" target="_blank" rel="noopener">download the release</a>.` : `The app is up to date (latest release ${esc(a.tag_name)}).`;
+    const modLine = m ? `Latest published model: <a href="${esc(m.html_url)}" target="_blank" rel="noopener">${esc(m.name || m.tag_name)}</a> (${esc(fmtDate(m.published_at))})${UN && UN.model && UN.model.name ? `; in use here: ${esc(UN.model.name)}` : ''}.` : 'No published model yet.';
+    $('updText').innerHTML = appLine + '<br><br>' + modLine; $('updModal').classList.add('on');
+  } catch (e) { toast('Could not reach GitHub: ' + (e.message || e)); }
+  b.disabled = false; b.textContent = 'Check for updates'; };
+$('updClose').onclick = () => $('updModal').classList.remove('on'); $('modelsLink').onclick = e => { e.preventDefault(); $('updBtn').click(); };
+// ------------------------------------------------------------------ full-page Library (0.6.1, Nicolas: hundreds of analyses → a better module in its own tab)
+const LP = Object.assign({ sort: 'saved', dir: -1, cols: null, group: '' }, LS.get('imc.lp', {})); LP.sel = new Set(); let lpRows = [];
+const lpKey = n => String(n || '').replace(/^\S*\d\S*\s+/, '').trim(); // "5+6  Cu-Sn IMC total" -> "Cu-Sn IMC total"
+const lpCond = r => r.tc && r.tc.type ? tcSummary(r.tc) : (r.cond || ''), lpType = r => r.tc && r.tc.type ? r.tc.type : '-';
+const lpVal = (r, L) => { const x = (r.results && r.results.rows || []).find(q => lpKey(q.layer) === L); return x ? +x.mean : NaN; };
+function lpSaveCfg() { LS.set('imc.lp', { sort: LP.sort, dir: LP.dir, cols: LP.cols, group: LP.group }); }
+// Compile has its own full screen (0.6.1, Nicolas): the same #tab-comp node moves into #compPage and back, ids unchanged.
+function setMode(m) { const lib = m === 'lib', comp = m === 'comp', tc = $('tab-comp'); $('app').classList.toggle('libmode', lib); $('app').classList.toggle('compmode', comp); $('libPage').hidden = !lib; $('compPage').hidden = !comp; $('modeSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
+  if (comp) { if (tc.parentNode !== $('compPage')) $('compPage').appendChild(tc); tc.classList.add('on'); renderCompile(); }
+  else if (tc.parentNode === $('compPage')) { document.querySelector('aside.side').appendChild(tc); tc.classList.toggle('on', !!document.querySelector('#tabs button.on[data-tab=comp]')); }
+  if (lib) lpLoad(); else if (!comp) { dispatchEvent(new Event('resize')); draw(); } }
+$('modeSeg').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); }; $('libFull').onclick = () => setMode('lib');
+async function lpLoad() { $('lpInfo').textContent = 'Reading…'; libCache = await libItems(); $('libN').textContent = libCache.length ? `(${libCache.length})` : '';
+  const stacks = [...new Set(libCache.map(r => r.stackName || ''))].filter(Boolean).sort(), sv = $('lpStack').value; $('lpStack').innerHTML = '<option value="">All</option>' + stacks.map(n => `<option>${esc(n)}</option>`).join(''); $('lpStack').value = stacks.includes(sv) ? sv : '';
+  const freq = new Map(); libCache.forEach(r => (r.results && r.results.rows || []).forEach(x => { const k = lpKey(x.layer); freq.set(k, (freq.get(k) || 0) + 1); }));
+  const all = [...freq.keys()].sort((a, b) => freq.get(b) - freq.get(a)); if (!LP.cols) LP.cols = all.filter(k => !/total/i.test(k)).slice(0, 4);
+  $('lpColList').innerHTML = all.length ? all.map(k => `<label><input type="checkbox" value="${esc(k)}" ${LP.cols.includes(k) ? 'checked' : ''}> ${esc(k)} <span class="hint">(${freq.get(k)})</span></label>`).join('') : '<span class="hint">No results yet</span>';
+  $('lpGroup').value = LP.group || ''; lpRender(); }
+function lpFilter() { const q = $('lpQ').value.trim().toLowerCase(), stk = $('lpStack').value, cd = $('lpCond').value, sa = $('lpStat').value;
+  return libCache.filter(r => { if (stk && r.stackName !== stk) return false; if (cd && lpType(r) !== cd) return false;
+    if (sa === 'val' && !r.reviewed) return false; if (sa === 'notval' && r.reviewed) return false; if (sa === 'check' && !r.toCheck) return false; if (sa === 'open' && !st.imgs.some(im => im.sha1 === r.sha1)) return false;
+    return !q || [r.name, sid(r), lpCond(r), r.stackName, r.cond, r.contributor && r.contributor.name].join(' ').toLowerCase().includes(q); }); }
+function lpSortVal(r, k) { if (k === 'name') return (r.name || '').toLowerCase(); if (k === 'sample') return sid(r).toLowerCase().replace(/\d+/g, d => d.padStart(6, '0')); if (k === 'cond') return lpCond(r).toLowerCase(); if (k === 'stack') return (r.stackName || '').toLowerCase();
+  if (k === 'saved') return r.savedAt || ''; if (k === 'status') return (r.reviewed ? 2 : 0) + (r.toCheck ? 1 : 0); if (k.startsWith('L:')) { const v = lpVal(r, k.slice(2)); return Number.isFinite(v) ? v : -Infinity; } return ''; }
+function lpGroupKey(r) { const g = LP.group; if (g === 'sample') return r.sample || '(no sample)'; if (g === 'piece') return sid(r) || '(no sample)'; if (g === 'cond') return lpCond(r) || '(condition not set)'; if (g === 'stack') return r.stackName || '(no stack)'; if (g === 'month') return (r.savedAt || '').slice(0, 7) || '(no date)'; return ''; }
+function lpRender() {
+  const cols = LP.cols || [], rows = lpFilter(), k = LP.sort, d = LP.dir; rows.sort((a, b) => { const x = lpSortVal(a, k), y = lpSortVal(b, k); return (x < y ? -1 : x > y ? 1 : 0) * d; }); lpRows = rows;
+  const th = (key, label, num) => `<th data-k="${key}" class="${num ? 'num ' : ''}${k === key ? 'on' : ''}">${label}${k === key ? (d > 0 ? ' ▲' : ' ▼') : ''}</th>`;
+  $('lpT').tHead.innerHTML = `<tr><th><input type="checkbox" id="lpAll"></th><th></th>${th('name', 'Image')}${th('sample', 'Sample')}${th('cond', 'Condition')}${th('stack', 'Stack')}${th('saved', 'Saved')}${th('status', 'Status')}${cols.map(c => th('L:' + c, esc(c) + ' µm', true)).join('')}</tr>`;
+  const row = r => { const open = st.imgs.some(im => im.sha1 === r.sha1); return `<tr class="lr ${LP.sel.has(r.sha1) ? 'sel' : ''}" data-s="${esc(r.sha1)}"><td><input type="checkbox" ${LP.sel.has(r.sha1) ? 'checked' : ''}></td><td>${r.thumb ? `<img loading="lazy" src="${esc(r.thumb)}" alt="">` : ''}</td>` +
+    `<td class="nm" title="${esc(r.name)}${r._folder ? ' · ' + esc(r._folder) : ''}">${esc(r.name)}</td><td>${esc(sid(r))}</td><td>${esc(lpCond(r))}</td><td>${esc(short(r.stackName || ''))}</td><td style="white-space:nowrap">${esc(fmtDate(r.savedAt))}</td>` +
+    `<td>${open ? '<span class="tag">open</span>' : ''}${r.reviewed ? '<span class="tag" style="background:#2c7a3a">validated</span>' : ''}${r.toCheck ? '<span class="tag" style="background:#b07800">to check</span>' : ''}${r._browser ? '' : '<span class="hint">folder only</span>'}</td>` +
+    cols.map(c => { const v = lpVal(r, c); return `<td class="num">${Number.isFinite(v) ? v.toFixed(2) : ''}</td>`; }).join('') + '</tr>'; };
+  let html = ''; if (LP.group) { const G = new Map(); rows.forEach(r => { const g = lpGroupKey(r); if (!G.has(g)) G.set(g, []); G.get(g).push(r); });
+    for (const [g, L] of [...G.entries()].sort((a, b) => a[0].localeCompare(b[0]))) { const mean = c => { const v = L.map(r => lpVal(r, c)).filter(Number.isFinite); return v.length ? (v.reduce((p, q) => p + q, 0) / v.length).toFixed(2) + (v.length > 1 ? ` <span class="hint">±${Math.sqrt(v.reduce((p, q) => p + (q - v.reduce((a, b) => a + b, 0) / v.length) ** 2, 0) / (v.length - 1)).toFixed(2)}</span>` : '') : ''; };
+      html += `<tr class="grp"><td></td><td colspan="6">${esc(g)} <span class="hint">· ${L.length} image${L.length > 1 ? 's' : ''}</span></td><td class="hint">mean</td>${cols.map(c => `<td class="num">${mean(c)}</td>`).join('')}</tr>` + L.map(row).join(''); } }
+  else html = rows.map(row).join('');
+  $('lpT').tBodies[0].innerHTML = html || `<tr><td colspan="${8 + cols.length}" class="hint" style="padding:16px">${libCache.length ? 'No image matches these filters.' : 'No processed image yet. Open a micrograph: its work is saved here automatically.'}</td></tr>`;
+  const ns = [...LP.sel].filter(s => libCache.some(r => r.sha1 === s)).length; $('lpInfo').textContent = `${rows.length} of ${libCache.length} analyses shown${ns ? ` · ${ns} selected` : ''}${LIB.dir ? ` · main folder: ${LIB.dirName}` : ' · kept in this browser (no main folder)'}. Click a row to select, double-click to open; click a column title to sort.`;
+  $('lpOpen').disabled = $('lpExp').disabled = $('lpDel').disabled = !ns; const all = $('lpAll'); if (all) all.checked = rows.length > 0 && rows.every(r => LP.sel.has(r.sha1)); }
+$('lpT').addEventListener('click', e => { const h = e.target.closest('th[data-k]'); if (h) { const key = h.dataset.k; if (LP.sort === key) LP.dir = -LP.dir; else { LP.sort = key; LP.dir = key === 'saved' || key.startsWith('L:') ? -1 : 1; } lpSaveCfg(); lpRender(); return; }
+  if (e.target.id === 'lpAll') { const on = e.target.checked; lpRows.forEach(r => on ? LP.sel.add(r.sha1) : LP.sel.delete(r.sha1)); lpRender(); return; }
+  const tr = e.target.closest('tr.lr'); if (!tr) return; const s = tr.dataset.s; LP.sel.has(s) ? LP.sel.delete(s) : LP.sel.add(s); lpRender(); });
+$('lpT').addEventListener('dblclick', async e => { const tr = e.target.closest('tr.lr'); if (!tr) return; setMode('an'); await libOpen(tr.dataset.s); });
+['lpQ', 'lpStack', 'lpCond', 'lpStat'].forEach(id => $(id).addEventListener(id === 'lpQ' ? 'input' : 'change', lpRender));
+$('lpGroup').onchange = () => { LP.group = $('lpGroup').value; lpSaveCfg(); lpRender(); };
+$('lpColList').onchange = () => { LP.cols = [...$('lpColList').querySelectorAll('input:checked')].map(i => i.value); lpSaveCfg(); lpRender(); };
+$('lpRef').onclick = lpLoad;
+// Delete (0.6.1, Nicolas): removes the analyses from this browser; in the main folder their folders go to deleted/ (move them back to restore).
+// training/ is not touched: a validated image stays in the training data until it is unvalidated.
+async function copyDir(src, dst) { for await (const [n, h] of src.entries()) { if (h.kind === 'directory') await copyDir(h, await dst.getDirectoryHandle(n, { create: true })); else { const fh = await dst.getFileHandle(n, { create: true }), w = await fh.createWritable(); await w.write(await h.getFile()); await w.close(); } } }
+$('lpDel').onclick = async () => { const L = libCache.filter(r => LP.sel.has(r.sha1)); if (!L.length) return; const fo = LIB.dir && await dirOk(true), nf = L.filter(r => r._folder).length;
+  if (!confirm(`Delete ${L.length} analys${L.length > 1 ? 'es' : 'is'} from the Library?\n\n` + `• The saved work and stored image are removed from this browser.\n` + (nf ? (fo ? `• ${nf} folder${nf > 1 ? 's are' : ' is'} moved to "deleted" in the main folder: move ${nf > 1 ? 'them' : 'it'} back to restore.\n` : `• ${nf} folder${nf > 1 ? 's' : ''} in the main folder ${nf > 1 ? 'are' : 'is'} not reachable now and stay${nf > 1 ? '' : 's'} as ${nf > 1 ? 'they are' : 'it is'}.\n`) : '') + (L.some(r => r.reviewed) ? '• Validated images stay in training/ until you unvalidate them.\n' : '') + `\nOpen images among them are closed without saving.`)) return;
+  let nOk = 0, nBin = 0, nGone = 0; setState('Deleting…', true);
+  for (const r of L) { try {
+    const im = st.imgs.find(x => x.sha1 === r.sha1); if (im) { clearTimeout(WK.timers.get(im.sha1)); const i = st.imgs.indexOf(im); st.imgs.splice(i, 1); try { await call({ op: 'drop', key: im.key }); } catch (e) { } }
+    clearTimeout(WK.timers.get(r.sha1)); await wkDel(r.sha1); await idbReq('img', 'readwrite', s2 => s2.delete(r.sha1));
+    if (fo) { const e = await findEntry(r.sha1); if (e) { const bin = await LIB.dir.getDirectoryHandle('deleted', { create: true }); let moved = false;
+      if (typeof e[1].move === 'function') { try { let nm = e[0]; try { await bin.getDirectoryHandle(nm); nm += '_' + Date.now().toString(36); } catch (x) { } await e[1].move(bin, nm); moved = true; } catch (x) { } }
+      if (!moved) { let nm = e[0]; try { await bin.getDirectoryHandle(nm); nm += '_' + Date.now().toString(36); } catch (x) { } await copyDir(e[1], await bin.getDirectoryHandle(nm, { create: true })); await e[2].removeEntry(e[0], { recursive: true }); } nBin++; } }
+    const l = (await metaGet('folderPending')) || []; if (l.includes(r.sha1)) await metaPut('folderPending', l.filter(x => x !== r.sha1));
+    LP.sel.delete(r.sha1); nOk++; } catch (e) { toast(r.name + ': ' + (e.message || e)); } }
+  select(st.imgs.length ? Math.min(st.cur, st.imgs.length - 1) : -1); renderThumbs(); updateSeries();
+  setState(`${nOk} deleted${nBin ? `, ${nBin} folder${nBin > 1 ? 's' : ''} moved to deleted/` : ''}`, false); await lpLoad(); renderLibrary(); };
+$('lpOpen').onclick = async () => { const L = [...LP.sel].filter(s => libCache.some(r => r.sha1 === s)); if (L.length > 12 && !confirm(`Open ${L.length} images? Each one is detected again, which takes a while.`)) return; setMode('an'); for (const s of L) await libOpen(s); };
+$('lpExp').onclick = () => { const items = libCache.filter(r => LP.sel.has(r.sha1)).map(r => { const c = Object.assign({}, r); delete c._folder; delete c._browser; return c; }); if (!items.length) return; const d = new Date();
+  saveFile(`IMC_saved_work_${items.length}_images_${d.toISOString().slice(0, 10)}.imcwork`, new Blob([JSON.stringify({ app: 'IMC layer studio', kind: 'saved work', version: 1, exported: d.toISOString(), items }, null, 1)], { type: 'application/json' })); };
+$('lpCsv').onclick = () => { const cols = LP.cols || [], q = v => { const t = String(v == null ? '' : v); return /[",\n;]/.test(t) ? '"' + t.replace(/"/g, '""') + '"' : t; };
+  let s = ['image', 'sample', 'sn', 'condition', 'stack', 'saved', 'validated', 'to_check', 'sha1', ...cols.map(c => c.replace(/[^A-Za-z0-9]+/g, '_') + '_um')].join(',') + '\n';
+  lpRows.forEach(r => { s += [r.name, r.sample || '', r.sn || '', lpCond(r), r.stackName || '', r.savedAt || '', r.reviewed ? 1 : 0, r.toCheck ? 1 : 0, r.sha1, ...cols.map(c => { const v = lpVal(r, c); return Number.isFinite(v) ? v.toFixed(3) : ''; })].map(q).join(',') + '\n'; });
+  saveFile(`IMC_library_${new Date().toISOString().slice(0, 10)}.csv`, new Blob([s], { type: 'text/csv' })); };
+libItems().then(L => { $('libN').textContent = L.length ? `(${L.length})` : ''; });
+
+// Side panel width (0.6.1, Nicolas: "no need so much space for image"): wider by default on large screens, and a drag handle on its left edge (remembered).
+(() => { const g = $('sideGrip'), R = document.documentElement, apply = w => { if (w) R.style.setProperty('--sideW', w + 'px'); else R.style.removeProperty('--sideW'); dispatchEvent(new Event('resize')); };
+  const w0 = LS.get('imc.sideW', 0); if (w0) apply(Math.min(w0, innerWidth - 480)); let d = false;
+  g.addEventListener('pointerdown', e => { d = true; g.classList.add('on'); g.setPointerCapture(e.pointerId); e.preventDefault(); });
+  g.addEventListener('pointermove', e => { if (!d) return; const w = Math.round(Math.max(320, Math.min(innerWidth - 480, innerWidth - e.clientX))); R.style.setProperty('--sideW', w + 'px'); });
+  g.addEventListener('pointerup', () => { if (!d) return; d = false; g.classList.remove('on'); const w = parseInt(getComputedStyle(R).getPropertyValue('--sideW')) || 0; LS.set('imc.sideW', w); apply(w); });
+  g.addEventListener('dblclick', () => { LS.set('imc.sideW', 0); apply(0); }); })();
 }
 tcUi(); // no condition fields before an image is open

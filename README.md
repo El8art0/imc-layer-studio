@@ -28,7 +28,7 @@ Open a micrograph, and it finds the lines between the layers. Correct them where
 - **Your own layer stacks.** Describe the layers you expect and how to find each line, then share the stack as a file.
 - **Bring your own U-Net.** Load a model you trained, and it traces the lines on your PC, without internet.
 - **Pick up where you left off.** Open the same image again and your corrections, annotations and settings come back.
-- **One folder per image.** The library lists every image you have processed and can keep each one in its own folder.
+- **One folder per image.** The library lists every image you have processed, sorts and groups them, and can keep each one in its own folder.
 - **From one image to a report.** Compile a series, such as reflows or ageing times, into a Word report with statistics, trend and fits.
 
 ## Get started
@@ -45,7 +45,7 @@ The [user guide](https://github.com/El8art0/imc-layer-studio/wiki) explains each
 |---|---|
 | ![Phase map](docs/images/phases.jpg) **Phases**: each layer in its own colour | ![False colour](docs/images/false_colour.jpg) **False colour**: small grey differences made visible |
 | ![Correcting a line](docs/images/fix_lines.jpg) **Fix lines**: draw over a line and snap it to the edge, or pull it into shape, undercuts included | ![Results](docs/images/results.jpg) **Results**: profile, spread and series table |
-| ![Library](docs/images/library.jpg) **Library**: every processed image, ready to reopen | ![Example stacks](docs/images/stack_examples.jpg) **Example stacks**: start from a common joint |
+| ![Library](docs/images/library.jpg) **Library**: every processed image in one table, to sort, group and reopen | ![Example stacks](docs/images/stack_examples.jpg) **Example stacks**: start from a common joint |
 | ![Compile](docs/images/compile.jpg) **Compile**: choose the images of a series and see the trend | ![Report](docs/images/report.jpg) **Report**: a Word file with figures, tables and room for your text |
 | ![U-Net detection](docs/images/unet.jpg) **U-Net**: detection with your own model, corrected like the others | ![Validated images](docs/images/training.jpg) **Training data**: validated images, ready to train a model |
 | ![Annotations](docs/images/annotate.jpg) **Annotate**: text, arrows, shapes and scale bar on a separate layer | ![Layer stack editor](docs/images/stack_editor.jpg) **Layer stacks**: your layers and detection methods |
