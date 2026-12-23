@@ -92,4 +92,7 @@ A trained U-Net can be released on its own, without a new version of the app. It
    **None** instead of **Latest**. `.github/workflows/model.yml` adds the files, deletes the branch, and makes sure that
    the latest release is still the app.
 
+A model may name its `domain` (`soldering` if missing) and its `task`: `layers` (the default, errors in µm) or `regions`, such as
+the strands of a crimp (errors in %, no `.imcstack` file).
+
 A published model is never replaced: a better one gets the next number.
