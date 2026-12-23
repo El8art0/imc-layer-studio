@@ -246,8 +246,13 @@ function drawLines(o, im, z, ox, oy, lw, screen) {
       for (let i = x; i <= Math.min(W - 1, x2); i += step) { const X = (i + 0.5) * f * z + ox, Y = (yb[i] + 0.5) * f * z + oy; i === x ? o.moveTo(X, Y) : o.lineTo(X, Y); }
       o.stroke(); x = x2; } }
   o.setLineDash([]);
-  if ($('showOutImg') && $('showOutImg').checked && st.outRows) { const um = r.pxumOrig || 1; st.outRows.forEach((row, ri) => { if (!row.nOut || !r.xUm) return; o.fillStyle = row.col || '#e53935'; o.globalAlpha = 0.85; const Y = oy + 4 + ri * 7;
-      for (let i = 0; i < row.isOut.length; i++) if (row.isOut[i]) { const xw = r.xUm[i] * um, dx = (r.xUm[1] - r.xUm[0] || 1 / r.PX) * um; o.fillRect(xw * z + ox, Y, Math.max(1, dx * z), 5); } o.globalAlpha = 1; }); }
+  if ($('showOutImg') && $('showOutImg').checked && st.outRows && r.xUm && r.xUm.length > 1) { // outliers: the layer itself is shaded in red at those positions
+    const step = Math.max(1, Math.round((r.xUm[1] - r.xUm[0]) * r.PX)); o.save(); o.fillStyle = '#ff1744'; o.globalAlpha = 0.45;
+    st.outRows.forEach(row => { if (!row.nOut || !row.bnd) return; const [t, bt] = row.bnd, A = r.b[t], B = r.b[bt]; if (!A || !B) return;
+      for (let i = 0; i < row.isOut.length; i++) { if (!row.isOut[i]) continue; let e = i; while (e + 1 < row.isOut.length && row.isOut[e + 1]) e++; // one shape per stretch, so the layer stays visible under an even shade
+        const x0 = Math.min(W - 1, i * step), x1 = Math.max(x0 + 1 / (f * z), Math.min(W, (e + 1) * step)), X = x => x * f * z + ox, at = (L, x) => L[Math.min(W - 1, Math.floor(x))] * f * z + oy; o.beginPath(); o.moveTo(X(x0), at(A, x0));
+        for (let x = x0 + step; x < x1; x += step) o.lineTo(X(x), at(A, x)); o.lineTo(X(x1), at(A, x1)); o.lineTo(X(x1), at(B, x1)); for (let x = x1 - step; x > x0; x -= step) o.lineTo(X(x), at(B, x)); o.lineTo(X(x0), at(B, x0)); o.closePath(); o.fill(); i = e; } });
+    o.restore(); }
   if (st.view.nums) { const x = Math.floor(W * 0.93), fs = screen ? 14 : Math.max(24, Math.round(im.work.width / 70)); o.font = `700 ${fs}px Archivo, sans-serif`; o.fillStyle = '#ffeb3b'; o.strokeStyle = 'rgba(0,0,0,.6)'; o.lineWidth = 3;
     const ys = layerMids(r, x); ys.forEach(([y, lab], i) => { const X = (x + 0.5) * f * z + ox + (i % 2) * fs, Y = y * f * z + oy + fs / 3; o.strokeText(lab, X, Y); o.fillText(lab, X, Y); }); }
 }
@@ -362,11 +367,11 @@ function resultRows(im) {
   if (r.kind === 'builtin') { const pc = { 0: 1, 1: 2, 2: 3, 5: 6, 6: 8, 3: r.aged ? -1 : 6 }; const order = r.aged ? [0, 1, 2, 5, 6, 3, 4] : [0, 1, 2, 3, 4];
     const nm = ['2  Ni', '3  Ni-side IMC', '4  Sn-rich alloy', r.aged ? '5+6  Cu-Sn IMC total' : '5  Cu-Sn IMC', 'Total Al2O3 – Cu', '5  Cu6Sn5', '6  Cu3Sn'];
     const wk = weakOf(r, 3), step = r.xUm.length > 1 ? Math.max(1, Math.round((r.xUm[1] - r.xUm[0]) * r.PX)) : 1;
-    return order.map(L => { const o = { name: nm[L], col: pc[L] >= 0 && pc[L] != null ? hex6(IMC.PHASE_COL[pc[L]]) : null, st: S(r.thick[L]), v: r.thick[L], key: ['Ni', 'Ni_side_IMC', 'Sn_alloy', 'CuSn_IMC_total', 'total', 'Cu6Sn5', 'Cu3Sn'][L], est: false };
+    return order.map(L => { const o = { bnd: [[0, 1], [1, 2], [2, 3], r.aged ? null : [3, 4], null, [3, 5], [5, 4]][L], name: nm[L], col: pc[L] >= 0 && pc[L] != null ? hex6(IMC.PHASE_COL[pc[L]]) : null, st: S(r.thick[L]), v: r.thick[L], key: ['Ni', 'Ni_side_IMC', 'Sn_alloy', 'CuSn_IMC_total', 'total', 'Cu6Sn5', 'Cu3Sn'][L], est: false };
       if (wk && (L === 2 || L === 3 || L === 5)) { const v = r.thick[L], keep = [], m = v.length; let nw = 0; for (let i = 0; i < m; i++) { if (wk[Math.min(r.W - 1, i * step)]) nw++; else if (Number.isFinite(v[i])) keep.push(v[i]); } o.weakPct = 100 * nw / m; o.stStrong = keep.length ? S(keep) : null; } return o; }); }
   const s = im.stackSnap, nL = s.layers.length, out = [];
   const est = i => [i - 1, i].some(k => k >= 0 && k < r.b.length && r.placeholder[k].some(v => v));
-  for (let i = 1; i < nL - 1; i++) { const wm = weakRow(r, i), o = { name: (i + 1) + '  ' + s.layers[i].name, col: s.layers[i].colour, st: S(r.thick[i]), v: r.thick[i], key: s.layers[i].name.replace(/[^A-Za-z0-9]+/g, '_'), est: est(i) };
+  for (let i = 1; i < nL - 1; i++) { const wm = weakRow(r, i), o = { bnd: [i - 1, i], name: (i + 1) + '  ' + s.layers[i].name, col: s.layers[i].colour, st: S(r.thick[i]), v: r.thick[i], key: s.layers[i].name.replace(/[^A-Za-z0-9]+/g, '_'), est: est(i) };
     if (wm) { const keep = Array.from(r.thick[i]).filter((t, x) => !wm[x] && Number.isFinite(t)), nw = wm.reduce((p, q) => p + q, 0); o.weakPct = 100 * nw / r.W; o.stStrong = keep.length ? S(keep) : null; } out.push(o); }
   if (nL > 3) { const t = new Float64Array(r.W); for (let x = 0; x < r.W; x++) { let sm = 0; for (let i = 1; i < nL - 1; i++) sm += r.thick[i][x]; t[x] = sm; } out.push({ name: 'Total ' + s.layers[1].name + ' – ' + s.layers[nL - 2].name, col: null, st: S(t), v: t, key: 'total', est: false }); }
   return out;

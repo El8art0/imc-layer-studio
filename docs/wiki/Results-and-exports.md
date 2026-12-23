@@ -21,7 +21,7 @@ The warning covers lines found by a grey range in a layer stack, and the Cu6Sn5 
 
 ## Outliers
 
-In the **Box plot** window, **Exclude outliers** removes them from the results table, which then also shows the mean of all the values. **Show them on the image** marks where they are. The choice is saved with the image. The CSV files, the Series table and the Compile report always use all the values.
+In the **Box plot** window, **Exclude outliers** removes them from the results table, which then also shows the mean of all the values. **Show them on the image** shades them in red, on the layer itself. The choice is saved with the image. The CSV files, the Series table and the Compile report always use all the values.
 
 > A tall scallop can be an outlier and still be real. Look at the image before you exclude it, and say so when you report the value.
 

@@ -14,6 +14,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 - **Close** button for an image: Save and close, Close without saving, or Cancel. Without saving, the image goes back to the work it had
   when you opened it.
 - **Box plot** in a window you can move and resize, with one µm scale if you want, and **Exclude outliers** (beyond 1.5 × IQR).
+  **Show them on the image** shades them in red on the layer.
   All the values stay in the files.
 - Weak edges: where a line has no clear edge to follow, the results show the share of the width concerned and the value on clear edges
   only. **Show weak edges** in 2 View marks these stretches with a soft band. This is a warning: the detection and the values do not change.
