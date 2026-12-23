@@ -75,7 +75,7 @@ async function download(p, button, dir) { // since 0.6.0, exports go to exports/
   const path = join(dir, d.suggestedFilename()); await d.saveAs(path); return path;
 }
 async function addStack(p, file) { await tab(p, 'setup'); await p.setInputFiles('#stackIn', file); await p.waitForSelector('#edSave', { state: 'visible' }); await p.click('#edSave'); await p.waitForTimeout(300); }
-const readMain = async p => { for (let i = 0; ; i++) try { return await readMainOnce(p); } catch (e) { if (i === 4 || !/NotReadable/.test(e.message)) throw e; await p.waitForTimeout(500); } }; // the app may be writing a file
+const readMain = async p => { for (let i = 0; ; i++) try { return await readMainOnce(p); } catch (e) { if (i === 4 || !/NotReadable|NotFound/.test(e.message)) throw e; await p.waitForTimeout(500); } }; // the app may be writing a file
 const readMainOnce = p => p.evaluate(async () => {
   const out = {}, walk = async (d, n) => { for await (const [k, h] of d.entries()) if (h.kind === 'directory') await walk(h, n + k + '/'); else { const b = new Uint8Array(await (await h.getFile()).arrayBuffer()); let s = ''; for (let i = 0; i < b.length; i += 8192) s += String.fromCharCode(...b.subarray(i, i + 8192)); out[n + k] = btoa(s); } };
   await walk(await (await navigator.storage.getDirectory()).getDirectoryHandle('main'), ''); return out;

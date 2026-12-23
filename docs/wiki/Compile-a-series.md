@@ -12,9 +12,15 @@
 4. For each image, check or type a label such as "R10", its value such as 10, and its context: sample, condition, remarks. If you set a [test condition](Set-up), they are already filled in.
 5. Choose the **Layer for the trend**. The chart shows the trend as you type.
 6. If you like, write your summary, discussion and conclusion. You can also write them later in Word.
-7. Click **Build the report**.
+7. Click **Preview the report** to check the data, then **Build the report**.
 
 To try it, open the six `reflow_…` samples with the **Reflow series** stack.
+
+## Preview
+
+![Report preview](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/preview.jpg)
+
+**Preview the report** shows the pages as they will look in Word, with the images, tables and charts. It leaves out the parts you write yourself, and saves nothing. Page breaks can differ in Word.
 
 ## What the report contains
 

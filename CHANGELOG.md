@@ -8,6 +8,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ### Added
 - **Analyse | Library | Compile** switch at the top. The library and the series report each have a full screen.
+- **Preview the report** in Compile: the data of the report as Word-like pages, before you build it. Nothing is saved.
 - Library as a table: sort, search, filter by stack, condition or status, group by sample, condition, stack or month with the mean of
   each group, choose the layers shown, and save the table as CSV.
 - **Delete selected** in the library. In the main folder, the image folders move to `deleted/`, so you can bring them back.

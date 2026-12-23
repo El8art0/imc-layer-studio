@@ -1101,8 +1101,8 @@ async function toDocx(title, blocks) {
   z.file('word/document.xml', `<?xml version="1.0" encoding="UTF-8" standalone="yes"?><w:document xmlns:w="http://schemas.openxmlformats.org/wordprocessingml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships" xmlns:wp="http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing"><w:body>${body}<w:sectPr><w:pgSz w:w="11906" w:h="16838"/><w:pgMar w:top="1134" w:right="1134" w:bottom="1134" w:left="1134" w:header="567" w:footer="567" w:gutter="0"/></w:sectPr></w:body></w:document>`);
   return z.generateAsync({ type: 'blob', mimeType: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' });
 }
-async function generateReport() {
-  const sl = cpSlices(); if (!sl.length) { toast('Tick at least one image'); return; } const k = CP.layer; setState('Building the report…', true);
+async function generateReport(preview) {
+  const sl = cpSlices(); if (!sl.length) { if (preview) cpPrevShow('<p style="font:15px sans-serif;padding:30px">Tick at least one image to see the preview.</p>'); else toast('Tick at least one image'); return; } const k = CP.layer; setState('Building the report…', true);
   const S = []; for (const r of sl) { setState(`Preparing ${r.name}…`, true); const im = await ensureOpen(r); if (!im) { toast(r.name + ': image not available, skipped'); continue; }
     const rows = resultRows(im), d = {}, v = {}; rows.forEach(x => { const q = layerKey(x.name); d[q] = distOf(x.v); d[q].est = x.est; v[q] = x.v; });
     const ann = annotatedCanvas(im); S.push({ r, im, xv: r.xv, lab: r.slice.label || r.name.replace(/\.[^.]+$/, ''), d, v, xUm: im.res.kind === 'builtin' ? im.res.xUm : Array.from({ length: im.res.W }, (_, i) => i / im.res.PX), raw: rawThumb(im), band: cropBand(im, ann), fc: await falseCrop(im) }); }
@@ -1139,6 +1139,8 @@ async function generateReport() {
   B.push({ h1: '5. Discussion' }); B.push(CP.discussion ? { p: CP.discussion, you: true } : { p: 'To be written by the author (growth kinetics, morphology, barrier layer, uncertainty, comparison with literature).', you: true, empty: true });
   B.push({ h1: '6. Conclusion' }); B.push(CP.conclusion ? { p: CP.conclusion, you: true } : { p: 'To be written by the author.', you: true, empty: true });
   B.push({ h1: 'Annex – Data files' }); B.push({ p: 'series.csv: compiled values per slice. compilation.json: the slices and their context. Each slice is identified by the SHA-1 of its image file: reopen the image in IMC layer studio to see all its lines, corrections and annotations.' });
+  if (preview) { const keep = []; for (let i = 0; i < B.length; i++) { const b = B[i]; if (b.you) continue; if (b.h1) { let j = i + 1, any = false; for (; j < B.length && !B[j].h1; j++) if (!B[j].you) any = true; if (!any) { i = j - 1; continue; } } keep.push(b); }
+    setState('Done'); cpPrevShow(toHtml(CP.title, keep)); return; }
   setState('Writing the report…', true);
   const html = toHtml(CP.title, B), docx = await toDocx(CP.title, B), d = now, stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   let base = (CP.title.replace(/[^A-Za-z0-9_\- ]+/g, '').trim().replace(/ +/g, '_') || 'series') + '_' + stamp;
@@ -1154,7 +1156,17 @@ for (const k of ['title', 'xName', 'xUnit', 'summary', 'discussion', 'conclusion
 $('cp_xName').addEventListener('change', () => renderCompile());
 $('cp_layer').onchange = e => { CP.layer = e.target.value; saveCP(); cpChart(); };
 $('cpAllOpen').onclick = async () => { for (const im of st.imgs) if (im.sha1) await cpSetSlice(im.sha1, { on: true }); renderCompile(); };
-$('cpGen').onclick = generateReport;
+$('cpGen').onclick = () => generateReport();
+// Report preview (0.6.1, Nicolas: "make a preview of the report like the docx, without conclusion, only data"). Writes nothing; same blocks as the Word file minus your own text.
+const CPV = { stale: true, busy: false };
+function cpPrevShow(html) { const f = $('cpPrevFrame'), y = f.contentWindow ? f.contentWindow.scrollY || 0 : 0;
+  const css = '<style>html{background:#5b5e63}body{background:#fff;width:210mm;max-width:none;box-sizing:border-box;min-height:297mm;margin:18px auto!important;padding:20mm 18mm!important;box-shadow:0 2px 14px rgba(0,0,0,.45);background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(297mm - 1px),#c9ccd1 calc(297mm - 1px),#c9ccd1 297mm)}img{max-width:100%}</style>';
+  f.onload = () => { try { f.contentWindow.scrollTo(0, y); } catch (e) { } }; f.srcdoc = html.replace('</head>', css + '</head>'); CPV.stale = false; cpPrevUi(); }
+function cpPrevUi() { $('cpPrevState').textContent = CPV.busy ? 'Updating…' : CPV.stale ? 'Out of date: click Update preview.' : 'Up to date.'; $('cpPrevState').classList.toggle('warn', CPV.stale && !CPV.busy); }
+async function cpPrevUpdate() { if (CPV.busy) return; CPV.busy = true; cpPrevUi(); try { await generateReport(true); } finally { CPV.busy = false; cpPrevUi(); } }
+function cpPrevStale() { if (!$('cpPrev').hidden) { CPV.stale = true; cpPrevUi(); } }
+$('cpPrevBtn').onclick = () => { $('cpPrev').hidden = false; cpPrevUpdate(); }; $('cpPrevUpd').onclick = cpPrevUpdate; $('cpPrevClose').onclick = () => { $('cpPrev').hidden = true; };
+$('tab-comp').addEventListener('input', cpPrevStale); $('tab-comp').addEventListener('change', cpPrevStale);
 $('cpCsv').onclick = () => { const sl = cpSlices(); if (!sl.length) { toast('Tick at least one image'); return; } saveFile('series.csv', new Blob([cpCsv(sl)], { type: 'text/csv' })); };
 
 // ------------------------------------------------------------------ U-Net detection (model trained outside the app with the training kit, run here on the CPU)
