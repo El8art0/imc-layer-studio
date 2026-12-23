@@ -141,6 +141,14 @@ function normaliseLevels(img) {
     a[c] = (REF_SN[c] - REF_CER[c]) / Math.max(1, sn - cm); b[c] = REF_CER[c] - cm * a[c]; }
   for (let i = 0; i < w * h; i++) { const v = px[i]; let o = 0; for (let c = 0; c < 3; c++) { const sh = 16 - 8 * c; const t = ((v >> sh) & 255) * a[c] + b[c]; o |= jround(Math.max(0, Math.min(255, t))) << sh; } px[i] = o; }
 }
+function labA(px) {   // CIE a* (D65), same conversion as labB
+  const n = px.length, o = new Float32Array(n), lin = new Float64Array(256);
+  for (let i = 0; i < 256; i++) { const v = i / 255; lin[i] = 100 * (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); }
+  const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  for (let i = 0; i < n; i++) { const c = px[i], r = lin[(c >> 16) & 255], g = lin[(c >> 8) & 255], b = lin[c & 255];
+    const X = 0.4124 * r + 0.3576 * g + 0.1805 * b, Y = 0.2126 * r + 0.7152 * g + 0.0722 * b; o[i] = 500 * (f(X / 95.047) - f(Y / 100)); }
+  return o;
+}
 function labB(px) {   // CIE b* (D65), as ImageJ ColorSpaceConverter.RGBToLab
   const n = px.length, o = new Float32Array(n), lin = new Float64Array(256);
   for (let i = 0; i < 256; i++) { const v = i / 255; lin[i] = 100 * (v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4)); }
@@ -193,7 +201,7 @@ function analyse(src, p, corr) {
   if (!(pxum > 0)) throw new Error('Scale bar not found: type the px/µm value.');
   if (p.removeGreen) inpaintGreen(cp);
   const f = Math.max(1, jround(pxum / p.targetPx)); if (f > 1) cp = downsample(cp, f);
-  const bstar = labB(cp.px);
+  const bstar = labB(cp.px), EO = p.edge || {}, astar = EO.colour ? labA(cp.px) : null;
   if (p.normalise) normaliseLevels(cp);
   r.f = f; r.PX = pxum / f; const W = cp.w, H = cp.h; r.W = W; r.H = H; const PX = r.PX; r.work = cp;
   const n = W * H, gray = new Float32Array(n), RB = new Float32Array(n);
@@ -239,7 +247,8 @@ function analyse(src, p, corr) {
     yt = dpBand(W, H, lo, hi, 1, Math.max(p.sm, p.sm6), (x, y) => { if (y < 3 || y > H - 3) return 1e6;
       const dg = F12[(y - 2) * W + x] - F12[(y + 2) * W + x]; const e = Math.min(Math.max(dg, -p.dk * dg), p.cap); return -e + p.hp6 * (y3F[x] - y) / PX; });
     yt = medFilt(yt, 3);
-  } else y3 = Int32Array.from(yc);
+    if (EO.colour || EO.dark || EO.fc) yt = edgeOptions(EO, yt, lo, hi, F12, flat, astar, W, H, PX, p, y3F);
+  } else { y3 = Int32Array.from(yc); if (EO.colour || EO.dark || EO.fc) { const lo0 = new Int32Array(W), hi0 = new Int32Array(W); for (let x = 0; x < W; x++) { lo0[x] = yc[x] - hiC; hi0[x] = yc[x] - loC; } yt = edgeOptions(EO, yt, lo0, hi0, F12, flat, astar, W, H, PX, p, yc, p.hp); } }
   const ba = [], ga = [];
   for (let x = 0; x < W; x += 3) for (let y = ya[x] + 4; y < Math.min(H, ya[x] + trunc(4 * PX)); y++) if (FL[y * W + x] > 140) { ba.push(BS[y * W + x]); ga.push(FL[y * W + x]); }
   if (isNaN(p.tNiB)) { const t0 = otsu(ba); let su = 0, sl = 0, nu = 0, nl = 0; for (const v of ba) { if (v >= t0) { su += v; nu++; } else { sl += v; nl++; } }
@@ -282,6 +291,48 @@ function analyse(src, p, corr) {
   r.weak = []; r.weak[3] = lineWeak(r.FL, r.b[3], W, H, PX, r.tVoid, corr, 3, f);
   computeThickness(r, p);
   return r;
+}
+
+// 0.6.2 experiment, options off by default (Nicolas: "use the image + false colour to improve the edge search").
+// colour: adds the a* (red-green) step to the grey step, sign and scale learned from the first line.
+// dark: pores (darkest grey class) give no edge reward; on weak stretches the line follows a smooth curve through the clear stretches instead of the shape of the line below.
+function edgeOptions(EO, y0, lo, hi, F12, flat, astar, W, H, PX, p, y3F, hpw) { if (hpw == null) hpw = p.hp6;
+  let A12 = null, sa = 0, ca = 1;
+  if (EO.colour && astar) { A12 = blur(astar, W, H, 1.2); const d = [], all = [];
+    for (let x = 0; x < W; x += 2) { const y = y0[x]; if (y < 4 || y > H - 5) continue; const v = A12[(y - 2) * W + x] - A12[(y + 2) * W + x]; d.push(v); for (let yy = lo[x]; yy < hi[x]; yy += 2) if (yy > 2 && yy < H - 3) all.push(Math.abs(A12[(yy - 2) * W + x] - A12[(yy + 2) * W + x])); }
+    sa = median(d) < 0 ? -1 : 1; ca = Math.max(0.3, Float64Array.from(all).sort()[trunc(0.9 * (all.length - 1))] || 1); }
+  let tv = -1; if (EO.dark) { const v = []; for (let x = 0; x < W; x += 3) for (let y = Math.max(0, y0[x] - trunc(6 * PX)); y < y0[x] - 2; y += 2) v.push(F12[y * W + x]); tv = otsu3(v)[0]; }
+  const hD = Math.max(1, jround(0.3 * PX));
+  const darkNear = (x, y) => { for (let d = -hD; d <= hD; d++) { const yy = y + d; if (yy >= 0 && yy < H && F12[yy * W + x] < tv) return true; } return false; };
+  const edgeE = (x, y) => { const dg = F12[(y - 2) * W + x] - F12[(y + 2) * W + x]; let e = Math.min(Math.max(dg, -p.dk * dg), p.cap);
+    if (EO.dark && darkNear(x, y)) e = 0;
+    if (A12) { const da = sa * (A12[(y - 2) * W + x] - A12[(y + 2) * W + x]) / ca; e += (EO.colourW || 0.6) * p.cap * Math.max(-0.3, Math.min(1, da)); }
+    return e; };
+  let yt = dpBand(W, H, lo, hi, 1, Math.max(p.sm, p.sm6), (x, y) => { if (y < 3 || y > H - 3) return 1e6; return -edgeE(x, y) + hpw * (y3F[x] - y) / PX; });
+  yt = medFilt(yt, 3);
+  if (EO.dark) { const wk = lineWeak(F12, yt, W, H, PX, tv, null, 3, 1), xs = [], ys = [];
+    for (let x = 0; x < W; x++) if (!wk[x]) { xs.push(x); ys.push(yt[x]); }
+    if (xs.length > W * 0.15) { const sm = new Float64Array(W); let j = 0;
+      for (let x = 0; x < W; x++) { while (j < xs.length - 2 && xs[j + 1] < x) j++; const a = xs[j], b = xs[Math.min(j + 1, xs.length - 1)]; sm[x] = x <= a ? ys[j] : x >= b ? ys[Math.min(j + 1, xs.length - 1)] : ys[j] + (ys[j + 1] - ys[j]) * (x - a) / (b - a); }
+      const ss = boxMean(Int32Array.from(sm, Math.round), 2 * jround(3 * PX) + 1), wP = EO.weakPull || 3;
+      yt = dpBand(W, H, lo, hi, 1, Math.max(p.sm, p.sm6), (x, y) => { if (y < 3 || y > H - 3) return 1e6; return -edgeE(x, y) + (wk[x] ? wP * p.cap * Math.abs(y - ss[x]) / PX : hpw * (y3F[x] - y) / PX); });
+      yt = medFilt(yt, 3); } }
+  if (EO.fc) yt = fcPass(yt, lo, hi, F12, W, H, PX, p, y3F, hpw);
+  return yt;
+}
+// Second pass with the false-colour windows (0.6.2, Nicolas: "use a second pass to improve with false colour"): the grey window of the layer
+// below the line (between it and the next line) and of the layer above are learned from the first line, as the false-colour view does; each pixel
+// is then classed by the nearer window, pores (far below both) are left out, and the line is placed where the classes change, over ±1 µm.
+function fcPass(y0, lo, hi, F12, W, H, PX, p, yB, hpw) {
+  const m = Math.max(1, jround(0.15 * PX)), d2 = jround(2 * PX), A = [], B = [];
+  for (let x = 0; x < W; x += 2) { for (let y = y0[x] + m; y < Math.min(H, yB[x] - m); y++) A.push(F12[y * W + x]); for (let y = Math.max(0, y0[x] - d2); y < y0[x] - m; y++) B.push(F12[y * W + x]); }
+  if (A.length < 50 || B.length < 50) return y0;
+  const ma = median(A), sa = mad(A), Bb = B.filter(v => v > ma), mb = median(Bb.length > 20 ? Bb : B), sb = mad(Bb.length > 20 ? Bb : B), t = (ma * sb + mb * sa) / Math.max(1e-6, sa + sb), pore = Math.min(ma, mb) - 3 * Math.max(sa, 4);
+  const up = mb > ma, win = jround(1.0 * PX), cls = y => { const g = F12[y]; return g < pore ? 0 : ((g > t) === up ? 1 : -1); }; // +1 = upper layer, -1 = lower layer, 0 = pore
+  const yt = dpBand(W, H, lo, hi, 1, Math.max(p.sm, p.sm6), (x, y) => { if (y < 3 || y > H - 3) return 1e6; let wrong = 0;
+    for (let d = 1; d <= win; d++) { const ya = y - d, yb = y + d - 1; if (ya >= 0 && cls(ya * W + x) === -1) wrong++; if (yb < H && cls(yb * W + x) === 1) wrong++; }
+    return wrong / PX + 0.2 * hpw * (yB[x] - y) / PX; });
+  return medFilt(yt, 3);
 }
 // Weak stretches of a line found by grey steps (built-in detector): little grey difference across the line, or the wrong sign, or a dark spot (pore, below the void threshold) on it.
 // raw = (step across the line / median step) × (1 − dark share within ±0.5 µm); weak where its ±0.5 µm average is below 0.35. Hand-corrected columns are never weak.
@@ -445,6 +496,7 @@ function analyseStack(src, cfg, pxum, removeGreen, corr) {
   const W = cp.w, H = cp.h, n = W * H; let G = new Float32Array(n), RB = new Float32Array(n), Y = new Float32Array(n);
   for (let i = 0; i < n; i++) { const c = cp.px[i], r = (c >> 16) & 255, g = (c >> 8) & 255, b = c & 255; G[i] = (r + g + b) / 3; RB[i] = r - b; Y[i] = (r + g) / 2 - b; }
   const rad = Math.max(1, jround(pxum / 15)); G = boxF(G, W, H, rad); RB = boxF(RB, W, H, rad + 1); Y = boxF(Y, W, H, rad + 1);
+  const EO = cfg.edge || {}, AS = EO.colour ? boxF(labA(cp.px), W, H, rad + 1) : null;
   const nl = cfg.lines.length, R = { W, H, PX: pxum, cfg, grey: G, b: new Array(nl), placeholder: Array.from({ length: nl }, () => new Uint8Array(W)), lineAuto: [], lineTh: new Array(nl).fill(NaN) };
   const a = anchorOf(cfg); let tCu = NaN;
   if (cfg.lines.some(l => l.cue === 'COPPER' || l.cue === 'COPPER_ABOVE')) { const v = []; for (let y = 0; y < H; y += 4) for (let x = 0; x < W; x += 4) v.push(RB[y * W + x]); tCu = otsu(v); }
@@ -470,6 +522,7 @@ function analyseStack(src, cfg, pxum, removeGreen, corr) {
       t = dpStack(cost, T, W, ln, pxum, ref);
     }
     const y = new Int32Array(W); for (let x = 0; x < W; x++) y[x] = clampI(ref[x] + offs[t[x]], 0, H); R.b[k] = y;
+    if (ln.cue === 'GREY_RANGE' && k !== a && (EO.colour || EO.dark)) t = stackEdgeOptions(EO, R, k, cost, t, ref, offs, G, AS, W, H, pxum, ln);
     if (ln.cue === 'GREY_RANGE' && k !== a) { const cf = edgeConf(R, k, ln.cue, cost, t, ref, offs, G, W, H, pxum); R.conf = R.conf || []; R.weak = R.weak || []; R.conf[k] = cf.conf; R.weak[k] = cf.weak;
       if (corr) for (const c of corr) if (c.boundary === k && c.xs && c.xs.length > 1) { const x0 = Math.max(0, Math.floor(Math.min(...c.xs))), x1 = Math.min(W - 1, Math.ceil(Math.max(...c.xs))); for (let x = x0; x <= x1; x++) cf.weak[x] = 0; } }
 
@@ -477,6 +530,25 @@ function analyseStack(src, cfg, pxum, removeGreen, corr) {
   const nL = cfg.layers.length; R.thick = []; R.xUm = new Float64Array(W); for (let x = 0; x < W; x++) R.xUm[x] = x / pxum;
   for (let i = 0; i < nL; i++) { const t = new Float64Array(W); for (let x = 0; x < W; x++) t[x] = (i === 0 || i === nL - 1) ? NaN : (R.b[i][x] - R.b[i - 1][x]) / pxum; R.thick.push(t); }
   return R;
+}
+
+// 0.6.2 experiment for stack lines found by GREY_RANGE (options off by default). colour: a* step added to the cost, sign and scale learned
+// from the first line. dark: on weak columns the line is pulled to a smooth curve through the clear columns (image space), so it no longer copies the line it hangs from.
+function stackEdgeOptions(EO, R, k, cost, t, ref, offs, G, AS, W, H, px, ln) {
+  const T = offs.length, c2 = Float64Array.from(cost), yOf = (x, tt) => clampI(ref[x] + offs[tt], 0, H - 1);
+  if (EO.colour && AS) { const h = Math.max(1, jround(0.15 * px)), d = [], all = [];
+    for (let x = 0; x < W; x += 2) { const y = yOf(x, t[x]); d.push(AS[clampI(y + h, 0, H - 1) * W + x] - AS[clampI(y - h, 0, H - 1) * W + x]); for (let u = 0; u < T; u += 2) { const yy = yOf(x, u); all.push(Math.abs(AS[clampI(yy + h, 0, H - 1) * W + x] - AS[clampI(yy - h, 0, H - 1) * W + x])); } }
+    const sg = median(d) < 0 ? -1 : 1, sc = Math.max(0.3, Float64Array.from(all).sort()[trunc(0.9 * (all.length - 1))] || 1), wc = EO.colourW || 0.6;
+    for (let u = 0; u < T; u++) for (let x = 0; x < W; x++) { const i = u * W + x; if (c2[i] >= BIG / 2) continue; const yy = yOf(x, u); const da = sg * (AS[clampI(yy + h, 0, H - 1) * W + x] - AS[clampI(yy - h, 0, H - 1) * W + x]) / sc; c2[i] -= wc * Math.max(-0.3, Math.min(1, da)); } }
+  let tt = dpStack(c2, T, W, ln, px, ref);
+  if (EO.dark) { const y = new Int32Array(W); for (let x = 0; x < W; x++) y[x] = yOf(x, tt[x]); R.b[k] = y;
+    const cf = edgeConf(R, k, ln.cue, c2, tt, ref, offs, G, W, H, px), xs = [], ys = []; for (let x = 0; x < W; x++) if (!cf.weak[x]) { xs.push(x); ys.push(y[x]); }
+    if (xs.length > W * 0.15) { const sm = new Float64Array(W); let j = 0;
+      for (let x = 0; x < W; x++) { while (j < xs.length - 2 && xs[j + 1] < x) j++; const a = xs[j], b = xs[Math.min(j + 1, xs.length - 1)]; sm[x] = x <= a ? ys[j] : x >= b ? ys[Math.min(j + 1, xs.length - 1)] : ys[j] + (ys[j + 1] - ys[j]) * (x - a) / (b - a); }
+      const ss = boxMean(Int32Array.from(sm, Math.round), 2 * jround(3 * px) + 1), wP = EO.weakPull || 1.5;
+      for (let u = 0; u < T; u++) for (let x = 0; x < W; x++) if (cf.weak[x]) { const i = u * W + x; if (c2[i] < BIG / 2) c2[i] += wP * Math.abs(yOf(x, u) - ss[x]) / px; }
+      tt = dpStack(c2, T, W, ln, px, ref); } }
+  const y = new Int32Array(W); for (let x = 0; x < W; x++) y[x] = yOf(x, tt[x]); R.b[k] = y; return tt;
 }
 function fillCost(cost, cue, ref, offs, down, G, RB, Y, W, H, px, tCu, R, k) {
   const T = offs.length;
@@ -689,7 +761,7 @@ function unetLines(P, nc, H, W, u, maxUm) {
       let tot = 0; for (let y = a; y < b; y++) tot += 2 * cum[y * W + x] - 1; let c = 0, best = -Infinity, by = a;
       for (let y = a; y <= b; y++) { const v = c - (tot - c); if (v > best) { best = v; by = y; } cost[Math.min(H - 1, y) * W + x] = -v; if (y < b) c += 2 * cum[y * W + x] - 1; } y0[x] = by; }
     let mx = 1e-6; for (let i = 0; i < cost.length; i++) mx = Math.max(mx, Math.abs(cost[i])); for (let i = 0; i < cost.length; i++) cost[i] *= 50 / mx;
-    const lo2 = new Float64Array(W), hi2 = new Float64Array(W); for (let x = 0; x < W; x++) { lo2[x] = Math.max(lo[x], y0[x] - 3 * u); hi2[x] = Math.min(hi[x] + 1, y0[x] + 3 * u); }
+    const lo2 = new Float64Array(W), hi2 = new Float64Array(W); for (let x = 0; x < W; x++) { lo2[x] = Math.max(lo[x], y0[x] - 30); hi2[x] = Math.min(hi[x] + 1, y0[x] + 30); }
     const y = unetDp(cost, H, W, lo2, hi2, 8, 2); lines.push(y); lo = Float64Array.from(y);
   }
   return lines;
@@ -783,7 +855,53 @@ function contourLabels(r, isStack, w, h) { // label map at work resolution when 
     const par = new Uint8Array(polys.length); let c = 0, e = 0; for (let Y = 0; Y < h; Y++) { while (e < ev.length && Y + (isStack ? 0 : 0.5) >= ev[e][0] - (isStack ? 0.5 : 0)) { const j = ev[e][1]; par[j] ^= 1; c += par[j] ? 1 : -1; e++; } o[Y * w + X] = Math.max(0, c); } }
   return o;
 }
-const api = { BOUNDARY_NAMES, LAYER_NAMES, PHASE_COL, PHASE_NAMES, CUES, GR, defaultParams, analyse, analyseStack, scaleBar, rotateCrop, inpaintGreen, stats, median, otsu,
+
+// ------------------------------------------------------------------ image toolbox shared by the domain modules (domains/<id>/detect.js use IMC.tools)
+// Terminal (barrel) and strands are told apart by colour (2-means on CIE a*, b* of the metal); the terminal is the class on the outer rim of the part.
+// Cavity = what the terminal encloses (strands touching the wall are opened away first); voids = non-metal inside the cavity; strands = watershed of the metal inside.
+function edt2(mask, W, H, target) { // squared distance to the nearest pixel where mask === target (Felzenszwalb & Huttenlocher)
+  const INF = 1e20, d = new Float64Array(W * H), f = new Float64Array(Math.max(W, H)), z = new Float64Array(Math.max(W, H) + 1), v = new Int32Array(Math.max(W, H)), out = new Float64Array(Math.max(W, H));
+  for (let i = 0; i < W * H; i++) d[i] = (mask[i] ? 1 : 0) === target ? 0 : INF;
+  const pass = (n, get, set) => { for (let q = 0; q < n; q++) f[q] = get(q); let k = 0; v[0] = 0; z[0] = -INF; z[1] = INF;
+    for (let q = 1; q < n; q++) { let s; while (true) { s = ((f[q] + q * q) - (f[v[k]] + v[k] * v[k])) / (2 * q - 2 * v[k]); if (s <= z[k]) { k--; if (k < 0) { k = 0; break; } } else break; } k++; v[k] = q; z[k] = s; z[k + 1] = INF; }
+    k = 0; for (let q = 0; q < n; q++) { while (z[k + 1] < q) k++; out[q] = (q - v[k]) * (q - v[k]) + f[v[k]]; } for (let q = 0; q < n; q++) set(q, out[q]); };
+  for (let x = 0; x < W; x++) pass(H, y => d[y * W + x], (y, val) => { d[y * W + x] = val; });
+  for (let y = 0; y < H; y++) pass(W, x => d[y * W + x], (x, val) => { d[y * W + x] = val; });
+  return d;
+}
+function mErode(m, W, H, r) { const d = edt2(m, W, H, 0), o = new Uint8Array(W * H), r2 = r * r; for (let i = 0; i < o.length; i++) o[i] = m[i] && d[i] > r2 ? 1 : 0; return o; }
+function mDilate(m, W, H, r) { const d = edt2(m, W, H, 1), o = new Uint8Array(W * H), r2 = r * r; for (let i = 0; i < o.length; i++) o[i] = m[i] || d[i] <= r2 ? 1 : 0; return o; }
+const mOpen = (m, W, H, r) => mDilate(mErode(m, W, H, r), W, H, r), mClose = (m, W, H, r) => mErode(mDilate(m, W, H, r), W, H, r);
+function ccLabel(m, W, H) { const lab = new Int32Array(W * H), st = new Int32Array(W * H), sizes = [0]; let n = 0;
+  for (let i = 0; i < W * H; i++) if (m[i] && !lab[i]) { n++; let sp = 0, c = 0; st[sp++] = i; lab[i] = n;
+    while (sp) { const p = st[--sp]; c++; const x = p % W, y = (p - x) / W;
+      if (x > 0 && m[p - 1] && !lab[p - 1]) { lab[p - 1] = n; st[sp++] = p - 1; } if (x < W - 1 && m[p + 1] && !lab[p + 1]) { lab[p + 1] = n; st[sp++] = p + 1; }
+      if (y > 0 && m[p - W] && !lab[p - W]) { lab[p - W] = n; st[sp++] = p - W; } if (y < H - 1 && m[p + W] && !lab[p + W]) { lab[p + W] = n; st[sp++] = p + W; } } sizes.push(c); }
+  return { lab, n, sizes }; }
+function largestCC(m, W, H) { const { lab, n, sizes } = ccLabel(m, W, H), o = new Uint8Array(W * H); if (!n) return o; let b = 1; for (let k = 2; k <= n; k++) if (sizes[k] > sizes[b]) b = k; for (let i = 0; i < o.length; i++) o[i] = lab[i] === b ? 1 : 0; return o; }
+function fillHoles(m, W, H) { const out = new Uint8Array(W * H).fill(1), st = new Int32Array(W * H); let sp = 0; const push = p => { if (!m[p] && out[p]) { out[p] = 0; st[sp++] = p; } };
+  for (let x = 0; x < W; x++) { push(x); push((H - 1) * W + x); } for (let y = 0; y < H; y++) { push(y * W); push(y * W + W - 1); }
+  while (sp) { const p = st[--sp], x = p % W, y = (p - x) / W; if (x > 0) push(p - 1); if (x < W - 1) push(p + 1); if (y > 0) push(p - W); if (y < H - 1) push(p + W); } return out; }
+function pctOf(arr, mask, q) { const v = []; for (let i = 0; i < arr.length; i++) if (!mask || mask[i]) v.push(arr[i]); if (!v.length) return 0; const s = Float64Array.from(v).sort(); return s[Math.min(s.length - 1, Math.max(0, Math.floor(q * (s.length - 1))))]; }
+function otsuR(vals, lo, hi) { const nb = 256, h = new Float64Array(nb); let n = 0; for (const v of vals) { const b = Math.max(0, Math.min(nb - 1, Math.floor((v - lo) / (hi - lo) * nb))); h[b]++; n++; }
+  let sum = 0; for (let i = 0; i < nb; i++) sum += i * h[i]; let wB = 0, sB = 0, best = 0, bt = 0; for (let i = 0; i < nb; i++) { wB += h[i]; if (!wB) continue; const wF = n - wB; if (!wF) break; sB += i * h[i]; const mB = sB / wB, mF = (sum - sB) / wF, v = wB * wF * (mB - mF) ** 2; if (v > best) { best = v; bt = i; } }
+  return lo + (bt + 1) / nb * (hi - lo); }
+function labImage(px) { const n = px.length, L = new Float32Array(n), A = new Float32Array(n), B = new Float32Array(n), lin = new Float64Array(256);
+  for (let i = 0; i < 256; i++) { const v = i / 255; lin[i] = v <= 0.04045 ? v / 12.92 : Math.pow((v + 0.055) / 1.055, 2.4); } const f = t => t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116;
+  for (let i = 0; i < n; i++) { const c = px[i], r = lin[(c >> 16) & 255], g = lin[(c >> 8) & 255], b = lin[c & 255];
+    const fx = f((0.4124 * r + 0.3576 * g + 0.1805 * b) / 0.95047), fy = f(0.2126 * r + 0.7152 * g + 0.0722 * b), fz = f((0.0193 * r + 0.1192 * g + 0.9505 * b) / 1.08883);
+    L[i] = 116 * fy - 16; A[i] = 500 * (fx - fy); B[i] = 200 * (fy - fz); } return { L, A, B }; }
+
+function scaleBarAnyCorner(img, um) { // green bar in the top-left corner (usual) or top-right corner (crimp images)
+  const v = scaleBar(img, um); if (v > 0) return v; const w = img.w, hTop = Math.ceil(0.2 * img.h), o = new Int32Array(w * img.h);
+  for (let y = 0; y < hTop; y++) for (let x = 0; x < w; x++) o[y * w + x] = img.px[y * w + (w - 1 - x)];
+  return scaleBar({ w, h: img.h, px: o }, um); }
+
+// ------------------------------------------------------------------ domain registry (MicroStrata 0.6.2): one module per domain, see domains/README.md
+const domains = {}, domainOrder = [];
+function registerDomain(def) { if (!def || !def.id) throw new Error('registerDomain: id missing'); if (!domains[def.id]) domainOrder.push(def.id); domains[def.id] = Object.assign(domains[def.id] || {}, def); return domains[def.id]; }
+const tools = { edt2, mErode, mDilate, mOpen, mClose, ccLabel, largestCC, fillHoles, pctOf, otsuR, labImage, downsample, blur, scaleBar, scaleBarAnyCorner, greyWindow, turbo };
+const api = { domains, domainOrder, registerDomain, tools, scaleBarAnyCorner, BOUNDARY_NAMES, LAYER_NAMES, PHASE_COL, PHASE_NAMES, CUES, GR, defaultParams, analyse, analyseStack, scaleBar, rotateCrop, inpaintGreen, stats, median, otsu,
   phaseMap, falseColour, traceColour, traceWindow, labelMap, phaseMapStack, greyWindow, windowAround, turbo, blur,
   stackSample3, stackReflow, stackSample3Generic, stackBlank, syncLines, lineName, anchorOf, stackProblems, stackSummary, stackToText, parseStack, parseOnnx, unetRun, unetTile, unetLines, applyContours, contourLabels, polyCross, autoContour, unetContours };
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.IMC = api;

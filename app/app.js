@@ -1,4 +1,4 @@
-/* IMC layer studio – user interface. Detection runs in worker.js (core.js); images never leave the browser. */
+/* MicroStrata (was IMC layer studio) – user interface. Detection runs in worker.js (core.js); images never leave the browser. */
 {
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
@@ -22,7 +22,7 @@ const workerReady = startWorker();
 async function call(msg, tr) { await workerReady; return new Promise((res, rej) => { const id = ++reqId; pending.set(id, { res, rej }); worker.postMessage(Object.assign({ id }, msg), tr || []); }); }
 
 // ------------------------------------------------------------------ state
-const META_V = n => (document.querySelector(`meta[name="${n}"]`) || {}).content || '', APP_VERSION = META_V('imc-version') || 'dev', APP_DATE = META_V('imc-release-date');
+const META_V = n => (document.querySelector(`meta[name="${n}"]`) || {}).content || '', APP_VERSION = META_V('imc-version') || 'dev', APP_DATE = META_V('imc-release-date'), APP_NAME = META_V('app-name') || 'MicroStrata'; // the name shown to people: change it only in index.html <meta name="app-name">. Saved files keep app: 'IMC layer studio' so older versions still read them.
 const LS = { get(k, d) { try { const v = localStorage.getItem(k); return v == null ? d : JSON.parse(v); } catch (e) { return d; } }, set(k, v) { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) { } } };
 const st = {
   imgs: [], cur: -1, stacks: [], stackId: LS.get('imc.stackId', 'builtin-sample3'),
@@ -42,7 +42,7 @@ const saveParams = () => LS.set('imc.params', st.params);
 function loadStacks() {
   const local = LS.get('imc.stacks', {});
   st.stacks = [IMC.stackSample3()];
-  const ref = IMC.stackReflow(); st.stacks.push(local[ref.id] ? fromText(local[ref.id], ref.id) : ref); st.stacks[1].ready = true;
+  const ref = IMC.stackReflow(); st.stacks.push(local[ref.id] ? fromText(local[ref.id], ref.id) : ref); st.stacks[1].ready = true; for (const d of IMC.domainOrder) for (const x of IMC.domains[d].stacks || []) st.stacks.push(Object.assign({ domain: d }, x)); // stacks of the domain modules: read-only, never stored
   for (const id of Object.keys(local)) if (id !== ref.id) { const s = fromText(local[id], id); if (s) st.stacks.push(s); }
   if (!st.stacks.some(s => s.id === st.stackId)) st.stackId = 'builtin-sample3';
 }
@@ -77,6 +77,10 @@ function stackChanged(run) {
   st.pick = 0; renderLineLists(); renderPresets(); if (typeof trainStateUi === 'function' && $('valStack')) trainStateUi(); if (typeof unetUi === 'function' && $('detMethod')) unetUi();
   if (run) { const im = cur(); if (im) { im.corr = []; im.unetCorr = null; if (UN.method === 'unet' && unetOk(s)) im.wantUnet = true; analyse(im); } if (typeof unetUi === 'function' && $('detMethod')) unetUi(); }
 }
+// Edge-search options (0.6.2 test, off by default): colour = a* step next to the grey; dark = no reward on pores + weak stretches bridged smoothly.
+st.edge = Object.assign({ colour: false, dark: false, fc: false }, LS.get('imc.edge', {}));
+function edgeUi() { $('edgeCol').checked = !!st.edge.colour; $('edgeDark').checked = !!st.edge.dark; $('edgeFc').checked = !!st.edge.fc; document.querySelectorAll('#edgeSeg button').forEach(b => b.classList.toggle('on', !!st.edge[b.dataset.e])); }
+function edgeSet(e) { st.edge = { colour: !!e.colour, dark: !!e.dark, fc: !!e.fc }; LS.set('imc.edge', st.edge); edgeUi(); schedule(); }
 function lineNames() { if (!isCustom()) { const r = cur() && cur().res; return IMC.BOUNDARY_NAMES.map((n, k) => ({ k, n, c: BCOL[k], hide: k === 5 && r && r.kind === 'builtin' && !r.aged })); }
   const s = stack(); return s.lines.map((l, k) => ({ k, n: IMC.lineName(s, k), c: LINE_PAL[k % LINE_PAL.length], hand: l.cue === 'MANUAL' })); }
 function renderLineLists() {
@@ -149,7 +153,30 @@ async function edSave() {
 }
 
 // ------------------------------------------------------------------ images
-async function openFiles(files) {
+// ------------------------------------------------------------------ domain (0.6.2, Nicolas): asked when files are opened; adapts the right panel
+// the list comes from the domain modules (domains/<id>/detect.js + ui.js, registered in IMC.domains)
+const DOMAINS = Object.fromEntries(IMC.domainOrder.map(d => [d, IMC.domains[d].name])), DETECT = d => !!(IMC.domains[d] && IMC.domains[d].detect);
+const DOM_NOTE = Object.fromEntries(IMC.domainOrder.map(d => [d, IMC.domains[d].note || ''])), DUI = d => (IMC.domains[d] && IMC.domains[d].ui) || {};
+{ const css = IMC.domainOrder.map(d => (DUI(d).hide || []).map(q => `body.dom-${d} ${q}`).join(',')).filter(Boolean).map(x => x + '{display:none!important}').join('\n'); const el = document.createElement('style'); el.textContent = css; document.head.appendChild(el); }
+const recDomain = r => (r && r.domain && DOMAINS[r.domain]) ? r.domain : r && /^Crimp/.test(r.stackName || '') ? 'crimp' : 'soldering'; // older work has no domain: soldering
+$('domBtns').innerHTML = Object.entries(DOMAINS).map(([k, v]) => `<button data-d="${k}"><b>${v.toUpperCase()}</b><span>${DOM_NOTE[k] || 'No automatic detection yet: view, annotate'}</span></button>`).join('');
+$('domSel').innerHTML = Object.entries(DOMAINS).map(([k, v]) => `<option value="${k}">${v}${DETECT(k) ? '' : ' (no detection yet)'}</option>`).join('');
+$('domSel').onchange = e => { const im = cur(); if (!im) return; im.domain = e.target.value; LS.set('imc.domain', im.domain);
+  if (DETECT(im.domain)) { im.err = ''; const id = domainStack(im.domain, st.stackId); if (id !== st.stackId) { st.stackId = id; $('stackSel').value = id; } im.stackChosen = true; domainUi(); stackChanged(true); analyse(im); }
+  else { im.res = null; im.err = `${DOMAINS[im.domain]}: no automatic detection yet. You can view, zoom and annotate this image; say what to measure and it will be added.`; domainUi(); st.viewKey = ''; refreshView(); updateAll(); wkSave(im); } renderThumbs(); };
+function askDomain(n) { return new Promise(res => { const m = $('domModal'), last = LS.get('imc.domain', 'soldering');
+  $('domText').textContent = `${n} image${n > 1 ? 's' : ''} to open. Choose the domain: the right panel is adapted to it. Images already processed keep their own domain.`;
+  m.querySelectorAll('#domBtns button').forEach(b => { b.classList.toggle('last', b.dataset.d === last); b.onclick = () => { m.classList.remove('on'); LS.set('imc.domain', b.dataset.d); res(b.dataset.d); }; });
+  $('domCancel').onclick = () => { m.classList.remove('on'); res(null); }; m.classList.add('on'); setTimeout(() => { const b = m.querySelector('#domBtns button.last'); if (b) b.focus(); }, 30); }); }
+const stackDom = id => { const s = st.stacks.find(x => x.id === id); return (s && s.domain) || 'soldering'; }, isCrimpStack = id => stackDom(id) !== 'soldering';
+function domainStack(d, id) { // a stack that fits the domain: a module's own profile, or for soldering the image's / last solder stack
+  if (d !== 'soldering') return stackDom(id) === d ? id : (st.stacks.find(s => s.domain === d) || {}).id || id;
+  if (stackDom(id) !== 'soldering' || !st.stacks.some(s => s.id === id)) { const l = LS.get('imc.stackSolder', 'builtin-sample3'); return st.stacks.some(s => s.id === l && stackDom(l) === 'soldering') ? l : 'builtin-sample3'; } return id; }
+function domainUi() { const im = cur(), d = im ? im.domain || 'soldering' : null; $('domSel').value = d || LS.get('imc.domain', 'soldering'); $('domSel').disabled = !im; $('stackSec').hidden = !!d && !DETECT(d); $('domNote').textContent = d ? (DOM_NOTE[d] || 'No automatic detection for this domain yet.') : ''; if (im && !im.busy) setState(im.err || (im.res ? 'Done' : ''), false, !!im.err && DETECT(d)); for (const k of IMC.domainOrder) document.body.classList.toggle('dom-' + k, d === k); document.body.classList.toggle('dom-none', !!d && !DETECT(d));
+  const sel = $('stackSel'); if (sel) for (const o of sel.options) o.hidden = !!d && stackDom(o.value) !== d; }
+async function openFiles(files, noAsk) {
+  const nImg = [...files].filter(f => f.type.startsWith('image/') && !/\.(imcwork|json)$/i.test(f.name)).length; let dom = null;
+  if (nImg && !noAsk) { dom = await askDomain(nImg); if (!dom) return; }
   for (const f of files) {
     if (!f.type.startsWith('image/') && !/\.(imcwork|json)$/i.test(f.name)) continue;
     if (/\.(imcwork|json)$/i.test(f.name)) { wkImport(f); continue; }
@@ -163,17 +190,18 @@ async function openFiles(files) {
     { const t = document.createElement('canvas'), k = 160 / Math.max(c.width, c.height); t.width = Math.round(c.width * k); t.height = Math.round(c.height * k); t.getContext('2d').drawImage(c, 0, 0, t.width, t.height); im.thumb = t.toDataURL('image/jpeg', 0.7); }
     im.hadImg = !!(await imgGet(im.sha1)); if (!im.hadImg) imgPut(im.sha1, f.name, f.type, f);
     let prev = await wkGet(im.sha1); { const fr = await folderRec(im.sha1); if (fr && (!prev || fr.savedAt > prev.savedAt)) { if (prev && !sameWork(prev, fr)) im.setAside = prev; prev = fr; } } if (prev) { im.openRec = JSON.parse(JSON.stringify(prev)); await wkApply(im, prev); im.wasKnown = prev.savedAt; toast(`${f.name}: recognised, restoring ${wkSummary(prev)}`); }
+    im.domain = prev ? recDomain(prev) : (dom || 'soldering'); if (DETECT(im.domain)) im.stackId = domainStack(im.domain, im.stackId);
     im.restored = true; im.openSig = closeSig(im); await folderMeet(im); if (UN.method === 'unet' && !im.unetCorr && unetOk(stack())) im.wantUnet = true;
-    st.imgs.push(im); renderThumbs(); select(st.imgs.length - 1); analyse(im);
+    st.imgs.push(im); renderThumbs(); select(st.imgs.length - 1); if (DETECT(im.domain)) analyse(im); else { im.err = `${DOMAINS[im.domain]}: no automatic detection yet. You can view, zoom and annotate this image; say what to measure and it will be added.`; setState(im.err, false); updateAll(); }
   }
 }
 function select(i) { if (typeof annCommit === 'function') { annCommit(); ann.sel = -1; } st.pend = []; st.cur = i; const im = cur(); st.draft = null; st.viewKey = ''; st.viewCanvas = null; $('empty').style.display = im ? 'none' : '';
-  if (im && im.stackId !== st.stackId && st.stacks.some(s => s.id === im.stackId)) { st.stackId = im.stackId; $('stackSel').value = st.stackId; stackChanged(false); }
+  if (im && im.stackId !== st.stackId && st.stacks.some(s => s.id === im.stackId)) { st.stackId = im.stackId; $('stackSel').value = st.stackId; stackChanged(false); } domainUi();
   $('rot').value = im ? im.rot : 0; $('rotOut').textContent = (im ? im.rot : 0).toFixed(2) + '°';
   if (im) { $('barUm').value = im.barUm; $('pxTyped').value = im.pxTyped > 0 ? im.pxTyped : ''; $('reviewed').checked = !!im.reviewed; $('cond').value = im.cond || ''; $('sample').value = im.sample || ''; $('sn').value = im.sn || ''; sidUi(); trainStateUi(); } if (typeof tcUi === 'function') tcUi();
   fit(); renderThumbs(); refreshView(); updateAll(); if (typeof wkStatus === 'function') { wkStatus(); annUi(); unetUi(); } }
 function renderThumbs() {
-  $('thumbs').innerHTML = st.imgs.map((im, i) => `<button class="thumb ${i === st.cur ? 'on' : ''}" data-i="${i}"><span class="tx" data-x="${i}" role="button" title="Close this image (its work stays in the Library)" aria-label="Close ${esc(im.name)}">✕</span><canvas width="112" height="84" data-t="${i}"></canvas><span><span class="n">${esc(im.name)}</span><br><span class="s">${im.busy ? 'detecting…' : im.err ? 'error' : im.res ? thumbLine(im) : 'waiting'}</span></span></button>`).join('');
+  $('thumbs').innerHTML = st.imgs.map((im, i) => `<button class="thumb ${i === st.cur ? 'on' : ''}" data-i="${i}" draggable="true" title="Drag to change the order (used by Compile)"><span class="tx" data-x="${i}" role="button" title="Close this image (its work stays in the Library)" aria-label="Close ${esc(im.name)}">✕</span><canvas width="112" height="84" data-t="${i}"></canvas><span><span class="n">${esc(im.name)}</span><br><span class="s">${im.busy ? 'detecting…' : im.err ? 'error' : im.res ? thumbLine(im) : 'waiting'}</span></span></button>`).join('');
   $('thumbs').querySelectorAll('canvas').forEach(c => { const im = st.imgs[+c.dataset.t]; const x = c.getContext('2d'); const s = Math.max(112 / im.w, 84 / im.h); x.drawImage(im.src, (112 - im.w * s) / 2, (84 - im.h * s) / 2, im.w * s, im.h * s); });
 }
 function thumbLine(im) { const rows = resultRows(im); const r = rows.find(r => /Cu6Sn5/.test(r.name)) || rows.find(r => /IMC/.test(r.name) && !/total|Ni-side/i.test(r.name)) || rows[0]; const v = r ? `${r.name.replace(/^\d\S*\s+/, '')} ${f2(r.st[0])} µm` : ''; const t = sid(im); return t ? esc(t) + (v ? ' · ' + v : '') : v; }
@@ -182,12 +210,13 @@ function thumbLine(im) { const rows = resultRows(im); const r = rows.find(r => /
 let timer = null;
 function schedule() { clearTimeout(timer); timer = setTimeout(() => { const im = cur(); if (im) analyse(im); }, 300); }
 async function analyse(im) {
+  if (!DETECT(im.domain || 'soldering')) return;
   if (im.busy) { im.again = true; return; }
   im.busy = true; im.again = false; im.err = ''; setState('Detecting ' + im.name + '…', true); renderThumbs();
   const s = stack(); im.stackId = s.id;
   try {
     const out = await call({ op: 'analyse', key: im.key, rot: im.rot, pxTyped: im.pxTyped, barUm: im.barUm, removeGreen: st.removeGreen, wantWork: im.rot !== 0 && im.work === im.src,
-      params: s.builtin ? st.params : null, stack: s.builtin ? null : { name: s.name, layers: s.layers, lines: s.lines }, corr: (im.unetCorr || []).concat(im.corr) });
+      params: s.builtin ? Object.assign({}, st.params, { edge: st.edge }) : null, domain: im.domain || 'soldering', stack: s.builtin ? null : { name: s.name, layers: s.layers, lines: s.lines, edge: st.edge, crimp: !!s.crimp }, corr: (im.unetCorr || []).concat(im.corr) });
     if (out.work) { if (im.rot === 0) im.work = im.src; else im.work = toCanvas(out.work.w, out.work.h, new Int32Array(out.work.buf)); }
     im.res = out.res; im.stackSnap = JSON.parse(JSON.stringify(s));
   } catch (e) { im.err = e.message; im.res = null; }
@@ -222,6 +251,7 @@ const TURBO_CSS = 'linear-gradient(90deg,#30123b,#4686fb,#1ae4b6,#a2fc3c,#fabb39
 function legendHtml() { const im = cur(), m = st.view.mode, r = im && im.res; if (!r) return '';
   const sw = (c, t) => `<span class="lg"><span class="sw" style="background:${c}"></span>${esc(t)}</span>`, ln = (c, t) => `<span class="lg"><span class="ln" style="background:${c}"></span>${esc(t)}</span>`, gr = (g, t) => `<span class="lg"><span class="gr" style="background:${g}"></span>${esc(t)}</span>`, hx = v => '#' + (v >>> 0).toString(16).padStart(6, '0').slice(-6), f0 = v => Math.round(v);
   const lines = '<span class="lt">Lines</span>' + lineNames().filter(l => !l.hide && st.view.show[l.k] !== false).map(l => ln(l.c, l.n)).join('');
+  if (r.domain && DUI(r.domain).legend) return DUI(r.domain).legend(r, m, { esc, sw, gr });
   const custom = r.kind !== 'builtin', s = custom ? stack() : null;
   if (m === 'image') return lines;
   if (m === 'phase' || m === 'blend') { const ph = custom ? s.layers.map(L => sw(L.colour, L.name)).join('') : [0, 1, 2, 3, 4, 5, 6, 8, 7].map(i => (i === 8 && !r.aged) ? '' : sw(hx(IMC.PHASE_COL[i]), IMC.PHASE_NAMES[i])).join(''); return '<span class="lt">Layers</span>' + ph + (m === 'blend' ? ' ' + lines : ''); }
@@ -240,13 +270,13 @@ function draw() { legendUi();
   b.setTransform(dpr * st.z, 0, 0, dpr * st.z, dpr * st.ox, dpr * st.oy); b.imageSmoothingEnabled = st.z < 1;
   const m = st.view.mode;
   if (st.viewCanvas && m !== 'image' && m !== 'blend') b.drawImage(st.viewCanvas, 0, 0, iw, ih);
-  else { b.drawImage(im.work, 0, 0); if (m === 'blend' && st.viewCanvas) { b.globalAlpha = 0.5; b.drawImage(st.viewCanvas, 0, 0, iw, ih); b.globalAlpha = 1; } }
+  else { b.drawImage(im.work, 0, 0); if (m === 'blend' && st.viewCanvas) { b.globalAlpha = im.res && im.res.domain && DUI(im.res.domain).blendAlpha != null ? DUI(im.res.domain).blendAlpha : 0.5; b.drawImage(st.viewCanvas, 0, 0, iw, ih); b.globalAlpha = 1; } }
   o.setTransform(dpr, 0, 0, dpr, 0, 0); drawLines(o, im, st.z, st.ox, st.oy, st.view.lineW <= 0 ? 1 : st.view.lineW, true);
   drawAnn(o, im, st.z, st.ox, st.oy); drawAnnSel(o, im);
   drawDraft(o);
 }
 function drawLines(o, im, z, ox, oy, lw, screen) {
-  const r = im.res; if (!r) return; const f = r.f, W = r.W, step = Math.max(1, Math.floor(0.7 / (z * f)));
+  const r = im.res; if (!r || (r.domain && DUI(r.domain).lines === false)) return; const f = r.f, W = r.W, step = Math.max(1, Math.floor(0.7 / (z * f)));
   const L = lineNames(); o.lineJoin = 'round';
   for (const l of L) { const k = l.k; if (l.hide || st.view.show[k] === false || !r.b[k]) continue;
     const yb = r.b[k], ph = r.placeholder ? r.placeholder[k] : null, wk = screen && st.view.weak ? weakOf(r, k) : null, seg = i => (ph && ph[i]) ? 2 : 0; o.lineWidth = lw;
@@ -375,7 +405,7 @@ function renderMeasures() { const im = cur(), ms = im ? im.measures : []; if (im
 
 // ------------------------------------------------------------------ results
 function resultRows(im) {
-  const r = im && im.res; if (!r) return [];
+  const r = im && im.res; if (!r || r.domain) return []; // domain modules give their own table
   const S = v => IMC.stats(v);
   if (r.kind === 'builtin') { const pc = { 0: 1, 1: 2, 2: 3, 5: 6, 6: 8, 3: r.aged ? -1 : 6 }; const order = r.aged ? [0, 1, 2, 5, 6, 3, 4] : [0, 1, 2, 3, 4];
     const nm = ['2  Ni', '3  Ni-side IMC', '4  Sn-rich alloy', r.aged ? '5+6  Cu-Sn IMC total' : '5  Cu-Sn IMC', 'Total Al2O3 – Cu', '5  Cu6Sn5', '6  Cu3Sn'];
@@ -429,11 +459,14 @@ function boxWinShow(on) { const w = $('boxWin'); w.hidden = !on; $('showBox').cl
   addEventListener('resize', () => { if (!w.hidden) boxWinPlace(); }); })();
 function updateAll() {
   const im = cur(), r = im && im.res;
-  $('resName').textContent = im ? im.name : 'No image yet'; $('resStack').textContent = im && im.stackSnap ? short(im.stackSnap.name) : '';
+  $('resName').textContent = im ? im.name : 'No image yet'; $('resStack').textContent = im ? (DOMAINS[im.domain || 'soldering'] + (im.stackSnap ? ' · ' + short(im.stackSnap.name) : '')) : '';
   $('resMeta').innerHTML = !im ? 'Open a micrograph to start.' : im.err ? `<span class="est">${esc(im.err)}</span>` : !r ? 'Detecting…' :
     esc([r.kind === 'builtin' ? (r.aged ? 'Aged' : 'As-made (T0)') : null, f2(r.pxumOrig) + ' px/µm', im.rot ? 'turned ' + im.rot.toFixed(2) + '°' : null, im.corr.length ? im.corr.length + ' correction' + (im.corr.length > 1 ? 's' : '') : 'no corrections'].filter(Boolean).join(' · '));
   const OR = im && r ? outlierRows(im) : [], ex = !!(im && im.exclOut); st.outRows = OR;
+  const DT = r && r.domain && DUI(r.domain).table ? DUI(r.domain).table(r, { esc }) : null;
+  { const hc = DT ? DT.head : '<th>Layer</th><th>Mean ± SD (µm)</th><th>Median</th>'; if ($('rt').tHead.rows[0].innerHTML !== hc) $('rt').tHead.rows[0].innerHTML = hc; }
   $('rt').tBodies[0].innerHTML = OR.map(x => { const S2 = ex ? x.stIn : x.st; return `<tr><td><span class="sw" style="background:${x.col || 'transparent'};${x.col ? '' : 'border-color:transparent'}"></span>${esc(x.name)}${x.est ? ' <span class="est">≈ trace line</span>' : ''}${x.weakPct >= 1 ? ` <span class="est" title="The line has no clear edge over ${x.weakPct.toFixed(0)} % of the width (View › Show weak edges marks it): the thickness there is a guess. Value on the clear part only: ${x.stStrong ? f2(x.stStrong[0]) + ' ± ' + f2(x.stStrong[1]) + ' µm' : '–'}">weak ${x.weakPct.toFixed(0)} %</span>` : ''}${x.nOut && ex ? ` <span class="hint" title="Outside 1.5 × IQR of the box plot">without ${x.pctOut.toFixed(0)} % outliers</span>` : ''}</td><td class="${x.est ? 'est' : ''}">${x.est ? '≈ ' : ''}${f2(S2[0])} ± ${f2(S2[1])}${x.nOut && ex ? `<br><span class="hint">all: ${f2(x.st[0])}</span>` : ''}</td><td>${f2(S2[2])}</td></tr>`; }).join('');
+  if (DT) { $('rt').tBodies[0].innerHTML = DT.body; $('rtMini').innerHTML = DT.mini || ''; }
   drawBox(OR); $('exclOut').checked = ex; { const WR = OR.filter(x => x.weakPct >= 1 && !/total/i.test(x.name)); $('exclNote').innerHTML = [ex && OR.some(x => x.nOut) ? 'Outliers excluded.' : '', WR.length ? 'Weak edge = no clear edge, the line is a guess there (View › Show weak edges). On clear edges only: ' + WR.map(x => `${esc(x.name.replace(/^\S+\s+/, ''))} <b>${x.stStrong ? f2(x.stStrong[0]) : '–'}</b>`).join(', ') + ' µm' : ''].filter(Boolean).join(' '); }
   $('rtMini').innerHTML = OR.filter(x => !/total/i.test(x.name)).map(x => { const S2 = ex ? x.stIn : x.st; return `<span style="white-space:nowrap"><span class="sw" style="background:${x.col || 'transparent'}"></span>${esc(x.name.replace(/^\S+\s+/, ''))} <b>${x.est ? '≈' : ''}${f2(S2[0])}</b></span>`; }).join(' · ');
   $('closeImg').hidden = !im; $('showBox').hidden = !im; $('rtFold').hidden = !im; folderUi();
@@ -482,12 +515,14 @@ async function saveFile(name, blob) {
 const baseName = im => im.name.replace(/\.[A-Za-z0-9]+$/, '').replace(/[^A-Za-z0-9_\-]+/g, '_');
 function thicknessCsv(im) {
   const r = im.res, rows = resultRows(im); let s;
+  if (r.domain && DUI(r.domain).csv) return DUI(r.domain).csv(r).text;
   if (r.kind === 'builtin') { s = 'x_um,' + rows.map(x => x.key + '_um').join(',') + '\n'; for (let i = 0; i < r.xUm.length; i++) s += r.xUm[i].toFixed(3) + ',' + rows.map(x => x.v[i].toFixed(3)).join(',') + '\n'; return s; }
   const step = Math.max(1, Math.round(st.params.stepUm * r.PX)), sn = im.stackSnap; s = 'x_um,' + rows.map(x => x.key + '_um').join(',') + ',' + r.b.map((_, k) => 'y_' + IMC.lineName(sn, k).replace(/[^A-Za-z0-9]+/g, '_') + '_px').join(',') + '\n';
   for (let x = 0; x < r.W; x += step) s += (x / r.PX).toFixed(3) + ',' + rows.map(q => q.v[x].toFixed(3)).join(',') + ',' + r.b.map(b => b[x]).join(',') + '\n'; return s;
 }
-function summaryText(im) { const r = im.res, rows = resultRows(im); let s = `IMC layer studio – ${im.name}\nStack: ${im.stackSnap.name}\nScale ${f2(r.pxumOrig)} px/µm, field ${(r.W * r.f / r.pxumOrig).toFixed(1)} µm, rotation ${im.rot.toFixed(2)}°\n`;
+function summaryText(im) { const r = im.res, rows = resultRows(im); let s = `${APP_NAME} – ${im.name}\nStack: ${im.stackSnap.name}\nScale ${f2(r.pxumOrig)} px/µm, field ${(r.W * r.f / r.pxumOrig).toFixed(1)} µm, rotation ${im.rot.toFixed(2)}°\n`;
   if (im.tc && im.tc.type) s += `Test condition: ${tcSummary(im.tc)}\n`; else if (im.cond) s += `Condition: ${im.cond}\n`; if (im.sample || im.sn) s += `Sample: ${sid(im)}\n`;
+  if (r.domain && DUI(r.domain).summary) return s + `Domain: ${DOMAINS[r.domain]}\n` + DUI(r.domain).summary(r);
   if (r.kind === 'builtin') s += `Cu side: ${r.aged ? 'aged, Cu3Sn + Cu6Sn5 separated' : 'single Cu-Sn layer (T0)'} (Cu3Sn contrast ${r.cu3snContrast.toFixed(1)} grey)\n`;
   s += 'Layer\tmean\tSD\tmedian\tP10\tP90\n'; rows.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}${x.est ? ' (estimate: hand line not drawn everywhere)' : ''}\t${f2(x.st[0])}\t${f2(x.st[1])}\t${f2(x.st[2])}\t${f2(x.st[3])}\t${f2(x.st[4])}\n`);
   const OR = outlierRows(im).filter(x => x.nOut); if (OR.length) { s += `Outliers (beyond 1.5 × IQR)${im.exclOut ? ', excluded in the app' : ''}:\n`; OR.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}\t${x.pctOut.toFixed(1)} % of positions\tmean without ${f2(x.stIn[0])} ± ${f2(x.stIn[1])}\tmedian without ${f2(x.stIn[2])}\n`); }
@@ -502,12 +537,12 @@ async function viewBlob(im, view) { const o = await call({ op: 'render', key: im
 function settingsObj() { return { app: 'IMC layer studio', stack: stack().name, params: st.params, view: st.view, barUm: st.barUm, pxTyped: st.pxTyped, removeGreen: st.removeGreen, rotation: cur() ? cur().rot : 0 }; }
 async function resultFiles(im, heavy) {
   const b = baseName(im), F = [], add = (path, data) => F.push({ path, data });
-  add('results/' + b + '_thickness.csv', thicknessCsv(im)); add('results/' + b + '_summary.txt', summaryText(im)); add('results/' + b + '_condition.json', JSON.stringify({ format: 1, image: im.name, sha1: im.sha1 || null, condition: im.cond || '', test_condition: im.tc || null, sample: im.sample || '' }, null, 1));
+  add('results/' + b + (im.res.domain && DUI(im.res.domain).csv ? DUI(im.res.domain).csv(im.res).suffix : '_thickness.csv'), thicknessCsv(im)); add('results/' + b + '_summary.txt', summaryText(im)); add('results/' + b + '_condition.json', JSON.stringify({ format: 1, image: im.name, sha1: im.sha1 || null, condition: im.cond || '', test_condition: im.tc || null, sample: im.sample || '' }, null, 1));
   if (im.measures.length) add('results/' + b + '_spot_check.csv', 'layer,manual_um,auto_um,diff_um\n' + im.measures.map(m => [m.auto ? m.auto.layer : 'outside', m.len.toFixed(3), m.auto ? m.auto.um.toFixed(3) : '', m.auto ? (m.auto.um - m.len).toFixed(3) : ''].join(',')).join('\n') + '\n');
   add('stacks/' + b + '_stack.imcstack', IMC.stackToText(im.stackSnap));
   add('annotations_settings/' + b + '_settings.json', JSON.stringify(settingsObj(), null, 1)); add('annotations_settings/' + b + '_annotations.json', JSON.stringify({ image: im.name, annotations: annList(im) }, null, 1));
   add('annotations_settings/' + b + '_corrections.json', JSON.stringify(im.corr));
-  if (heavy) { add('results/' + b + '_annotated.png', await annotatedBlob(im)); add('results/' + b + '_phase_map.png', await viewBlob(im, 'phase')); if (im.res.kind === 'builtin') add('results/' + b + '_false_colour.png', await viewBlob(im, 'false')); }
+  if (heavy) { add('results/' + b + '_annotated.png', await annotatedBlob(im)); add('results/' + b + '_phase_map.png', await viewBlob(im, 'phase')); if (im.res.kind === 'builtin') add('results/' + b + '_false_colour.png', await viewBlob(im, 'false')); if (im.res.domain) for (const x of DUI(im.res.domain).images || []) add('results/' + b + x.suffix, await viewBlob(im, x.view)); }
   return F;
 }
 async function saveAll() { const im = cur(); if (!im || !im.res) return;
@@ -592,7 +627,7 @@ $('viewSeg').onclick = e => { const b = e.target.closest('button'); if (!b) retu
 $('toolSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; annCommit(); ann.sel = -1; document.querySelectorAll('#annSeg button').forEach(x => x.classList.remove('on')); st.tool = b.dataset.t; document.querySelectorAll('#toolSeg button').forEach(x => x.classList.toggle('on', x === b)); stage.className = st.tool === 'pan' ? 'pan' : 'draw';
   if (st.tool !== 'pan' && st.tool !== 'measure') { document.querySelector('#tabs [data-tab=fix]').click(); } st.draft = null; draftChanged(); draw(); };
 $('fitBtn').onclick = () => { fit(); draw(); }; $('oneBtn').onclick = () => { const w = stage.clientWidth, h = stage.clientHeight, im = cur(); if (!im) return; const cx = (w / 2 - st.ox) / st.z, cy = (h / 2 - st.oy) / st.z; st.z = 1; st.ox = w / 2 - cx; st.oy = h / 2 - cy; draw(); };
-$('stackSel').onchange = e => { st.stackId = e.target.value; const im = cur(); if (im) im.stackChosen = true; stackChanged(true); };
+$('stackSel').onchange = e => { st.stackId = e.target.value; if (!isCrimpStack(st.stackId)) LS.set('imc.stackSolder', st.stackId); const im = cur(); if (im) im.stackChosen = true; stackChanged(true); };
 $('stNew').onclick = openTemplates;
 $('stEdit').onclick = () => { const s = stack(); if (s.builtin) { const c = IMC.stackSample3Generic(); openEditor(c, true); } else openEditor(s, false); };
 $('stDup').onclick = () => { const s = stack(), c = s.builtin ? IMC.stackSample3Generic() : JSON.parse(JSON.stringify(s)); if (!s.builtin) c.name = 'Copy of ' + s.name; openEditor(c, true); };
@@ -620,6 +655,8 @@ $('autoLevel').onclick = () => { const im = cur(); if (!im || !im.res) return; c
 $('resetRot').onclick = () => { const im = cur(); if (!im) return; im.rot = 0; $('rot').value = 0; $('rotOut').textContent = '0.00°'; im.corr = []; im.unetCorr = null; analyse(im); };
 $('adv').addEventListener('input', e => { const k = e.target.dataset.p; if (k) { st.params[k] = +e.target.value; e.target.nextElementSibling.textContent = +(+e.target.value).toFixed(2); const a = $('adv').querySelector(`[data-auto="${k}"]`); if (a) a.checked = false; saveParams(); schedule(); } });
 $('adv').addEventListener('change', e => { const k = e.target.dataset.auto; if (k) { st.params[k] = e.target.checked ? NaN : +$('adv').querySelector(`[data-p="${k}"]`).value; renderAdv(); saveParams(); schedule(); } });
+edgeUi(); $('edgeCol').onchange = $('edgeDark').onchange = $('edgeFc').onchange = () => edgeSet({ colour: $('edgeCol').checked, dark: $('edgeDark').checked, fc: $('edgeFc').checked });
+$('edgeSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; const k = b.dataset.e; edgeSet(Object.assign({}, st.edge, { [k]: !st.edge[k] })); };
 $('advReset').onclick = () => { st.params = IMC.defaultParams(); saveParams(); renderAdv(); $('mode').value = 0; schedule(); };
 $('runAll').onclick = () => { for (const im of st.imgs) analyse(im); };
 $('showLines').onchange = e => { const k = e.target.dataset.k; if (k != null) { st.view.show[k] = e.target.checked; saveView(); draw(); } };
@@ -797,7 +834,7 @@ async function sha1Of(buf) {
 function wkRecord(im) {
   const s = im.stackSnap || stack(), rows = resultRows(im);
   return { sha1: im.sha1, app: 'IMC layer studio', version: 2, appVersion: APP_VERSION, name: im.name, w: im.w, h: im.h, savedAt: new Date().toISOString(),
-    rot: im.rot, barUm: im.barUm, pxTyped: im.pxTyped, removeGreen: st.removeGreen, stackId: s.id, stackName: s.name, stackText: s.builtin ? null : IMC.stackToText(s),
+    rot: im.rot, barUm: im.barUm, pxTyped: im.pxTyped, removeGreen: st.removeGreen, domain: im.domain || 'soldering', stackId: s.id, stackName: s.name, stackText: s.builtin ? null : IMC.stackToText(s),
     params: s.builtin ? st.params : null, corr: im.corr, ann: im.ann || [], measures: im.measures.map(m => ({ x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, len: m.len, auto: m.auto })),
     cond: im.cond || '', tc: im.tc || null, sample: im.sample || '', sn: im.sn || '', reviewed: !!im.reviewed, validatedAt: im.validatedAt || null, toCheck: !!im.toCheck, exclOut: !!im.exclOut, stackChosen: !!im.stackChosen, contributor: im.contributor || null, slice: im.slice || null, unetCorr: im.unetCorr || null, unetModel: im.unetModel || null,
     results: im.res ? { pxum: im.res.pxumOrig, aged: im.res.kind === 'builtin' ? im.res.aged : undefined, rows: rows.map(r => ({ layer: r.name.replace(/\s+/g, ' '), mean: +r.st[0].toFixed(3), sd: +r.st[1].toFixed(3), median: +r.st[2].toFixed(3), p10: +r.st[3].toFixed(3), p90: +r.st[4].toFixed(3), estimate: r.est })) } : null };
@@ -893,7 +930,7 @@ async function folderSave(im, rec, heavy) {
     let has = false; try { for await (const _ of (await d.getDirectoryHandle('image')).keys()) { has = true; break; } } catch (e) { } if (!has) { const blob = im.file || (await imgGet(im.sha1) || {}).blob; if (blob) await writeFile(d, 'image/' + im.name, blob); }
     await writeFile(d, 'work.json', JSON.stringify(rec, null, 1));
     if (im.res) for (const f of await resultFiles(im, heavy)) await writeFile(d, f.path, f.data);
-    return true; } catch (e) { toast('Folder not written: ' + (e.message || e)); return false; }
+    await markInFolder(rec); return true; } catch (e) { toast('Folder not written: ' + (e.message || e)); return false; }
 }
 // Stable entry point (kept from 0.5.1 on): another page script can give the app a main folder, e.g. one served by a home server.
 // handle needs: name, entries(), getDirectoryHandle(n,{create}), getFileHandle(n,{create}), keys() on subfolders,
@@ -912,22 +949,22 @@ async function scanFolder() {
   return out;
 }
 async function libItems() {
-  const map = new Map(); for (const r of await wkAll()) map.set(r.sha1, Object.assign({ _browser: true }, r));
-  for (const r of await scanFolder()) { const o = map.get(r.sha1); if (!o || r.savedAt > o.savedAt) map.set(r.sha1, Object.assign({ _browser: !!o }, r)); else o._folder = r._folder; }
+  // 0.6.2 (Nicolas): the Library lists the main folder only; the browser memory is a short-lived buffer, emptied at the next opening
+  const map = new Map(); for (const r of await scanFolder()) { const o = map.get(r.sha1); if (!o || (r.savedAt || '') > (o.savedAt || '')) map.set(r.sha1, r); }
   return [...map.values()].sort((a, b) => (b.savedAt || '').localeCompare(a.savedAt || ''));
 }
 let libCache = [];
 async function renderLibrary() {
   const box = $('libList'); if (!box) return;
-  $('libFolder').textContent = LIB.dir ? `Main folder: ${LIB.dirName}${await dirOk(false) ? '' : ' (click "Reconnect folder" to allow access again)'}` : LIB.canFolder ? 'No main folder yet: the work is kept in this browser only.' : 'Folders are not available in this view (they work in the offline file with Chrome or Edge). The work is kept in this browser; use Export to keep a copy.';
+  $('libFolder').textContent = LIB.dir ? `Main folder: ${LIB.dirName}${await dirOk(false) ? '' : ' (click "Reconnect folder" to allow access again)'}` : LIB.canFolder ? 'No main folder yet: choose one, the Library lists only that folder.' : 'Folders are not available in this view (they work in the offline file with Chrome or Edge). The work is kept in this browser; use Export to keep a copy.';
   $('libReconnect').style.display = LIB.dir && !(await dirOk(false)) ? '' : 'none'; $('libChoose').style.display = LIB.canFolder ? '' : 'none'; $('libChoose').textContent = LIB.dir ? 'Change main folder…' : 'Choose main folder…';
   const q = ($('libSearch').value || '').toLowerCase(); libCache = await libItems();
   const list = libCache.filter(r => !q || (r.name + ' ' + (r.stackName || '') + ' ' + (r.cond || '') + ' ' + sid(r) + (r.toCheck ? ' to check' : '') + (r.reviewed ? ' validated' : '')).toLowerCase().includes(q));
   $('libCount').textContent = `${libCache.length} processed image${libCache.length !== 1 ? 's' : ''}`;
   box.innerHTML = list.length ? list.map(r => { const rows = (r.results && r.results.rows || []).filter(x => !/total/i.test(x.layer)).slice(0, 3); const open = st.imgs.some(im => im.sha1 === r.sha1);
     return `<div class="lib" data-s="${esc(r.sha1)}">${r.thumb ? `<img src="${esc(r.thumb)}" alt="">` : '<span class="ph"></span>'}<div><b>${esc(r.name)}</b>${open ? ' <span class="tag">open</span>' : ''}${r.reviewed ? ' <span class="tag" style="background:#2c7a3a">validated</span>' : ''}${r.toCheck ? ` <span class="tag" style="background:#b07a00" title="From ${esc(r.contributor || 'a contributor')}">to check</span>` : ''}<br><span class="hint">${esc(fmtDate(r.savedAt))} · ${esc(short(r.stackName || ''))}${r.cond ? ' · ' + esc(r.cond) : ''}</span><br>` +
-      `<span class="vals">${rows.map(x => `${esc(x.layer.replace(/^\S+\s+/, ''))} ${x.estimate ? '≈' : ''}${(+x.mean).toFixed(2)}`).join(' · ')}</span><br><span class="hint">${esc(wkSummary(r))}${r._folder ? ' · folder ' + esc(r._folder) : ''}${r._browser ? '' : ' · folder only'}</span></div>` +
-      `<div class="col"><button class="pri" data-a="open">${open ? 'Show' : 'Open'}</button><button data-a="exp">Export</button></div></div>`; }).join('') : '<p class="hint">No processed image yet. Open a micrograph: its work is saved here automatically.</p>';
+      `<span class="vals">${rows.map(x => `${esc(x.layer.replace(/^\S+\s+/, ''))} ${x.estimate ? '≈' : ''}${(+x.mean).toFixed(2)}`).join(' · ')}</span><br><span class="hint">${esc(wkSummary(r))}${r._folder ? ' · folder ' + esc(r._folder) : ''}</span></div>` +
+      `<div class="col"><button class="pri" data-a="open">${open ? 'Show' : 'Open'}</button><button data-a="exp">Export</button></div></div>`; }).join('') : (LIB.dir ? '<p class="hint">No processed image in this folder yet. Open a micrograph: its work is written here automatically.</p>' : '<p class="hint">Choose a main folder: the Library shows the work stored in it.</p>');
 }
 async function libOpen(sha1) {
   const i = st.imgs.findIndex(im => im.sha1 === sha1); if (i >= 0) { select(i); return; }
@@ -936,7 +973,7 @@ async function libOpen(sha1) {
   if (!blob && r && r._folder && LIB.dir && await dirOk(true)) { try { let fd = LIB.dir; for (const part of r._folder.split('/')) fd = await fd.getDirectoryHandle(part); const idir = await fd.getDirectoryHandle('image'); for await (const [n, h] of idir.entries()) if (h.kind === 'file') { blob = await h.getFile(); name = n; break; } } catch (e) { } }
   if (!blob) { toast('The image file is not stored here: open ' + name + ' from your PC, its work will be restored'); $('fileIn').click(); return; }
   if (r && !(await wkGet(sha1))) await wkPut(Object.assign({}, r, { _folder: undefined, _browser: undefined }));
-  await openFiles([new File([blob], name, { type: blob.type || g && g.type || 'image/png' })]);
+  await openFiles([new File([blob], name, { type: blob.type || g && g.type || 'image/png' })], true);
 }
 $('libList').onclick = async e => { const b = e.target.closest('button'), row = e.target.closest('.lib'); if (!b || !row) return; const s = row.dataset.s;
   if (b.dataset.a === 'open') libOpen(s); else { const r = libCache.find(x => x.sha1 === s); if (r) { const c = Object.assign({}, r); delete c._folder; delete c._browser; saveFile(folderName(r.name, r.sha1) + '.imcwork', new Blob([JSON.stringify({ app: 'IMC layer studio', kind: 'saved work', version: 1, items: [c] }, null, 1)], { type: 'application/json' })); } } };
@@ -944,7 +981,7 @@ $('libSearch').oninput = () => renderLibrary();
 $('libChoose').onclick = chooseFolder;
 $('libReconnect').onclick = folderReconnect; $('folderRe').onclick = () => LIB.dir ? folderReconnect() : chooseFolder();
 $('libExportAll').onclick = () => wkExport(true); $('libImport').onclick = () => $('wkIn').click();
-metaGet('dir').then(d => { if (d && d.kind === 'directory' && !LIB.external) { LIB.dir = d; LIB.dirName = d.name; } renderLibrary(); folderUi(); });
+metaGet('dir').then(async d => { if (d && d.kind === 'directory' && !LIB.external) { LIB.dir = d; LIB.dirName = d.name; } if (!LIB.external) await browserCheck().catch(() => { }); renderLibrary(); folderUi(); });
 // Main-folder access (0.6.0): browsers withdraw it when the page is reopened. While it is missing, a warning sits under the image name with a
 // Reconnect button, and every image saved meanwhile is listed in meta 'folderPending' (sha1s); on reconnect they are all written.
 async function folderPendAdd(sha1) { const l = (await metaGet('folderPending')) || []; if (!l.includes(sha1)) { l.push(sha1); await metaPut('folderPending', l); } }
@@ -952,17 +989,44 @@ async function folderUi() { const w = $('folderWarn'); if (!w) return;
   if (!LIB.dir && LIB.canFolder && OFFLINE) { w.classList.add('info'); $('folderWarnT').textContent = `Working folder not set: exports go to Downloads. Pick the folder of this html${HTML_DIR ? ` (${HTML_DIR})` : ''} once; exports and images will then use it.${/[\\/](Downloads|Desktop|Documents)$/i.test(HTML_DIR) ? ' The browser refuses Downloads, Desktop and Documents themselves: move this html to a folder of its own first.' : ''}`; $('folderRe').textContent = 'Choose folder…'; w.hidden = false; return; }
   w.classList.remove('info'); $('folderRe').textContent = 'Reconnect folder'; if (!LIB.dir || await dirOk(false)) { w.hidden = true; return; }
   const n = ((await metaGet('folderPending')) || []).length; $('folderWarnT').textContent = `Not written to the main folder "${LIB.dirName}": the browser asks for access again after the page is reopened.${n ? ` ${n} image${n > 1 ? 's' : ''} waiting.` : ''} Work is kept in this browser meanwhile.`; w.hidden = false; }
+async function recToFolder(rec) { // write a browser record (and its image when the folder has none) to the main folder; false when the folder already has it, same or newer
+  const sha1 = rec.sha1, fr = await folderRec(sha1); if (fr && (fr.savedAt || '') >= (rec.savedAt || '')) { await markInFolder(rec); return false; } const d = await findDir(sha1, rec.name, true);
+  if (fr) await writeFile(d, 'earlier_work/work_' + String(fr.savedAt || 'unknown').replace(/[^0-9TZ]+/g, '-') + '.json', JSON.stringify(fr, null, 1));
+  let has = false; try { for await (const _ of (await d.getDirectoryHandle('image')).keys()) { has = true; break; } } catch (e) { } if (!has) { const ib = await imgGet(sha1); if (ib && ib.blob) await writeFile(d, 'image/' + (ib.name || rec.name), ib.blob); }
+  const c = Object.assign({}, rec); delete c._folder; delete c._browser; await writeFile(d, 'work.json', JSON.stringify(c, null, 1)); await markInFolder(rec); return true; }
+async function markInFolder(rec) { if (!rec || !rec.sha1 || LIB.external) return; const m = (await metaGet('inFolder')) || {}; m[rec.sha1] = rec.savedAt || ''; await metaPut('inFolder', m); } // what the folder already holds, to check at the next opening without folder access
+// 0.6.2 (Nicolas: "empty the browser at opening and use only the folders"): at opening, work found only in the browser (folder access lost, no folder yet,
+// older versions) is never dropped silently: write it to the folder or export it first. The folder link (meta 'dir') is kept.
+async function browserEmpty() { await wkReady; WK.mem.clear(); if (WK.db) for (const n of ['work', 'img']) await idbReq(n, 'readwrite', s => s.clear()); await metaPut('folderPending', []); await metaPut('inFolder', {}); }
+async function browserOnlyRecs() { const all = (await wkAll()).filter(r => r && r.sha1), out = [], ok = await dirOk(false);
+  // only a readable folder can prove the work is there (work.json same or newer AND an image file); without access nothing is emptied (checked again on reconnect)
+  if (ok) for (const r of all) { const fr = await folderRec(r.sha1); let img = false; if (fr) try { const d = await findDir(r.sha1, r.name, false); for await (const _ of (await d.getDirectoryHandle('image')).keys()) { img = true; break; } } catch (e) { }
+    if (!fr || (fr.savedAt || '') < (r.savedAt || '') || !img) out.push(r); } else out.push(...all); return { all, out, ok }; }
+async function browserCheck() { if (st.imgs.length) return; const { all, out, ok } = await browserOnlyRecs(); if (!all.length) return;
+  if (LIB.dir && !ok) return; // folder chosen but no access yet: keep everything, the check runs again when the folder is reconnected
+  if (!out.length) { await browserEmpty(); return; } // the folder holds every analysis and its image
+  const n = out.length || all.length;
+  $('brText').innerHTML = `${n} analys${n > 1 ? 'es are' : 'is is'} stored in this browser${ok ? ' and not (or in an older state) in the main folder' : LIB.dir ? `; the main folder "${esc(LIB.dirName)}" needs your permission again to check them` : ' and no main folder is chosen yet'}: ${out.concat(out.length ? [] : all).slice(0, 6).map(r => esc(r.name)).join(', ')}${n > 6 ? '…' : ''}.<br><br>The app now keeps work in folders only and empties the browser memory at opening. Choose what to do with these first. Export keeps the work (lines, settings, results) but not the images: open them again from your PC to restore it.`;
+  $('brWrite').textContent = LIB.dir ? 'Write to the folder, then empty' : 'Choose a folder, write, then empty'; $('brWrite').hidden = !LIB.canFolder;
+  $('brModal').classList.add('on'); }
+{ const close = () => $('brModal').classList.remove('on');
+  $('brKeep').onclick = () => { close(); toast('Kept in the browser for now; asked again at the next opening'); };
+  $('brDel').onclick = async () => { if ($('brDel').dataset.arm !== '1') { $('brDel').dataset.arm = '1'; $('brDel').textContent = 'Click again to delete'; return; } $('brDel').dataset.arm = ''; $('brDel').textContent = 'Delete it'; close(); await browserEmpty(); renderLibrary(); folderUi(); toast('Browser memory emptied'); };
+  $('brExp').onclick = async () => { const all = (await wkAll()).map(r => { const c = Object.assign({}, r); delete c._folder; delete c._browser; return c; });
+    const okSave = await saveFile('browser_work_' + new Date().toISOString().slice(0, 10) + '.imcwork', new Blob([JSON.stringify({ app: 'IMC layer studio', kind: 'saved work', version: 1, items: all }, null, 1)], { type: 'application/json' }));
+    if (okSave === false) { toast('Export not saved: nothing emptied'); return; } close(); await browserEmpty(); renderLibrary(); folderUi(); toast(all.length + ' analyses exported (Library › Import brings them back), browser emptied'); };
+  $('brWrite').onclick = async () => { close(); if (!LIB.dir) { await chooseFolder(); if (!LIB.dir) { toast('No folder chosen: nothing emptied'); return; } }
+    if (!(await dirOk(true))) { toast('Folder access refused: nothing emptied'); return; } setState('Writing to the main folder…', true); let n = 0, bad = 0;
+    for (const r of await wkAll()) { try { if (await recToFolder(r)) n++; } catch (e) { bad++; } }
+    if (bad) { setState(`${bad} not written: browser kept`, false, true); return; } await browserEmpty(); setState(`${n} written to ${LIB.dirName}, browser emptied`, false); renderLibrary(); folderUi(); }; }
 async function folderReconnect() { if (!LIB.dir) return; if (!(await dirOk(true))) { toast('Folder access refused'); folderUi(); return; }
   setState('Writing to the main folder…', true); await folderSaveAll(); let n = 0;
   for (const sha1 of (await metaGet('folderPending')) || []) { if (st.imgs.some(im => im.sha1 === sha1)) { n++; continue; } const rec = await wkGet(sha1); if (!rec) continue;
-    try { const fr = await folderRec(sha1); if (fr && (fr.savedAt || '') >= (rec.savedAt || '')) continue; const d = await findDir(sha1, rec.name, true);
-      if (fr) await writeFile(d, 'earlier_work/work_' + String(fr.savedAt || 'unknown').replace(/[^0-9TZ]+/g, '-') + '.json', JSON.stringify(fr, null, 1));
-      let has = false; try { for await (const _ of (await d.getDirectoryHandle('image')).keys()) { has = true; break; } } catch (e) { } if (!has) { const ib = await imgGet(sha1); if (ib && ib.blob) await writeFile(d, 'image/' + (ib.name || rec.name), ib.blob); }
-      await writeFile(d, 'work.json', JSON.stringify(rec, null, 1)); n++; } catch (e) { toast('Folder not written: ' + (e.message || e)); } }
-  await metaPut('folderPending', []); setState(`Main folder connected, ${n} image${n !== 1 ? 's' : ''} written`, false); toast('Folder connected'); folderUi(); renderLibrary(); }
+    try { if (await recToFolder(rec)) n++; } catch (e) { toast('Folder not written: ' + (e.message || e)); } }
+  await metaPut('folderPending', []); setState(`Main folder connected, ${n} image${n !== 1 ? 's' : ''} written`, false); toast('Folder connected'); await browserCheck().catch(() => { }); folderUi(); renderLibrary(); }
 
 // ------------------------------------------------------------------ compile mode: a series report across processed images (one slice per image)
-const CP = Object.assign({ title: 'IMC growth series', xName: 'Number of reflows', xUnit: '', layer: '', summary: '', discussion: '', conclusion: '' }, LS.get('imc.compile', {}));
+const CP = Object.assign({ title: 'IMC growth series', xName: 'Number of reflows', xUnit: '', layer: '', order: 'list', summary: '', discussion: '', conclusion: '' }, LS.get('imc.compile', {}));
 const saveCP = () => LS.set('imc.compile', CP);
 const layerKey = n => n.replace(/^[0-9+]+\s+/, '').replace(/\s+/g, ' ').trim();
 let cpItems = [];
@@ -984,12 +1048,12 @@ async function renderCompile() {
   $('cp_layer').innerHTML = layers.map(k => `<option ${k === CP.layer ? 'selected' : ''}>${esc(k)}</option>`).join('');
   const lv = cpItems.map(r => tcLevel(r.tc)).filter(l => l && l[1]); if (lv.length && (!CP.xName || CP.xName === 'Number of reflows') && !cpItems.some(r => r.slice && r.slice.x !== '' && r.slice.x != null)) { CP.xName = lv[0][1]; CP.xUnit = lv[0][2] || ''; saveCP(); for (const k of ['xName', 'xUnit']) $('cp_' + k).value = CP[k]; }
   $('cpList').innerHTML = cpItems.length ? cpItems.map(r => { const l0 = tcLevel(r.tc), s = Object.assign({ label: l0 ? l0[3] : '', x: l0 ? l0[0] : '', notes: [r.tc ? tcSummary(r.tc) : r.cond || '', sid(r)].filter(Boolean).join(', ') }, Object.fromEntries(Object.entries(r.slice || {}).filter(([, v]) => v !== '' && v != null)));
-    return `<div class="cps" data-s="${esc(r.sha1)}"><label class="ck"><input type="checkbox" data-f="on" ${s.on ? 'checked' : ''}><b>${esc(r.name)}</b></label><span class="hint">${esc(short(r.stackName || ''))}${(r.tc ? tcSummary(r.tc) : r.cond) ? ' · ' + esc(r.tc ? tcSummary(r.tc) : r.cond) : ''}${sid(r) ? ' · ' + esc(sid(r)) : ''}</span>
+    return `<div class="cps" data-s="${esc(r.sha1)}"><label class="ck"><input type="checkbox" data-f="on" ${s.on ? 'checked' : ''}><b>${esc(r.name)}</b></label>${st.imgs.some(im => im.sha1 === r.sha1) ? '<button class="mv" data-mv="-1" title="Move up (also in the image list)">↑</button><button class="mv" data-mv="1" title="Move down">↓</button>' : ''}<span class="hint">${esc(short(r.stackName || ''))}${(r.tc ? tcSummary(r.tc) : r.cond) ? ' · ' + esc(r.tc ? tcSummary(r.tc) : r.cond) : ''}${sid(r) ? ' · ' + esc(sid(r)) : ''}</span>
       <div class="grid3"><label class="hint">Label<input type="text" data-f="label" value="${esc(s.label || '')}" placeholder="e.g. R10"></label><label class="hint">Value (${esc(CP.xName || 'x')})<input type="number" step="any" data-f="x" value="${esc(s.x ?? '')}"></label></div>
       <label class="hint">Context for this slice (sample, condition, remarks)<textarea data-f="notes" rows="2">${esc(s.notes || '')}</textarea></label></div>`; }).join('') : '<p class="hint">No processed image yet.</p>';
   cpChart();
 }
-function cpSlices() { return cpItems.filter(r => r.slice && r.slice.on).map(r => Object.assign({}, r, { xv: r.slice.x === '' || r.slice.x == null ? NaN : +r.slice.x })).sort((a, b) => (isNaN(a.xv) ? 1e99 : a.xv) - (isNaN(b.xv) ? 1e99 : b.xv)); }
+function cpSlices() { return cpItems.filter(r => r.slice && r.slice.on).map(r => Object.assign({}, r, { xv: r.slice.x === '' || r.slice.x == null ? NaN : +r.slice.x })).sort((a, b) => CP.order === 'value' ? (isNaN(a.xv) ? 1e99 : a.xv) - (isNaN(b.xv) ? 1e99 : b.xv) : 0); }
 function rowOf(r, k) { return (r.results && r.results.rows || []).find(x => layerKey(x.layer) === k); }
 function fitAll(xs, ys) {
   const out = [], lin = (X, Y) => { const n = X.length, mx = X.reduce((a, b) => a + b, 0) / n, my = Y.reduce((a, b) => a + b, 0) / n; let sxy = 0, sxx = 0; for (let i = 0; i < n; i++) { sxy += (X[i] - mx) * (Y[i] - my); sxx += (X[i] - mx) ** 2; } const b = sxx ? sxy / sxx : 0; return [my - b * mx, b]; };
@@ -1124,7 +1188,7 @@ async function generateReport(preview) {
   const xl = CP.xName + (CP.xUnit ? ' (' + CP.xUnit + ')' : ''), P = S.filter(s => s.d[k] && !isNaN(s.xv)), fits = fitAll(P.map(s => s.xv), P.map(s => s.d[k].mean)), best = fits.slice().sort((a, b) => b.r2 - a.r2)[0], pw = fits.find(f => f.n != null);
   const now = new Date(), date = now.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }), f2_ = x => x.toFixed(2);
   const B = []; let fig = 0; const F = (img, cap) => { if (img) B.push({ img, cap: `Figure ${++fig} – ${cap}` }); };
-  B.push({ p: `${date} · ${S.length} slices · generated by IMC layer studio (offline) from the processed images and the context entered.`, meta: true });
+  B.push({ p: `${date} · ${S.length} slices · generated by ${APP_NAME} (offline) from the processed images and the context entered.`, meta: true });
   B.push({ h1: '1. Summary' });
   B.push({ p: P.length >= 2 ? `${k} goes from ${f2_(P[0].d[k].mean)} µm (${P[0].lab}) to ${f2_(P[P.length - 1].d[k].mean)} µm (${P[P.length - 1].lab}) over ${S.length} slices.` + (best ? ` Best of the three fits: ${best.name.toLowerCase()}, ${best.eq} (R² ${best.r2.toFixed(2)}).` : '') + (pw ? ` Power-law exponent n = ${pw.n.toFixed(2)} (n ≈ 0.5 diffusion-controlled, n < 0.5 decelerating, n ≈ 1 reaction-controlled).` : '') : 'Enter a value for at least two slices to describe the trend.' });
   B.push(CP.summary ? { p: CP.summary, you: true } : { p: 'Author summary: to be written.', you: true, empty: true });
@@ -1132,7 +1196,7 @@ async function generateReport(preview) {
   B.push({ table: [['Slice', xl, 'Image', 'SHA-1', 'Scale (px/µm)', 'Rotation', 'Corrections', 'Context'], ...S.map(s => [s.lab, isNaN(s.xv) ? '' : String(s.xv), s.r.name, s.r.sha1.slice(0, 12), f2_(s.im.res.pxumOrig) + (s.im.pxTyped > 0 ? ' (typed)' : ''), s.im.rot.toFixed(2) + '°', String(s.im.corr.length), s.r.slice.notes || ''])] });
   F(await gridFig(S.map(s => ({ img: s.raw, lab: s.lab })), S.length > 4 ? 3 : 2), `The ${S.length} micrographs as received (reduced size).`);
   B.push({ h1: '3. Method (summary)' });
-  B.push({ p: 'Optical cross-sections analysed in IMC layer studio. Each image is levelled (rotation, black corners cropped; the scale is kept from the original bar), the scale is read from the green scale bar unless typed, and every boundary is traced at each pixel column by dynamic programming. Thickness = vertical distance between consecutive boundaries over the full width; statistics: mean, standard deviation, median and percentiles of the per-column values. Values marked ≈ include a line drawn by hand on part of the width only.' });
+  B.push({ p: 'Optical cross-sections analysed in ' + APP_NAME + '. Each image is levelled (rotation, black corners cropped; the scale is kept from the original bar), the scale is read from the green scale bar unless typed, and every boundary is traced at each pixel column by dynamic programming. Thickness = vertical distance between consecutive boundaries over the full width; statistics: mean, standard deviation, median and percentiles of the per-column values. Values marked ≈ include a line drawn by hand on part of the width only.' });
   S.map(s => s.im.stackSnap).filter((v, i, a) => a.findIndex(x => x.name === v.name) === i).forEach(sn => B.push({ p: sn.builtin ? `${sn.name}: built-in sample-3 detector (flat-field grey and CIE b*, aged / as-made mode from the Cu3Sn contrast).` : `${sn.name}: ${sn.lines.map((l, i) => `${IMC.lineName(sn, i)} – ${IMC.CUES[l.cue][0].toLowerCase()}${l.anchor ? ' (start line)' : ''}`).join('; ')}. Allowed thickness: ${sn.layers.slice(1, -1).map(x => `${x.name} ${x.minUm}–${x.maxUm} µm`).join(', ')}.` }));
   B.push({ h1: '4. Results' }); B.push({ h2: `4.1 Statistics per ${CP.xName.toLowerCase() || 'slice'}` });
   const others = layers.filter(q => q !== k);
@@ -1151,7 +1215,7 @@ async function generateReport(preview) {
   F(figProfiles(S, layers), `${layers.join(', ')} thickness profiles along the interface, one value per pixel column.`);
   B.push({ h1: '5. Discussion' }); B.push(CP.discussion ? { p: CP.discussion, you: true } : { p: 'To be written by the author (growth kinetics, morphology, barrier layer, uncertainty, comparison with literature).', you: true, empty: true });
   B.push({ h1: '6. Conclusion' }); B.push(CP.conclusion ? { p: CP.conclusion, you: true } : { p: 'To be written by the author.', you: true, empty: true });
-  B.push({ h1: 'Annex – Data files' }); B.push({ p: 'series.csv: compiled values per slice. compilation.json: the slices and their context. Each slice is identified by the SHA-1 of its image file: reopen the image in IMC layer studio to see all its lines, corrections and annotations.' });
+  B.push({ h1: 'Annex – Data files' }); B.push({ p: 'series.csv: compiled values per slice. compilation.json: the slices and their context. Each slice is identified by the SHA-1 of its image file: reopen the image in ' + APP_NAME + ' to see all its lines, corrections and annotations.' });
   if (preview) { const keep = []; for (let i = 0; i < B.length; i++) { const b = B[i]; if (b.you) continue; if (b.h1) { let j = i + 1, any = false; for (; j < B.length && !B[j].h1; j++) if (!B[j].you) any = true; if (!any) { i = j - 1; continue; } } keep.push(b); }
     setState('Done'); cpPrevShow(toHtml(CP.title, keep)); return; }
   setState('Writing the report…', true);
@@ -1168,6 +1232,15 @@ $('cpList').addEventListener('change', e => { const f = e.target.dataset.f, row 
 for (const k of ['title', 'xName', 'xUnit', 'summary', 'discussion', 'conclusion']) $('cp_' + k).addEventListener('input', e => { CP[k] = e.target.value; saveCP(); if (k === 'xName' || k === 'xUnit') cpChart(); });
 $('cp_xName').addEventListener('change', () => renderCompile());
 $('cp_layer').onchange = e => { CP.layer = e.target.value; saveCP(); cpChart(); };
+$('cp_order').value = CP.order || 'list'; $('cp_order').onchange = e => { CP.order = e.target.value; saveCP(); cpChart(); };
+// Reorder the open images (0.6.2, Nicolas: "slices can be reordered from the left pane"): drag in the image list, or ↑ ↓ in Compile. Compile lists open images in this order.
+function moveImg(from, to) { if (from === to || from < 0 || to < 0 || from >= st.imgs.length || to >= st.imgs.length) return; const curIm = st.imgs[st.cur], [im] = st.imgs.splice(from, 1); st.imgs.splice(to, 0, im); st.cur = st.imgs.indexOf(curIm); renderThumbs(); if (!$('tab-comp').closest('#compPage') && !$('tab-comp').classList.contains('on')) return; renderCompile(); }
+$('cpList').addEventListener('click', e => { const b = e.target.closest('.mv'), row = e.target.closest('.cps'); if (!b || !row) return; const i = st.imgs.findIndex(im => im.sha1 === row.dataset.s); moveImg(i, i + +b.dataset.mv); });
+{ let dragI = -1; const T = $('thumbs'), clr = () => T.querySelectorAll('.dropA,.dropB').forEach(t => t.classList.remove('dropA', 'dropB'));
+  T.addEventListener('dragstart', e => { const b = e.target.closest('.thumb'); if (!b) return; dragI = +b.dataset.i; b.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; try { e.dataTransfer.setData('text/plain', 'imc-thumb'); } catch (x) { } });
+  T.addEventListener('dragend', () => { dragI = -1; clr(); T.querySelectorAll('.dragging').forEach(t => t.classList.remove('dragging')); });
+  T.addEventListener('dragover', e => { if (dragI < 0) return; const b = e.target.closest('.thumb'); if (!b) return; e.preventDefault(); e.stopPropagation(); clr(); const r = b.getBoundingClientRect(); b.classList.add(e.clientY < r.top + r.height / 2 ? 'dropA' : 'dropB'); });
+  T.addEventListener('drop', e => { if (dragI < 0) return; const b = e.target.closest('.thumb'); e.preventDefault(); e.stopPropagation(); clr(); if (!b) return; const r = b.getBoundingClientRect(); let to = +b.dataset.i + (e.clientY < r.top + r.height / 2 ? 0 : 1); if (to > dragI) to--; moveImg(dragI, to); dragI = -1; }); }
 $('cpAllOpen').onclick = async () => { for (const im of st.imgs) if (im.sha1) await cpSetSlice(im.sha1, { on: true }); renderCompile(); };
 $('cpGen').onclick = () => generateReport();
 // Report preview (0.6.1, Nicolas: "make a preview of the report like the docx, without conclusion, only data"). Writes nothing; same blocks as the Word file minus your own text.
@@ -1389,7 +1462,7 @@ $('closeModal').addEventListener('keydown', e => { if (e.key === 'Escape') $('cl
 // Check for updates (0.6.1, on click only): asks the public GitHub repo for its releases; nothing about the user's work is sent.
 const vNum = v => String(v || '').replace(/^v/, '').replace(/-test\d+$/, '').split('.').map(n => parseInt(n, 10) || 0), vCmp = (a, b) => { const x = vNum(a), y = vNum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
 $('updBtn').onclick = async () => { const b = $('updBtn'); b.disabled = true; b.textContent = 'Checking…';
-  try { const r = await fetch('https://api.github.com/repos/El8art0/imc-layer-studio/releases?per_page=50', { headers: { Accept: 'application/vnd.github+json' } }); if (!r.ok) throw new Error('GitHub answered ' + r.status);
+  try { let r; try { r = await fetch('https://api.github.com/repositories/1507761559/releases?per_page=50', { headers: { Accept: 'application/vnd.github+json' } }); if (!r.ok) throw 0; } catch (e) { r = await fetch('https://api.github.com/repos/El8art0/imc-layer-studio/releases?per_page=50', { headers: { Accept: 'application/vnd.github+json' } }); } if (!r.ok) throw new Error('GitHub answered ' + r.status); // repository id first (survives a rename), name as fallback
     const L = (await r.json()).filter(x => !x.draft && !x.prerelease), apps = L.filter(x => /^v?\d+\.\d+\.\d+$/.test(x.tag_name)).sort((p, q) => vCmp(q.tag_name, p.tag_name)), models = L.filter(x => /^model-/.test(x.tag_name)).sort((p, q) => (q.published_at || '').localeCompare(p.published_at || ''));
     const a = apps[0], m = models[0], cmp = a ? vCmp(a.tag_name, APP_VERSION) : 0, isTest = /-test\d+$/.test(APP_VERSION);
     const appLine = !a ? 'No app release found.' : cmp > 0 ? `<b>New app version ${esc(a.tag_name)}</b> (${esc(fmtDate(a.published_at))}): <a href="${esc(a.html_url)}" target="_blank" rel="noopener">download</a>.` : cmp === 0 && isTest ? `You use a test build of ${esc(a.tag_name)}, which is now published: <a href="${esc(a.html_url)}" target="_blank" rel="noopener">download the release</a>.` : `The app is up to date (latest release ${esc(a.tag_name)}).`;
@@ -1411,38 +1484,38 @@ function setMode(m) { const lib = m === 'lib', comp = m === 'comp', tc = $('tab-
   if (lib) lpLoad(); else if (!comp) { dispatchEvent(new Event('resize')); draw(); } }
 $('modeSeg').onclick = e => { const b = e.target.closest('button'); if (b) setMode(b.dataset.m); }; $('libFull').onclick = () => setMode('lib');
 async function lpLoad() { $('lpInfo').textContent = 'Reading…'; libCache = await libItems(); $('libN').textContent = libCache.length ? `(${libCache.length})` : '';
-  const stacks = [...new Set(libCache.map(r => r.stackName || ''))].filter(Boolean).sort(), sv = $('lpStack').value; $('lpStack').innerHTML = '<option value="">All</option>' + stacks.map(n => `<option>${esc(n)}</option>`).join(''); $('lpStack').value = stacks.includes(sv) ? sv : '';
+  const stacks = [...new Set(libCache.map(r => r.stackName || ''))].filter(Boolean).sort(), sv = $('lpStack').value; $('lpStack').innerHTML = '<option value="">All</option>' + stacks.map(n => `<option>${esc(n)}</option>`).join(''); $('lpStack').value = stacks.includes(sv) ? sv : ''; { const dv = $('lpDom').value, ds = [...new Set(libCache.map(recDomain))]; $('lpDom').innerHTML = '<option value="">All</option>' + Object.keys(DOMAINS).filter(k => ds.includes(k)).map(k => `<option value="${k}">${DOMAINS[k]}</option>`).join(''); $('lpDom').value = ds.includes(dv) ? dv : ''; }
   const freq = new Map(); libCache.forEach(r => (r.results && r.results.rows || []).forEach(x => { const k = lpKey(x.layer); freq.set(k, (freq.get(k) || 0) + 1); }));
   const all = [...freq.keys()].sort((a, b) => freq.get(b) - freq.get(a)); if (!LP.cols) LP.cols = all.filter(k => !/total/i.test(k)).slice(0, 4);
   $('lpColList').innerHTML = all.length ? all.map(k => `<label><input type="checkbox" value="${esc(k)}" ${LP.cols.includes(k) ? 'checked' : ''}> ${esc(k)} <span class="hint">(${freq.get(k)})</span></label>`).join('') : '<span class="hint">No results yet</span>';
   $('lpGroup').value = LP.group || ''; lpRender(); }
-function lpFilter() { const q = $('lpQ').value.trim().toLowerCase(), stk = $('lpStack').value, cd = $('lpCond').value, sa = $('lpStat').value;
-  return libCache.filter(r => { if (stk && r.stackName !== stk) return false; if (cd && lpType(r) !== cd) return false;
+function lpFilter() { const q = $('lpQ').value.trim().toLowerCase(), dm = $('lpDom').value, stk = $('lpStack').value, cd = $('lpCond').value, sa = $('lpStat').value;
+  return libCache.filter(r => { if (dm && recDomain(r) !== dm) return false; if (stk && r.stackName !== stk) return false; if (cd && lpType(r) !== cd) return false;
     if (sa === 'val' && !r.reviewed) return false; if (sa === 'notval' && r.reviewed) return false; if (sa === 'check' && !r.toCheck) return false; if (sa === 'open' && !st.imgs.some(im => im.sha1 === r.sha1)) return false;
-    return !q || [r.name, sid(r), lpCond(r), r.stackName, r.cond, r.contributor && r.contributor.name].join(' ').toLowerCase().includes(q); }); }
-function lpSortVal(r, k) { if (k === 'name') return (r.name || '').toLowerCase(); if (k === 'sample') return sid(r).toLowerCase().replace(/\d+/g, d => d.padStart(6, '0')); if (k === 'cond') return lpCond(r).toLowerCase(); if (k === 'stack') return (r.stackName || '').toLowerCase();
+    return !q || [r.name, sid(r), lpCond(r), DOMAINS[recDomain(r)], r.stackName, r.cond, r.contributor && r.contributor.name].join(' ').toLowerCase().includes(q); }); }
+function lpSortVal(r, k) { if (k === 'name') return (r.name || '').toLowerCase(); if (k === 'sample') return sid(r).toLowerCase().replace(/\d+/g, d => d.padStart(6, '0')); if (k === 'cond') return lpCond(r).toLowerCase(); if (k === 'stack') return (r.stackName || '').toLowerCase(); if (k === 'domain') return DOMAINS[recDomain(r)];
   if (k === 'saved') return r.savedAt || ''; if (k === 'status') return (r.reviewed ? 2 : 0) + (r.toCheck ? 1 : 0); if (k.startsWith('L:')) { const v = lpVal(r, k.slice(2)); return Number.isFinite(v) ? v : -Infinity; } return ''; }
-function lpGroupKey(r) { const g = LP.group; if (g === 'sample') return r.sample || '(no sample)'; if (g === 'piece') return sid(r) || '(no sample)'; if (g === 'cond') return lpCond(r) || '(condition not set)'; if (g === 'stack') return r.stackName || '(no stack)'; if (g === 'month') return (r.savedAt || '').slice(0, 7) || '(no date)'; return ''; }
+function lpGroupKey(r) { const g = LP.group; if (g === 'sample') return r.sample || '(no sample)'; if (g === 'piece') return sid(r) || '(no sample)'; if (g === 'cond') return lpCond(r) || '(condition not set)'; if (g === 'stack') return r.stackName || '(no stack)'; if (g === 'domain') return DOMAINS[recDomain(r)]; if (g === 'month') return (r.savedAt || '').slice(0, 7) || '(no date)'; return ''; }
 function lpRender() {
   const cols = LP.cols || [], rows = lpFilter(), k = LP.sort, d = LP.dir; rows.sort((a, b) => { const x = lpSortVal(a, k), y = lpSortVal(b, k); return (x < y ? -1 : x > y ? 1 : 0) * d; }); lpRows = rows;
   const th = (key, label, num) => `<th data-k="${key}" class="${num ? 'num ' : ''}${k === key ? 'on' : ''}">${label}${k === key ? (d > 0 ? ' ▲' : ' ▼') : ''}</th>`;
-  $('lpT').tHead.innerHTML = `<tr><th><input type="checkbox" id="lpAll"></th><th></th>${th('name', 'Image')}${th('sample', 'Sample')}${th('cond', 'Condition')}${th('stack', 'Stack')}${th('saved', 'Saved')}${th('status', 'Status')}${cols.map(c => th('L:' + c, esc(c) + ' µm', true)).join('')}</tr>`;
+  $('lpT').tHead.innerHTML = `<tr><th><input type="checkbox" id="lpAll"></th><th></th>${th('name', 'Image')}${th('sample', 'Sample')}${th('cond', 'Condition')}${th('domain', 'Domain')}${th('stack', 'Stack')}${th('saved', 'Saved')}${th('status', 'Status')}${cols.map(c => th('L:' + c, esc(c) + ' µm', true)).join('')}</tr>`;
   const row = r => { const open = st.imgs.some(im => im.sha1 === r.sha1); return `<tr class="lr ${LP.sel.has(r.sha1) ? 'sel' : ''}" data-s="${esc(r.sha1)}"><td><input type="checkbox" ${LP.sel.has(r.sha1) ? 'checked' : ''}></td><td>${r.thumb ? `<img loading="lazy" src="${esc(r.thumb)}" alt="">` : ''}</td>` +
-    `<td class="nm" title="${esc(r.name)}${r._folder ? ' · ' + esc(r._folder) : ''}">${esc(r.name)}</td><td>${esc(sid(r))}</td><td>${esc(lpCond(r))}</td><td>${esc(short(r.stackName || ''))}</td><td style="white-space:nowrap">${esc(fmtDate(r.savedAt))}</td>` +
-    `<td>${open ? '<span class="tag">open</span>' : ''}${r.reviewed ? '<span class="tag" style="background:#2c7a3a">validated</span>' : ''}${r.toCheck ? '<span class="tag" style="background:#b07800">to check</span>' : ''}${r._browser ? '' : '<span class="hint">folder only</span>'}</td>` +
+    `<td class="nm" title="${esc(r.name)}${r._folder ? ' · ' + esc(r._folder) : ''}">${esc(r.name)}</td><td>${esc(sid(r))}</td><td>${esc(lpCond(r))}</td><td>${esc(DOMAINS[recDomain(r)])}</td><td>${esc(DETECT(recDomain(r)) ? short(r.stackName || '') : '')}</td><td style="white-space:nowrap">${esc(fmtDate(r.savedAt))}</td>` +
+    `<td>${open ? '<span class="tag">open</span>' : ''}${r.reviewed ? '<span class="tag" style="background:#2c7a3a">validated</span>' : ''}${r.toCheck ? '<span class="tag" style="background:#b07800">to check</span>' : ''}</td>` +
     cols.map(c => { const v = lpVal(r, c); return `<td class="num">${Number.isFinite(v) ? v.toFixed(2) : ''}</td>`; }).join('') + '</tr>'; };
   let html = ''; if (LP.group) { const G = new Map(); rows.forEach(r => { const g = lpGroupKey(r); if (!G.has(g)) G.set(g, []); G.get(g).push(r); });
     for (const [g, L] of [...G.entries()].sort((a, b) => a[0].localeCompare(b[0]))) { const mean = c => { const v = L.map(r => lpVal(r, c)).filter(Number.isFinite); return v.length ? (v.reduce((p, q) => p + q, 0) / v.length).toFixed(2) + (v.length > 1 ? ` <span class="hint">±${Math.sqrt(v.reduce((p, q) => p + (q - v.reduce((a, b) => a + b, 0) / v.length) ** 2, 0) / (v.length - 1)).toFixed(2)}</span>` : '') : ''; };
-      html += `<tr class="grp"><td></td><td colspan="6">${esc(g)} <span class="hint">· ${L.length} image${L.length > 1 ? 's' : ''}</span></td><td class="hint">mean</td>${cols.map(c => `<td class="num">${mean(c)}</td>`).join('')}</tr>` + L.map(row).join(''); } }
+      html += `<tr class="grp"><td></td><td colspan="7">${esc(g)} <span class="hint">· ${L.length} image${L.length > 1 ? 's' : ''}</span></td><td class="hint">mean</td>${cols.map(c => `<td class="num">${mean(c)}</td>`).join('')}</tr>` + L.map(row).join(''); } }
   else html = rows.map(row).join('');
-  $('lpT').tBodies[0].innerHTML = html || `<tr><td colspan="${8 + cols.length}" class="hint" style="padding:16px">${libCache.length ? 'No image matches these filters.' : 'No processed image yet. Open a micrograph: its work is saved here automatically.'}</td></tr>`;
+  $('lpT').tBodies[0].innerHTML = html || `<tr><td colspan="${9 + cols.length}" class="hint" style="padding:16px">${libCache.length ? 'No image matches these filters.' : 'No processed image yet. Open a micrograph: its work is saved here automatically.'}</td></tr>`;
   const ns = [...LP.sel].filter(s => libCache.some(r => r.sha1 === s)).length; $('lpInfo').textContent = `${rows.length} of ${libCache.length} analyses shown${ns ? ` · ${ns} selected` : ''}${LIB.dir ? ` · main folder: ${LIB.dirName}` : ' · kept in this browser (no main folder)'}. Click a row to select, double-click to open; click a column title to sort.`;
   $('lpOpen').disabled = $('lpExp').disabled = $('lpDel').disabled = !ns; const all = $('lpAll'); if (all) all.checked = rows.length > 0 && rows.every(r => LP.sel.has(r.sha1)); }
 $('lpT').addEventListener('click', e => { const h = e.target.closest('th[data-k]'); if (h) { const key = h.dataset.k; if (LP.sort === key) LP.dir = -LP.dir; else { LP.sort = key; LP.dir = key === 'saved' || key.startsWith('L:') ? -1 : 1; } lpSaveCfg(); lpRender(); return; }
   if (e.target.id === 'lpAll') { const on = e.target.checked; lpRows.forEach(r => on ? LP.sel.add(r.sha1) : LP.sel.delete(r.sha1)); lpRender(); return; }
   const tr = e.target.closest('tr.lr'); if (!tr) return; const s = tr.dataset.s; LP.sel.has(s) ? LP.sel.delete(s) : LP.sel.add(s); lpRender(); });
 $('lpT').addEventListener('dblclick', async e => { const tr = e.target.closest('tr.lr'); if (!tr) return; setMode('an'); await libOpen(tr.dataset.s); });
-['lpQ', 'lpStack', 'lpCond', 'lpStat'].forEach(id => $(id).addEventListener(id === 'lpQ' ? 'input' : 'change', lpRender));
+['lpQ', 'lpDom', 'lpStack', 'lpCond', 'lpStat'].forEach(id => $(id).addEventListener(id === 'lpQ' ? 'input' : 'change', lpRender));
 $('lpGroup').onchange = () => { LP.group = $('lpGroup').value; lpSaveCfg(); lpRender(); };
 $('lpColList').onchange = () => { LP.cols = [...$('lpColList').querySelectorAll('input:checked')].map(i => i.value); lpSaveCfg(); lpRender(); };
 $('lpRef').onclick = lpLoad;

@@ -1,4 +1,4 @@
-**[IMC layer studio](Home)**
+**[MicroStrata](Home)**
 
 - [Installation](Installation)
 - [Quick start](Quick-start)

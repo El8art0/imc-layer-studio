@@ -1,4 +1,5 @@
-// Combines app/ into one HTML file that works without internet: dist/IMC_layer_studio_offline.html
+// Combines app/ into one HTML file that works without internet: dist/MicroStrata_offline.html
+// The modules of app/domains/ are joined in the order of app/domains/index.json: detect.js for the page and the worker, ui.js for the page only.
 // Usage: node scripts/build-offline.mjs          (writes the file)
 //        node scripts/build-offline.mjs --check  (fails if the file is out of date)
 import { readFileSync, writeFileSync, mkdirSync, existsSync } from 'node:fs';
@@ -7,7 +8,7 @@ import { dirname, join } from 'node:path';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const read = p => readFileSync(join(root, p), 'utf8');
-const out = join(root, 'dist', 'IMC_layer_studio_offline.html');
+const out = join(root, 'dist', 'MicroStrata_offline.html');
 
 function replaceOnce(text, from, to) {
   if (text.split(from).length !== 2) throw new Error(`Expected exactly once in the source: ${from}`);
@@ -15,17 +16,21 @@ function replaceOnce(text, from, to) {
 }
 
 const core = read('app/core.js'), app = read('app/app.js'), jszip = read('vendor/jszip-3.10.1.min.js');
-const worker = replaceOnce(read('app/worker.js'), "importScripts('core.js');", '');
-for (const [name, src] of Object.entries({ core, app, worker, jszip }))
+const { order } = JSON.parse(read('app/domains/index.json')), join1 = file => order.map(d => `app/domains/${d}/${file}`).filter(p => existsSync(join(root, p))).map(p => `// ---- ${p}\n${read(p)}`).join('\n');
+const detect = join1('detect.js'), ui = join1('ui.js');
+const worker = replaceOnce(replaceOnce(read('app/worker.js'), "importScripts('core.js');", ''), "importScripts('domains.bundle.js');", '');
+for (const [name, src] of Object.entries({ core, app, worker, jszip, detect, ui }))
   if (/<\/script/i.test(src)) throw new Error(`${name} contains </script: it cannot be inlined as is`);
 
 let html = read('app/index.html');
 // The app is released as this single file, so the license goes inside it.
-html = replaceOnce(html, '<head>', `<head>\n<!--\nIMC layer studio - https://github.com/El8art0/imc-layer-studio\n\n${read('LICENSE').trim()}\n-->`);
-html = replaceOnce(html, '<title>IMC layer studio</title>', '<title>IMC layer studio (offline)</title>');
+html = replaceOnce(html, '<head>', `<head>\n<!--\nMicroStrata - https://github.com/El8art0/imc-layer-studio\n\n${read('LICENSE').trim()}\n-->`);
+html = replaceOnce(html, '<title>MicroStrata</title>', '<title>MicroStrata (offline)</title>');
 html = replaceOnce(html, '<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>',
-  `<script type="text/plain" id="workerSrc">${core}\n${worker}</script>\n<script>${jszip}</script>`);
+  `<script type="text/plain" id="workerSrc">${core}\n${detect}\n${worker}</script>\n<script>${jszip}</script>`);
 html = replaceOnce(html, '<script src="core.js"></script>', `<script>${core}</script>`);
+html = replaceOnce(html, '<script src="domains.bundle.js"></script>', `<script>${detect}</script>`);
+html = replaceOnce(html, '<script src="domains.ui.js"></script>', `<script>${ui}</script>`);
 html = replaceOnce(html, '<script src="app.js"></script>', `<script>${app}</script>`);
 
 if (process.argv.includes('--check')) {

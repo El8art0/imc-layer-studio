@@ -1,7 +1,9 @@
 /* Detection worker: keeps the images and the last result of each, runs the detection and renders the map views. */
 importScripts('core.js');
+importScripts('domains.bundle.js'); // the domain modules (domains/<id>/detect.js), joined by build_domains.py
 const store = {};
 function pack(r, isStack) {
+  if (r.domainId && IMC.domains[r.domainId] && IMC.domains[r.domainId].pack) return Object.assign({ domain: r.domainId }, IMC.domains[r.domainId].pack(r)); // a domain module result
   const cont = r.cont ? r.cont.map(P => P ? Float32Array.from(P.flat()) : null) : null;
   if (isStack) return { kind: 'stack', W: r.W, H: r.H, f: 1, PX: r.PX, pxumOrig: r.PX, b: r.b, placeholder: r.placeholder, thick: r.thick, xUm: r.xUm, lineTh: r.lineTh, cont, weak: r.weak || null, conf: r.conf || null };
   return { kind: 'builtin', W: r.W, H: r.H, f: r.f, PX: r.PX, pxumOrig: r.pxumOrig, b: r.b, aged: r.aged, thick: r.thick, xUm: r.xUm, tCu: r.tCu, cer: r.cer, tNiB: r.tNiB, tIMC: r.tIMC,
@@ -20,12 +22,14 @@ onmessage = e => {
       let workOut = null;
       if (!s.work || s.rot !== m.rot) { s.work = IMC.rotateCrop(s.src, m.rot); s.rot = m.rot; const c = Int32Array.from(s.work.px); workOut = { w: s.work.w, h: s.work.h, buf: c.buffer }; }
       else if (m.wantWork) { const c = Int32Array.from(s.work.px); workOut = { w: s.work.w, h: s.work.h, buf: c.buffer }; }
-      let px = m.pxTyped > 0 ? m.pxTyped : (s.srcPx[m.barUm] ?? (s.srcPx[m.barUm] = IMC.scaleBar(s.src, m.barUm)));
+      let px = m.pxTyped > 0 ? m.pxTyped : (s.srcPx[m.barUm] ?? (s.srcPx[m.barUm] = IMC.scaleBarAnyCorner(s.src, m.barUm)));
       if (!(px > 0)) throw new Error('Scale bar not found: type the px/µm value in Set up.');
       let r, isStack = !!m.stack;
       // contours go last; a later correction of the same line must then follow its contour, otherwise it would have no effect
       const cc = [], ct = [], withContour = new Set();
       for (const c of m.corr || []) { if (c.contour) withContour.add(c.boundary); (withContour.has(c.boundary) ? ct : cc).push(c); }
+      const DM = IMC.domains[m.domain || (isStack && m.stack.crimp ? 'crimp' : 'soldering')];
+      if (DM && DM.analyse) { r = DM.analyse(s.work, px, m); r.domainId = DM.id; r.isStack = false; if (m.noStore) { postMessage({ id, ok: true, res: pack(r) }); return; } s.res = r; const out = pack(r), tr = workOut ? [workOut.buf] : []; postMessage({ id, ok: true, res: out, work: workOut }, tr); return; }
       if (isStack) r = IMC.analyseStack(s.work, m.stack, px, m.removeGreen, cc);
       else { const p = Object.assign(IMC.defaultParams(), m.params, { pxum: px }); r = IMC.analyse(s.work, p, cc); }
       if (ct.length) IMC.applyContours(r, ct, isStack, s.work);
@@ -35,7 +39,12 @@ onmessage = e => {
     }
     if (m.op === 'render') {
       const r = s.res; if (!r) throw new Error('No result'); let img;
-      if (r.isStack) {
+      if (r.domainId && IMC.domains[r.domainId].render) img = IMC.domains[r.domainId].render(r, m.view, s.work, m);
+      else if (m.view === 'phase' && r.cont && r.cont.some(Boolean)) { // follow the contour lines (folds, pockets), not one band per column (0.6.2, Nicolas)
+        const w = s.work.w, h = s.work.h, lab = IMC.contourLabels(r, r.isStack, w, h), o = new Int32Array(w * h);
+        const cols = r.isStack ? r.cfg.layers.map(l => parseInt(String(l.colour).replace('#', ''), 16) | 0) : [0, 1, 2, 3, 6, 8, 7].map(i => IMC.PHASE_COL[i]);
+        for (let i = 0; i < o.length; i++) o[i] = cols[Math.min(cols.length - 1, lab[i])]; img = { w, h, px: o };
+      } else if (r.isStack) {
         if (m.view === 'phase') img = IMC.phaseMapStack(r);
         else if (m.view === 'edges') img = IMC.greyWindow(r.grey, r.W, r.H, m.lo, m.hi, m.bands, m.sigma);
         else img = IMC.greyWindow(r.grey, r.W, r.H, pct(r.grey, 0.02), pct(r.grey, 0.98), false, 1);
@@ -46,7 +55,8 @@ onmessage = e => {
       }
       const c = Int32Array.from(img.px); postMessage({ id, ok: true, w: img.w, h: img.h, buf: c.buffer }, [c.buffer]); return;
     }
-    if (m.op === 'autoContour') { const r = s.res; if (!r || !r.isStack || !r.grey) throw new Error('Automatic contours work with layer stacks for now (not the built-in sample-3 detector)'); const pts = IMC.autoContour(r, m.k); postMessage({ id, ok: true, pts }); return; }
+    if (m.op === 'autoContour') { const r = s.res; if (r && r.domainId) throw new Error('This domain has no layer lines'); if (!r || !r.isStack || !r.grey) throw new Error('Automatic contours work with layer stacks for now (not the built-in sample-3 detector)'); const pts = IMC.autoContour(r, m.k); postMessage({ id, ok: true, pts }); return; }
+    if ((m.op === 'window' || m.op === 'labels') && s.res && s.res.domainId) throw new Error('Not available for this domain');
     if (m.op === 'window') { const r = s.res; postMessage({ id, ok: true, win: r.isStack ? IMC.windowAround(r, m.k) : IMC.traceWindow(r, m.which) }); return; }
     if (m.op === 'labels') {
       const r = s.res, w = s.work.w, h = s.work.h; let lab;

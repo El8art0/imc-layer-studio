@@ -2,7 +2,7 @@
 
 There is nothing to install: the app is one HTML file.
 
-1. Open the [latest release](https://github.com/El8art0/imc-layer-studio/releases/latest). Under **Assets**, click the `IMC_layer_studio….html` file. Its name ends with the version.
+1. Open the [latest release](https://github.com/El8art0/imc-layer-studio/releases/latest). Under **Assets**, click the `MicroStrata….html` file. Its name ends with the version.
 2. If the browser asks whether to keep the file, choose **Keep**.
 3. Move the file to a folder of its own, for example `IMC` in Documents. The browser does not let the app write to Downloads, Desktop or Documents themselves.
 4. Double-click the file. It opens in Chrome or Edge and works without internet.

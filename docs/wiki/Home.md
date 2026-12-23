@@ -1,6 +1,9 @@
-![IMC layer studio](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/banner.svg)
+![MicroStrata](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/banner.svg)
 
-IMC layer studio measures metal and intermetallic (IMC) layers on optical cross-sections. It finds the lines between the layers, lets you correct them, and gives you the thicknesses. It runs in your browser, and your images stay on your PC.
+MicroStrata measures metal and intermetallic (IMC) layers on optical cross-sections. It finds the lines between the layers, lets you correct them, and gives you the thicknesses. It runs in your browser, and your images stay on your PC.
+
+> **New name.** MicroStrata is the new name of IMC layer studio. It is the same app: your saved work, stacks and folders stay valid.
+> The versions published so far still show the old name, also in the file name.
 
 **[⬇ Download the latest version](https://github.com/El8art0/imc-layer-studio/releases/latest)**
 

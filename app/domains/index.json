@@ -1,0 +1,2 @@
+{ "order": ["soldering", "crimp", "pcb", "adhesive", "underfill", "dbc", "amb", "custom"],
+  "note": "Domain modules of MicroStrata, in the order shown in the app. Each folder: detect.js (worker + page), optional ui.js (page), tests/, README.md. build_domains.py joins them into domains.bundle.js (detection, for the worker and the page) and domains.ui.js (page)." }

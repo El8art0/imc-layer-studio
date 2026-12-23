@@ -39,3 +39,12 @@ test('a model that is not better, or not tested enough, can be published but its
 test('wrong tag or missing stack file is refused', () => {
   assert.match(errors({}, [], 'v0.6.0'), /not like/); assert.match(errors({ classes: ['a', 'b', 'c', 'd', 'e', 'f', 'g'] }), /imcstack file is missing/);
 });
+test('a model of another domain, or one that finds regions, says so on its card', () => {
+  assert.equal(errors({ domain: 'soldering', task: 'layers', test_error_pct: null }), '');
+  const crimp = { domain: 'crimp', task: 'regions', test_error_um: null, detector_error_um: null, search_um: null, test_error_pct: 2.5, detector_error_pct: 4 };
+  const classes = ['background', 'terminal', 'strand', 'border', 'void', 'other', 'edge']; assert.equal(errors({ ...crimp, classes }, [], 'model-crimp-v1'), '');
+  const text = card({ ...GOOD, ...crimp, classes }, 'model-crimp-v1', 'x.onnx', 'abc'); assert.match(text, /2\.50 %\*\* \(automatic detection: 4\.00 %\)/); assert.match(text, /Domain \| crimp/); assert.doesNotMatch(text, /WARNING|0\.5\.0|µm\*\*/);
+  assert.match(card({ ...GOOD, ...crimp, classes, test_error_pct: 5 }, 'model-crimp-v1', 'x.onnx', 'abc'), /5\.00 % against 4\.00 %/);
+  assert.match(errors({ ...crimp, classes, test_error_um: 0.2 }), /test_error_um must be null/);
+  assert.match(errors({ domain: 'plate 12' }), /unknown domain/); assert.match(errors({ task: 'x' }), /unknown task/); assert.match(errors({ test_error_pct: 'plate 12' }), /test_error_pct/);
+});

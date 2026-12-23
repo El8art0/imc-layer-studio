@@ -17,13 +17,16 @@ const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 const arg = name => { const i = process.argv.indexOf(name); return i < 0 ? null : process.argv[i + 1]; };
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 });
 const IMC = createRequire(import.meta.url)('../app/core.js');
-const appFile = arg('--app') || join(root, 'dist', 'IMC_layer_studio_offline.html');
+const appFile = arg('--app') || join(root, 'dist', 'MicroStrata_offline.html');
 const IMAGE = join(root, 'samples', 'reflow_10.png'), NAME = 'reflow_10.png';
 const STACK = 'Compatibility stack', NOTE = 'compat note', CONDITION = 'compat condition';
 const tags = git('tag', '--list', 'v*', '--sort=v:refname').split('\n').filter(t => /^v\d+\.\d+\.\d+$/.test(t) && t !== 'v0.1.0');
 if (!tags.includes('v0.3.0') || !tags.includes('v0.4.0')) throw new Error('Git tags are missing: run "git fetch --tags" first');
 // The version being prepared is checked against its own work too, so that a problem shows before it is published, not after.
 const next = 'v' + JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version; if (!tags.includes(next)) tags.push(next);
+
+// The file had another name up to 0.6.1
+const offline = tag => 'dist/' + git('ls-tree', '--name-only', `refs/tags/${tag}`, 'dist/').split('\n').map(f => f.replace('dist/', '')).find(f => /_offline\.html$/.test(f));
 
 const pages = { '/new': readFileSync(appFile, 'utf8') };   // same origin, so the browser storage is shared as in real use
 const server = createServer((q, s) => { s.setHeader('content-type', 'text/html; charset=utf-8'); s.end(pages[q.url] || ''); });
@@ -58,6 +61,8 @@ const tab = async (p, t) => { if (t !== 'comp' && await p.locator('#modeSeg [dat
 const measured = async p => { await p.waitForFunction(() => /\d\.\d\d/.test(document.querySelector('#rt').innerText) && /Done/.test(document.querySelector('#stState').textContent)); await p.waitForTimeout(1200); };
 // "weak N %" is a warning next to the layer name (since 0.6.0), not a value: the thicknesses themselves must be equal
 const values = p => p.$$eval('#rt tbody tr', rows => rows.map(r => r.innerText.replace(/\s+/g, ' ').replace(/ weak \d+ %/, '').trim()));
+// Since 0.6.2 the app asks for the domain when images are opened
+const openImage = async p => { await p.setInputFiles('#fileIn', IMAGE); if (await p.locator('#domModal').count()) await p.click('#domBtns [data-d=soldering]'); await measured(p); };
 const stackName = p => p.$eval('#stackSel', s => s.selectedOptions[0].textContent);
 const stored = (p, key) => p.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
 async function work(p, has) { // what the user sees of the work on the open image
@@ -92,7 +97,7 @@ async function makeWork(p, dir) {
   const has = { library: await p.locator('#tab-lib').count() > 0, compile: await p.locator('#tab-comp').count() > 0, condition: await p.locator('#tcType').count() > 0, note: await p.locator('[data-k=note]').count() > 0, sn: await p.locator('#sn').count() > 0 };
   const stackFile = join(dir, 'to_import.imcstack'), s = IMC.stackReflow(); s.name = STACK; writeFileSync(stackFile, IMC.stackToText(s)); await addStack(p, stackFile);
   if (has.library) { await tab(p, 'lib'); await p.click('#libChoose'); }
-  await p.setInputFiles('#fileIn', IMAGE); await measured(p);
+  await openImage(p);
   await tab(p, 'view'); await p.locator('#lineW').fill('3');
   const box = await p.locator('#stage').boundingBox(), at = (x, y) => [box.x + box.width * x, box.y + box.height * y];
   await tab(p, 'fix'); await p.locator('#pickLines input').first().check(); await p.click('#toolSeg [data-t=poly]');
@@ -137,18 +142,18 @@ async function openWork(tag, old, r) {
     }));
     await r.step(`${tag}: new browser, old main folder, image opened from the PC`, () => fresh(async p => {
       await writeMain(p, old.main); await tab(p, 'lib'); await p.click('#libChoose'); await p.waitForSelector('.lib');
-      await p.setInputFiles('#fileIn', IMAGE); await measured(p); same('work of the folder restored, not overwritten', await work(p, has), before);
+      await openImage(p); same('work of the folder restored, not overwritten', await work(p, has), before);
     }));
     await r.step(`${tag}: new browser, old .imcwork file`, () => fresh(async p => {
       await p.setInputFiles('#wkIn', files.work); await p.waitForTimeout(800);
-      await p.setInputFiles('#fileIn', IMAGE); await measured(p); same('work restored from the file', await work(p, has), before);
+      await openImage(p); same('work restored from the file', await work(p, has), before);
     }));
   }
   await r.step(`${tag}: new browser, old exported files`, () => fresh(async p => {
     await addStack(p, files.stack); same('stack file', await stackName(p), STACK);
     await tab(p, 'save'); await p.setInputFiles('#setIn', files.settings); await p.waitForTimeout(500);
     const want = JSON.parse(readFileSync(files.settings, 'utf8')).params, got = await stored(p, 'imc.params'); same('settings file', Object.fromEntries(Object.keys(want).map(k => [k, got[k]])), want);
-    await p.setInputFiles('#fileIn', IMAGE); await measured(p); await p.setInputFiles('#annIn', files.annotations); await p.waitForTimeout(400);
+    await openImage(p); await p.setInputFiles('#annIn', files.annotations); await p.waitForTimeout(400);
     same('annotation file', await p.textContent('#annCount'), before.annotations);
     const map = join(dirname(files.training), 'labels.png'); writeFileSync(map, execFileSync('unzip', ['-p', files.training, 'labels/*.png'], { maxBuffer: 1 << 26 }));
     await p.locator('#cmSnap').setChecked(false); await p.setInputFiles('#cmIn', map); await p.waitForTimeout(500); await measured(p);
@@ -156,6 +161,7 @@ async function openWork(tag, old, r) {
     check('training class map gives the same thicknesses (0.05 µm)', a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 0.05), `${a} instead of ${b}`);
   }));
   await r.step(`${tag}: new browser, old training zip from another person`, () => fresh(async p => {
+    await tab(p, 'lib'); await p.click('#libChoose'); await p.waitForTimeout(500); // since 0.6.2 the library lists the main folder only
     await p.setInputFiles('#contribIn', files.training); await openFromLibrary(p, /reflow_10(_[0-9a-f]{8})?\.png/); const now = await work(p, {});
     const num = v => v.map(x => +/(\d+\.\d+)/.exec(x)[1]), a = num(now.values), b = num(before.values);
     check('same thicknesses (0.05 µm)', a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 0.05), `${a} instead of ${b}`);
@@ -166,7 +172,7 @@ async function openWork(tag, old, r) {
 const keep = arg('--keep'), folder = keep || mkdtempSync(join(tmpdir(), 'imc-compat-'));
 async function testVersion(tag) {
   const r = report(), dir = join(folder, tag); mkdirSync(dir, { recursive: true });
-  pages['/' + tag] = tag === next ? readFileSync(appFile, 'utf8') : git('show', `refs/tags/${tag}:dist/IMC_layer_studio_offline.html`);
+  pages['/' + tag] = tag === next ? readFileSync(appFile, 'utf8') : git('show', `refs/tags/${tag}:${offline(tag)}`);
   const context = await newContext();
   await r.step(`${tag}: making work with this version`, async () => {
     const page = await start(context, tag, r), old = await makeWork(page, dir); await page.close(); old.context = context;

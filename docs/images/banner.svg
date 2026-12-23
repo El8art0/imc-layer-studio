@@ -1,4 +1,4 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-label="IMC layer studio: measure intermetallic layers in the browser">
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1200 320" role="img" aria-label="MicroStrata: measure intermetallic layers in the browser">
   <defs><clipPath id="r"><rect width="1200" height="320" rx="18"/></clipPath></defs>
   <g clip-path="url(#r)" font-family="Archivo, 'Segoe UI', Helvetica, Arial, sans-serif">
     <rect width="1200" height="320" fill="#141518"/>
@@ -14,7 +14,7 @@
       <g stroke="#141518" stroke-width="3"><path d="M400 201 V268"/><path d="M390 201 H410 M390 268 H410"/></g>
       <text x="418" y="242" font-size="22" font-weight="700" fill="#141518">µm</text>
     </g>
-    <text x="56" y="142" font-size="66" font-weight="800" fill="#fff">IMC layer <tspan fill="#e07a4f">studio</tspan></text>
+    <text x="56" y="142" font-size="82" font-weight="800" fill="#fff">Micro<tspan fill="#e07a4f">Strata</tspan></text>
     <text x="58" y="194" font-size="25" fill="#d5d7db">Measure intermetallic layer thickness</text>
     <text x="58" y="228" font-size="25" fill="#d5d7db">on micrographs, right in your browser.</text>
     <rect x="58" y="254" width="72" height="6" rx="3" fill="#c8542a"/>

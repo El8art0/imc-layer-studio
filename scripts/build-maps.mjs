@@ -12,7 +12,7 @@ const { version } = JSON.parse(readFileSync(join(root, 'package.json'), 'utf8'))
 // ---- what the app map says. State: 'done' (available) or 'dev' (in development)
 const STEPS = {
   image: ['Image', ['PNG or JPG, stays', 'on your PC'], 'done'],
-  setup: ['1  Set up', ['sample, stack, scale,', 'levelling, U-Net model'], 'done'],
+  setup: ['1  Set up', ['domain, stack, scale,', 'levelling, U-Net model'], 'done'],
   view: ['2  View', ['phases, false colour,', 'edges'], 'done'],
   fix: ['3  Fix lines', ['redraw or shape a', 'line, check by hand'], 'done'],
   save: ['4  Save', ['thicknesses, series', 'table, CSV, PNG, zip'], 'done'],
@@ -24,14 +24,14 @@ const STEPS = {
   report: ['Report', ['charts and growth', 'across the series'], 'done']
 };
 const HISTORY = [
-  ['Fiji panel', 'v1.1 to v1.7', ['the original', 'ImageJ plugin'], 'done'],
-  ['Web app', 'v0.1.0', ['same detection,', 'in the browser'], 'done'],
+  ['Web app', 'v0.1.0', ['from our Fiji', '(ImageJ) panel'], 'done'],
   ['Annotations', 'v0.2.0', ['sample images,', 'first release zip'], 'done'],
   ['Library', 'v0.3.0', ['saved work, one', 'folder per image'], 'done'],
   ['Compile', 'v0.4.0', ['a report from', 'several images'], 'done'],
   ['U-Net', 'v0.5.0', ['your own model,', 'validated images'], 'done'],
   ['Contours', 'v0.6.0', ['undercuts, Shape', 'tool, outliers'], 'done'],
-  ['Full screens', 'v0.6.1', ['library table,', 'Compile, SN'], 'done']
+  ['Full screens', 'v0.6.1', ['library table,', 'Compile, SN'], 'done'],
+  ['Domains', 'v0.6.2', ['crimp, new name', 'MicroStrata'], 'done']
 ];
 const latest = HISTORY.filter(h => h[3] === 'done').at(-1)[1];
 if (latest !== 'v' + version) throw new Error(`HISTORY ends at ${latest} but package.json says ${version}: update scripts/build-maps.mjs`);
@@ -73,7 +73,7 @@ function appMap() {
     if (i) out.push(`<path d="M${X2(i - 1) + 24} ${y} H${x - 12}" stroke="${c}" stroke-width="4"${state === 'dev' ? ' stroke-dasharray="8 6"' : ''}/>`);
     out.push(`<circle cx="${x}" cy="${y}" r="11" fill="${state === 'dev' ? BG : c}" stroke="${c}" stroke-width="4"/>`,
       text(X2(i), y + 44, name, { size: 21, bold: true, fill: TEXT }), text(X2(i), y + 69, ver, { size: 17, bold: true, fill: c }), ...lines.map((l, j) => text(X2(i), y + 95 + j * 22, l, { size: 16.5 }))); });
-  return page(1200, 774, `Map of IMC layer studio ${version}: from image to series report, and version history`, out);
+  return page(1200, 774, `Map of MicroStrata ${version}: from image to series report, and version history`, out);
 }
 
 function codeMap() {
@@ -85,7 +85,7 @@ function codeMap() {
 
   // page
   zone(30, 74, 590, 526, 'The page: what you see and click', PAGE);
-  file(48, 122, 554, 66, 'index.html', ['tabs, buttons and styles']);
+  file(48, 122, 268, 66, 'index.html', ['tabs, buttons and styles']); file(334, 122, 268, 66, 'domains/', ['a module for each domain']);
   out.push(rect(48, 202, 554, 382), text(62, 230, 'app.js', { size: 18, bold: true, fill: TEXT, mono: true }), text(136, 230, 'the interface', { size: 16 }));
   [['Images', 'open, decode, SHA-1'], ['Layer stacks', 'choose, edit, import'], ['Detection', 'automatic or U-Net'], ['Fix lines', 'corrections, spot checks'],
     ['Views and drawing', 'image, maps, lines, zoom'], ['Annotations', 'a separate layer'], ['Results and exports', 'tables, files, training data'], ['Saved work and library', 'save, recognise, reopen'], ['Compile', 'choose the slices, fit the trend, write the Word and HTML report']]
@@ -113,7 +113,7 @@ function codeMap() {
   zone(30, 836, 1140, 142, 'From the source to the download', TOOL);
   [['app/ + vendor/', ['source files and JSZip'], 246], ['build-offline.mjs', ['puts all in one file'], 246], ['dist/', ['one offline HTML file'], 246], ['package-release.mjs', ['app file, sample pack'], 258]]
     .reduce((x, [n, l, w], i) => { file(x, 884, w, 74, n, l); if (i) out.push(arrow(`M${x - 33} 921 H${x - 4}`)); return x + w + 36; }, 48);
-  return page(1200, 1002, `Map of the code of IMC layer studio ${version}: page, worker, storage and build`, out);
+  return page(1200, 1002, `Map of the code of MicroStrata ${version}: page, worker, storage and build`, out);
 }
 
 let stale = false;

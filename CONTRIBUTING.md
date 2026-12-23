@@ -69,7 +69,7 @@ The user guide is written in `docs/wiki/`. Edit it there, not on the wiki itself
 made when Nicolas decides, once `package.json` and `CHANGELOG.md` have the same number
 with the version and date set in `app/index.html` (`imc-version`, `imc-release-date`), and the version added to `HISTORY` in `scripts/build-maps.mjs` (`npm run check` fails otherwise).
 Nicolas publishes the release on GitHub; `.github/workflows/release.yml` then adds the app to it, as the single file
-`IMC_layer_studio_vX.Y.Z.html`.
+`MicroStrata_vX.Y.Z.html`.
 
 ## Sample pack
 
@@ -93,5 +93,8 @@ A trained U-Net can be released on its own, without a new version of the app. It
 4. **Publish**: only when Nicolas agrees. The release has the same tag, `main` as target, the card as text, and the label
    **None** instead of **Latest**. `.github/workflows/model.yml` adds the files, deletes the branch, and makes sure that
    the latest release is still the app.
+
+A model may name its `domain` (`soldering` if missing) and its `task`: `layers` (the default, errors in µm) or `regions`, such as
+the strands of a crimp (errors in %, no `.imcstack` file).
 
 A published model is never replaced: a better one gets the next number.

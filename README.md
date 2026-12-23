@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/images/banner.svg" alt="IMC layer studio" width="100%">
+  <img src="docs/images/banner.svg" alt="MicroStrata" width="100%">
 </p>
 
 <p align="center">
@@ -15,8 +15,11 @@
   &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-IMC layer studio measures metal and intermetallic (IMC) layers on optical cross-sections: Ni, Cu₆Sn₅, Cu₃Sn and others.
+MicroStrata measures metal and intermetallic (IMC) layers on optical cross-sections: Ni, Cu₆Sn₅, Cu₃Sn and others.
 Open a micrograph, and it finds the lines between the layers. Correct them where needed, then read and export the thicknesses.
+
+> **New name.** MicroStrata is the new name of IMC layer studio. It is the same app: your saved work, stacks and folders stay valid.
+> The versions published so far still show the old name, also in the file name.
 
 ![Aged sample with the detected layer lines and measured thicknesses](docs/images/overview.jpg)
 
@@ -33,7 +36,7 @@ Open a micrograph, and it finds the lines between the layers. Correct them where
 
 ## Get started
 
-1. Open the [latest release](https://github.com/El8art0/imc-layer-studio/releases/latest). Under **Assets**, click the `IMC_layer_studio….html` file.
+1. Open the [latest release](https://github.com/El8art0/imc-layer-studio/releases/latest). Under **Assets**, click the `MicroStrata….html` file.
 2. Move the file to a folder of its own and double-click it. It opens in Chrome or Edge.
 3. Click **Open micrographs** and choose an image. To try the app, use the [sample pack](https://github.com/El8art0/imc-layer-studio/releases/tag/samples-v1): 9 micrographs with their [expected values](samples/README.md).
 

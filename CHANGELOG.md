@@ -4,6 +4,21 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
+## [0.6.2] - 2026-12-23
+
+### Added
+- **Domains**: when you open images, choose Soldering, Crimp, PCB, Adhesive, Underfill, DBC, AMB or Custom. The domain is saved with the
+  image, and the library can filter and group by it. Detection exists for Soldering and Crimp; the others open for viewing and annotation.
+- **Crimp**: void rate, compaction, number of strands and their areas on a cross-section of a crimped terminal, with the void mask and
+  the strands in colour.
+- Images can be reordered in the list on the left, or with the arrows in Compile. The report follows that order.
+
+### Changed
+- The app is now called **MicroStrata** (before: IMC layer studio). Work saved with earlier versions stays valid.
+- The library shows the main folder only. When you open the app, work already in the folder is removed from the browser's memory. If some
+  work is only in the browser, the app asks what to do with it first.
+- Blend follows the contour lines, undercuts included.
+
 ## [0.6.1] - 2026-12-23
 
 ### Added
