@@ -1,5 +1,5 @@
 <!DOCTYPE html>
-<html lang="en">
+<html lang="en" data-theme="dark">
 <head>
 <meta charset="utf-8">
 <title>IMC layer studio</title>
@@ -10,10 +10,10 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&display=swap" rel="stylesheet">
 <style>
-:root{color-scheme:light dark;
+:root{color-scheme:dark; /* 0.6.1: always dark (Nicolas) */
 --bg:light-dark(#ffffff,#0e0e0e);--panel:light-dark(#ffffff,#151515);--soft:light-dark(#f2f2f0,#1d1d1d);--line:light-dark(#dcdcd8,#2e2e2e);
 --ink:light-dark(#111111,#ededed);--mute:light-dark(#5d6168,#a2a6ad);--acc:#c8542a;--acc2:light-dark(#a8411d,#e07a4f);--stage:#1b1c1f;--warn:light-dark(#b04000,#ff9a5c);--ok:light-dark(#137a3a,#55c486)}
-:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+:root[data-theme=light],:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
 html,body{height:100%}
 body{margin:0;background:var(--bg);color:var(--ink);font:15px/1.45 Archivo,system-ui,sans-serif;overflow:hidden}
@@ -72,7 +72,7 @@ nav.tabs button{padding-inline:6px;white-space:nowrap;font-size:14px}
 #res .meta{font-size:13px;color:var(--mute)}
 table{border-collapse:collapse;width:100%}
 #rtWrap{max-height:28vh;overflow:auto}@media (max-height:720px){#rtWrap{max-height:21vh}#rt td,#rt th{padding:1px 4px!important;font-size:12px!important}#res{padding:6px 10px!important}#res .meta{font-size:12px}}
-.fwarn{margin:4px 0;padding:5px 8px;border-radius:8px;background:#fff3cd;color:#5c4400;border:1px solid #e0b300;font-size:12px;line-height:1.35}.fwarn .mini{margin-left:4px}@media (prefers-color-scheme:dark){.fwarn{background:#3d3000;color:#ffe08a;border-color:#8a6d00}}
+.fwarn{margin:4px 0;padding:5px 8px;border-radius:8px;background:#3d3000;color:#ffe08a;border:1px solid #8a6d00;font-size:12px;line-height:1.35}.fwarn .mini{margin-left:4px}.fwarn.info{background:var(--soft);color:var(--mute);border-color:var(--line)}
 #res .hbtn{display:flex;gap:4px;flex:none}#res .mini.on{background:var(--acc);color:#fff;border-color:var(--acc)}#exclNote{display:block;font-size:12px;line-height:1.3;margin-top:3px}#exclNote:empty{display:none}#res .head .img{min-width:0;flex:1}#res .head{align-items:center}#res.fold #rtWrap{display:none}#rtMini{display:none;font-size:12px;line-height:1.35}#res.fold #rtMini{display:block}
 .fwin{position:fixed;z-index:15;background:var(--panel);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 28px rgba(0,0,0,.35);resize:both;overflow:hidden;display:flex;flex-direction:column;min-width:300px;min-height:140px}.fwin[hidden]{display:none}
 .fwh{cursor:move;display:flex;gap:8px;align-items:baseline;padding:6px 8px 6px 12px;border-bottom:1px solid var(--line);user-select:none}.fwh .hint{flex:1;font-size:11px}.fwh .x{border:0;background:transparent;font-size:16px;min-height:0;padding:0 6px;cursor:pointer}

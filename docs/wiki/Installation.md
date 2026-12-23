@@ -4,9 +4,11 @@ There is nothing to install: the app is one HTML file.
 
 1. Open the [latest release](https://github.com/El8art0/imc-layer-studio/releases/latest). Under **Assets**, click the `IMC_layer_studio….html` file. Its name ends with the version.
 2. If the browser asks whether to keep the file, choose **Keep**.
-3. Double-click the downloaded file. It opens in Chrome or Edge and works without internet.
+3. Move the file to a folder of its own, for example `IMC` in Documents. The browser does not let the app write to Downloads, Desktop or Documents themselves.
+4. Double-click the file. It opens in Chrome or Edge and works without internet.
+5. Click **Choose folder…** in the note at the top right, and choose the folder of step 3.
 
-To keep your work in files, make a folder on your PC and choose it as the main folder: see [Library and saved work](Library-and-saved-work). Other exports go to your browser's **Downloads** folder.
+The app then keeps your work, your images and your exports in that folder: see [Library and saved work](Library-and-saved-work). Without it, the work stays in the browser and exports go to **Downloads**.
 
 ## Sample images
 

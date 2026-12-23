@@ -26,8 +26,8 @@ The **Library** tab lists every image you have processed, with its date, stack a
 
 By default, the work is kept in your browser. To keep it on your PC as well:
 
-1. Open the **Library** tab and click **Choose main folder…**
-2. Choose a folder, for example a new folder `IMC` in Documents, and allow the browser to write to it.
+1. Click **Choose folder…** in the note at the top right, or **Choose main folder…** in the **Library** tab.
+2. Choose a folder, for example the one that holds the app, and allow the browser to write to it. The browser refuses Downloads, Desktop and Documents themselves, but accepts a folder inside them.
 
 This works in Chrome and Edge. Each image then gets its own folder:
 
@@ -53,6 +53,7 @@ The main folder can also hold:
 | Folder | Contents |
 |---|---|
 | `compilations/` | [Series reports](Compile-a-series) |
+| `exports/` | The files you export. An export never replaces an earlier one: the next one ends in `_2` |
 | `training/` | [Validated images](Training-data) and their layers |
 | `models/` | [U-Net models](U-Net-detection) you put there yourself. The app only reads them |
 

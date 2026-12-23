@@ -20,11 +20,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 - **Smooth line** option for each line in the stack editor, off by default: it smooths the line itself instead of the layer thickness.
 - Warning with a **Reconnect folder** button when the browser has withdrawn access to the main folder. Images worked on meanwhile are
   written when you reconnect.
+- Working folder: the app suggests its own folder as the main folder. Exports then go to `exports/` there instead of Downloads, never
+  over an earlier export, and **Open micrographs** starts there.
 - Notes in the test condition, for every type.
 - Training data: `contours/` holds the full shape of each line.
 - Procedure and checks to release a U-Net model on its own, without a new version of the app.
 
 ### Changed
+- The interface is always dark, whatever the setting of your PC. The Word and HTML reports stay light, for printing.
 - The results table is more compact, scrolls, and folds to one line, so the tabs have more room.
 - The app is one `.html` file to download, without a zip.
 - A Freehand line that turns back by more than 2 px is now kept as a contour. Before, it was reduced to one height per column.
@@ -32,6 +35,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ### Fixed
 - In 2 View and 3 Fix, the buttons and boxes to choose a line were cut off from the line names (since 0.5.0).
+- Before an image was open, 1 Set up showed the test condition fields of every type at once.
 - Opening an image whose work was only in the main folder, for example on another PC, replaced that work with an empty one.
   The work is now restored. If an image has different work in the browser and in the folder, a copy of the one replaced is kept in
   `earlier_work/`.

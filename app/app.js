@@ -380,7 +380,7 @@ function drawBox(rows) { const c = $('boxPlot'), win = $('boxWin'); if (!c) retu
   if (!rows.length) { c.style.height = '0px'; $('boxNote').textContent = 'no results'; return; }
   const same = $('boxSame').checked, dpr = devicePixelRatio || 1, Wc = Math.max(200, c.parentNode.clientWidth - 16), rh = 22, axis = same ? 18 : 0, Hc = rows.length * rh + 4 + axis;
   c.width = Wc * dpr; c.height = Hc * dpr; c.style.height = Hc + 'px'; const o = c.getContext('2d'); o.scale(dpr, dpr);
-  const dark = matchMedia('(prefers-color-scheme: dark)').matches, ink = dark ? '#ddd' : '#222'; o.font = '11px Archivo, sans-serif'; o.textBaseline = 'middle';
+  const dark = true, ink = dark ? '#ddd' : '#222'; o.font = '11px Archivo, sans-serif'; o.textBaseline = 'middle';
   const nm = r => r.name.replace(/\s+/g, ' '), tot = r => /total/i.test(r.name);
   let lab = 0, vw = 0; rows.forEach(r => { lab = Math.max(lab, o.measureText(nm(r)).width); if (r.Q) vw = Math.max(vw, o.measureText(f2(r.Q.min)).width, o.measureText(f2(r.Q.max)).width); });
   lab = Math.min(lab, Wc * 0.4); const x0 = 2 + lab + 8 + vw + 6, x1 = Wc - vw - 6;
@@ -418,7 +418,7 @@ function updateAll() {
   $('rt').tBodies[0].innerHTML = OR.map(x => { const S2 = ex ? x.stIn : x.st; return `<tr><td><span class="sw" style="background:${x.col || 'transparent'};${x.col ? '' : 'border-color:transparent'}"></span>${esc(x.name)}${x.est ? ' <span class="est">≈ trace line</span>' : ''}${x.weakPct >= 1 ? ` <span class="est" title="The line has no clear edge over ${x.weakPct.toFixed(0)} % of the width (View › Show weak edges marks it): the thickness there is a guess. Value on the clear part only: ${x.stStrong ? f2(x.stStrong[0]) + ' ± ' + f2(x.stStrong[1]) + ' µm' : '–'}">weak ${x.weakPct.toFixed(0)} %</span>` : ''}${x.nOut && ex ? ` <span class="hint" title="Outside 1.5 × IQR of the box plot">without ${x.pctOut.toFixed(0)} % outliers</span>` : ''}</td><td class="${x.est ? 'est' : ''}">${x.est ? '≈ ' : ''}${f2(S2[0])} ± ${f2(S2[1])}${x.nOut && ex ? `<br><span class="hint">all: ${f2(x.st[0])}</span>` : ''}</td><td>${f2(S2[2])}</td></tr>`; }).join('');
   drawBox(OR); $('exclOut').checked = ex; { const WR = OR.filter(x => x.weakPct >= 1 && !/total/i.test(x.name)); $('exclNote').innerHTML = [ex && OR.some(x => x.nOut) ? 'Outliers excluded.' : '', WR.length ? 'Weak edge = no clear edge, the line is a guess there (View › Show weak edges). On clear edges only: ' + WR.map(x => `${esc(x.name.replace(/^\S+\s+/, ''))} <b>${x.stStrong ? f2(x.stStrong[0]) : '–'}</b>`).join(', ') + ' µm' : ''].filter(Boolean).join(' '); }
   $('rtMini').innerHTML = OR.filter(x => !/total/i.test(x.name)).map(x => { const S2 = ex ? x.stIn : x.st; return `<span style="white-space:nowrap"><span class="sw" style="background:${x.col || 'transparent'}"></span>${esc(x.name.replace(/^\S+\s+/, ''))} <b>${x.est ? '≈' : ''}${f2(S2[0])}</b></span>`; }).join(' · ');
-  $('closeImg').hidden = !im; folderUi();
+  $('closeImg').hidden = !im; $('showBox').hidden = !im; $('rtFold').hidden = !im; folderUi();
   $('scaleInfo').textContent = r ? `${f2(r.pxumOrig)} px/µm ${im.pxTyped > 0 ? '(typed)' : '(read from the ' + im.barUm + ' µm bar)'}` : '–';
   renderLineLists(); renderCorr(); renderMeasures(); drawCharts(); draw();
 }
@@ -450,7 +450,14 @@ function updateSeries() {
 function seriesCsv() { const t = $('seriesTable'); const rows = [...t.rows].map(r => [...r.cells].map(c => { const v = c.textContent; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')); return rows.join('\n') + '\n'; }
 
 // ------------------------------------------------------------------ exports
+// Working folder (0.6.0, Nicolas): exports go to <main folder>/exports/ and Open starts in the main folder. Browsers cannot reach the html's own
+// folder by themselves, so the app asks once to pick it (its path is shown) and keeps it as the main folder.
+const HTML_DIR = (() => { if (location.protocol !== 'file:') return ''; const p = decodeURIComponent(location.pathname), win = /^\/[A-Za-z]:/.test(p); return (win ? p.slice(1).replace(/\//g, '\\') : p).replace(/[\\/][^\\/]*$/, ''); })();
+// an export never replaces an earlier one: name.csv, then name_2.csv… (the same content again keeps its name)
+async function freeExport(name, blob) { const m = /^(.*?)(\.[A-Za-z0-9]+)?$/.exec(name), hex = async b => sha1Of(await b.arrayBuffer()), h = await hex(blob);
+  for (let i = 1; ; i++) { const n = i === 1 ? name : `${m[1]}_${i}${m[2] || ''}`; let f; try { f = await readFile(LIB.dir, 'exports/' + n); } catch (e) { return n; } if (f.size === blob.size && await hex(f) === h) return n; } }
 async function saveFile(name, blob) {
+  if (LIB.dir && (await dirOk(false) || await dirOk(true))) { try { const b = blob instanceof Blob ? blob : new Blob([blob]); name = await freeExport(name, b); await writeFile(LIB.dir, 'exports/' + name, b); toast(`Saved in ${LIB.dirName}/exports/${name}`); folderUi(); return true; } catch (e) { toast('Folder not written, downloading instead: ' + (e.message || e)); } }
   if (!st.dl) { toast('Downloads are not available in this view'); return false; }
   try { await st.dl.save({ filename: name, data: blob }); return true; } catch (e) { toast('Not saved: ' + (e.message || e)); return false; }
 }
@@ -553,7 +560,10 @@ function renderAdv() {
 // ------------------------------------------------------------------ wiring
 function toast(t) { const e = $('toast'); e.textContent = t; e.style.display = 'block'; clearTimeout(toast.t); toast.t = setTimeout(() => e.style.display = 'none', 3200); }
 const bindRange = (id, fn) => { const e = $(id); e.addEventListener('input', () => { const o = e.nextElementSibling; if (o && o.tagName === 'OUTPUT') o.textContent = e.value; fn(+e.value); }); };
-$('openBtn').onclick = $('openBtn2').onclick = () => $('fileIn').click();
+$('openBtn').onclick = $('openBtn2').onclick = async () => {
+  if (window.showOpenFilePicker && LIB.dir) { try { const hs = await window.showOpenFilePicker({ id: 'imc-open', startIn: LIB.dir, multiple: true, types: [{ description: 'Micrographs', accept: { 'image/*': ['.png', '.jpg', '.jpeg', '.tif', '.tiff', '.bmp', '.webp'] } }, { description: 'Saved work', accept: { 'application/json': ['.imcwork', '.json'] } }] });
+    openFiles(await Promise.all(hs.map(h => h.getFile()))); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  $('fileIn').click(); };
 $('fileIn').onchange = e => { openFiles([...e.target.files]); e.target.value = ''; };
 for (const t of [document.body]) { t.addEventListener('dragover', e => { e.preventDefault(); }); t.addEventListener('drop', e => { e.preventDefault(); if (e.dataTransfer.files.length) openFiles([...e.dataTransfer.files]); }); }
 $('thumbs').onclick = e => { const b = e.target.closest('.thumb'); if (b) select(+b.dataset.i); };
@@ -865,7 +875,7 @@ window.imcUseFolder = async (handle, name) => { LIB.canFolder = true; LIB.dir = 
 async function chooseFolder() {
   if (!LIB.canFolder) { toast('This view cannot write to a folder: use the offline file in Chrome or Edge'); return; }
   try { LIB.dir = await window.showDirectoryPicker({ id: 'imc-studio', mode: 'readwrite' }); } catch (e) { if (e && e.name !== 'AbortError') toast('Folder access refused here: use the offline file in Chrome or Edge'); return; }
-  LIB.dirName = LIB.dir.name; await metaPut('dir', LIB.dir); toast('Main folder: ' + LIB.dirName);
+  LIB.dirName = LIB.dir.name; await metaPut('dir', LIB.dir); toast('Working folder: ' + LIB.dirName); folderUi();
   await folderReconnect();
 }
 async function scanFolder() {
@@ -904,13 +914,15 @@ $('libList').onclick = async e => { const b = e.target.closest('button'), row = 
   if (b.dataset.a === 'open') libOpen(s); else { const r = libCache.find(x => x.sha1 === s); if (r) { const c = Object.assign({}, r); delete c._folder; delete c._browser; saveFile(folderName(r.name, r.sha1) + '.imcwork', new Blob([JSON.stringify({ app: 'IMC layer studio', kind: 'saved work', version: 1, items: [c] }, null, 1)], { type: 'application/json' })); } } };
 $('libSearch').oninput = () => renderLibrary();
 $('libChoose').onclick = chooseFolder;
-$('libReconnect').onclick = folderReconnect; $('folderRe').onclick = folderReconnect;
+$('libReconnect').onclick = folderReconnect; $('folderRe').onclick = () => LIB.dir ? folderReconnect() : chooseFolder();
 $('libExportAll').onclick = () => wkExport(true); $('libImport').onclick = () => $('wkIn').click();
 metaGet('dir').then(d => { if (d && d.kind === 'directory' && !LIB.external) { LIB.dir = d; LIB.dirName = d.name; } renderLibrary(); folderUi(); });
 // Main-folder access (0.6.0): browsers withdraw it when the page is reopened. While it is missing, a warning sits under the image name with a
 // Reconnect button, and every image saved meanwhile is listed in meta 'folderPending' (sha1s); on reconnect they are all written.
 async function folderPendAdd(sha1) { const l = (await metaGet('folderPending')) || []; if (!l.includes(sha1)) { l.push(sha1); await metaPut('folderPending', l); } }
-async function folderUi() { const w = $('folderWarn'); if (!w) return; if (!LIB.dir || await dirOk(false)) { w.hidden = true; return; }
+async function folderUi() { const w = $('folderWarn'); if (!w) return;
+  if (!LIB.dir && LIB.canFolder && OFFLINE) { w.classList.add('info'); $('folderWarnT').textContent = `Working folder not set: exports go to Downloads. Pick the folder of this html${HTML_DIR ? ` (${HTML_DIR})` : ''} once; exports and images will then use it.${/[\\/](Downloads|Desktop|Documents)$/i.test(HTML_DIR) ? ' The browser refuses Downloads, Desktop and Documents themselves: move this html to a folder of its own first.' : ''}`; $('folderRe').textContent = 'Choose folder…'; w.hidden = false; return; }
+  w.classList.remove('info'); $('folderRe').textContent = 'Reconnect folder'; if (!LIB.dir || await dirOk(false)) { w.hidden = true; return; }
   const n = ((await metaGet('folderPending')) || []).length; $('folderWarnT').textContent = `Not written to the main folder "${LIB.dirName}": the browser asks for access again after the page is reopened.${n ? ` ${n} image${n > 1 ? 's' : ''} waiting.` : ''} Work is kept in this browser meanwhile.`; w.hidden = false; }
 async function folderReconnect() { if (!LIB.dir) return; if (!(await dirOk(true))) { toast('Folder access refused'); folderUi(); return; }
   setState('Writing to the main folder…', true); await folderSaveAll(); let n = 0;
@@ -1332,3 +1344,4 @@ $('closeImg').onclick = closeImage; $('clCancel').onclick = () => $('closeModal'
 $('clSave').onclick = () => { const im = cur(); if (im) doClose(im, 'save'); }; $('clDiscard').onclick = () => { const im = cur(); if (im) doClose(im, 'discard'); };
 $('closeModal').addEventListener('keydown', e => { if (e.key === 'Escape') $('closeModal').classList.remove('on'); });
 }
+tcUi(); // no condition fields before an image is open
