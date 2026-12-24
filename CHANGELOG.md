@@ -24,13 +24,14 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 - **Sample 3**: a new stack, "steady Cu6Sn5 line", is the default for new images. On aged joints the top of the Cu6Sn5 is drawn half-way
   between its two possible positions, and the results give the mean for both. These two values are not an uncertainty. Images measured before keep their stack and values.
 - When no IMC outline is found with the grain contour, the results say "not found: no value". Draw the line by hand to get one. The report
-  leaves these slices out of the trend, names them, and marks the layers with weak edges.
+  leaves these slices out of the trend, names them, and marks the layers with weak edges (hollow points in the charts, a column in the series CSV).
 - The library shows the main folder only. When you open the app, work already in the folder is removed from the browser's memory. If some
   work is only in the browser, the app asks what to do with it first.
 - Blend follows the contour lines, undercuts included.
 
 ### Fixed
 - Imported work (`.imcwork` and training zips from other people) is written to the main folder at once.
+- Report: the charts and the summary follow the value of each slice (number of reflows, time…), not the order of the list.
 - Double-click on a row of the full-screen library opens the image.
 
 ## [0.6.1] - 2026-12-23

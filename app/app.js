@@ -880,7 +880,7 @@ function wkRecord(im) {
     rot: im.rot, barUm: im.barUm, pxTyped: im.pxTyped, pre: im.pre || null, removeGreen: st.removeGreen, domain: im.domain || 'soldering', stackId: s.id, stackName: s.name, stackText: s.builtin ? null : IMC.stackToText(s),
     params: s.builtin ? st.params : null, corr: im.corr, ann: im.ann || [], measures: im.measures.map(m => ({ x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, len: m.len, auto: m.auto })),
     cond: im.cond || '', tc: im.tc || null, sample: im.sample || '', sn: im.sn || '', reviewed: !!im.reviewed, validatedAt: im.validatedAt || null, toCheck: !!im.toCheck, exclOut: !!im.exclOut, stackChosen: !!im.stackChosen, contributor: im.contributor || null, slice: im.slice || null, unetCorr: im.unetCorr || null, unetModel: im.unetModel || null,
-    results: im.res ? { pxum: im.res.pxumOrig, aged: im.res.kind === 'builtin' ? im.res.aged : undefined, rows: rows.filter(hasVal).map(r => ({ layer: r.name.replace(/\s+/g, ' '), mean: +r.st[0].toFixed(3), sd: +r.st[1].toFixed(3), median: +r.st[2].toFixed(3), p10: +r.st[3].toFixed(3), p90: +r.st[4].toFixed(3), estimate: r.est, range: r.range ? r.range.map(v => +v.toFixed(3)) : undefined })) } : null };
+    results: im.res ? { pxum: im.res.pxumOrig, aged: im.res.kind === 'builtin' ? im.res.aged : undefined, rows: rows.filter(hasVal).map(r => ({ layer: r.name.replace(/\s+/g, ' '), mean: +r.st[0].toFixed(3), sd: +r.st[1].toFixed(3), median: +r.st[2].toFixed(3), p10: +r.st[3].toFixed(3), p90: +r.st[4].toFixed(3), estimate: r.est, weakPct: r.weakPct >= 1 ? +r.weakPct.toFixed(1) : undefined, range: r.range ? r.range.map(v => +v.toFixed(3)) : undefined })) } : null };
 }
 function wkSave(im) { if (!im || !im.sha1 || !im.restored) return; clearTimeout(WK.timers.get(im.sha1)); WK.timers.set(im.sha1, setTimeout(async () => { im.saved = wkRecord(im); im.saved.thumb = im.thumb; await wkPut(im.saved); await folderSave(im, im.saved, false); await trainingSync(im); if (im === cur()) wkStatus(); if ($('tab-lib').classList.contains('on')) renderLibrary(); }, 800)); }
 function fmtDate(iso) { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
@@ -1112,7 +1112,7 @@ function fitAll(xs, ys) {
   return out;
 }
 function svgTrend(sl, k, w, h, withFits) {
-  const pts = sl.map(r => ({ x: r.xv, r: rowOf(r, k) })).filter(p => !isNaN(p.x) && p.r); if (!pts.length) return '<p class="hint">Enter a value for each selected slice to draw the trend.</p>';
+  const pts = sl.map(r => ({ x: r.xv, r: rowOf(r, k) })).filter(p => !isNaN(p.x) && p.r).sort((p, q) => p.x - q.x); if (!pts.length) return '<p class="hint">Enter a value for each selected slice to draw the trend.</p>';
   const xmax = Math.max(...pts.map(p => p.x)) * 1.08 || 1, ymax = Math.ceil(Math.max(...pts.map(p => p.r.mean + p.r.sd)) * 1.15 * 2) / 2 || 1;
   const X = v => 46 + v / xmax * (w - 60), Y = v => h - 34 - v / ymax * (h - 50); let g = '';
   for (let t = 0; t <= ymax + 1e-9; t += ymax > 8 ? 2 : ymax > 3 ? 1 : 0.5) g += `<line x1="46" x2="${w - 14}" y1="${Y(t)}" y2="${Y(t)}" stroke="#000" opacity=".1"/><text x="40" y="${Y(t) + 4}" text-anchor="end">${t}</text>`;
@@ -1126,8 +1126,8 @@ function svgTrend(sl, k, w, h, withFits) {
 function cpChart() { const sl = cpSlices(); $('cpCount').textContent = `${sl.length} slice${sl.length !== 1 ? 's' : ''} selected`; const big = !!$('tab-comp').closest('#compPage'); $('cpChart').innerHTML = sl.length ? svgTrend(sl, CP.layer, big ? 560 : 360, big ? 340 : 220, true) : ''; }
 function cpCsv(sl) { const layers = []; sl.forEach(r => (r.results && r.results.rows || []).forEach(x => { const k = layerKey(x.layer); if (!layers.includes(k)) layers.push(k); }));
   const q = v => /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : v;
-  let s = ['label', CP.xName + (CP.xUnit ? ' (' + CP.xUnit + ')' : ''), 'image', 'sha1', 'stack', 'px_per_um', 'corrections', ...layers.flatMap(k => [k + ' mean', k + ' SD', k + ' median', k + ' P10', k + ' P90']), 'context', 'condition', 'condition_type', 'sample'].map(q).join(',') + '\n';
-  sl.forEach(r => { s += [r.slice.label, isNaN(r.xv) ? '' : r.xv, r.name, r.sha1, r.stackName, r.results ? (+r.results.pxum).toFixed(3) : '', (r.corr || []).length, ...layers.flatMap(k => { const x = rowOf(r, k); return x ? [x.mean, x.sd, x.median, x.p10, x.p90] : ['', '', '', '', '']; }), r.slice.notes, r.tc ? tcSummary(r.tc) : r.cond || '', r.tc ? r.tc.type : '', sid(r)].map(q).join(',') + '\n'; }); return s; }
+  let s = ['label', CP.xName + (CP.xUnit ? ' (' + CP.xUnit + ')' : ''), 'image', 'sha1', 'stack', 'px_per_um', 'corrections', ...layers.flatMap(k => [k + ' mean', k + ' SD', k + ' median', k + ' P10', k + ' P90', k + ' weak edge %']), 'context', 'condition', 'condition_type', 'sample'].map(q).join(',') + '\n';
+  sl.forEach(r => { s += [r.slice.label, isNaN(r.xv) ? '' : r.xv, r.name, r.sha1, r.stackName, r.results ? (+r.results.pxum).toFixed(3) : '', (r.corr || []).length, ...layers.flatMap(k => { const x = rowOf(r, k); return x ? [x.mean, x.sd, x.median, x.p10, x.p90, x.weakPct != null ? x.weakPct : ''] : ['', '', '', '', '', '']; }), r.slice.notes, r.tc ? tcSummary(r.tc) : r.cond || '', r.tc ? r.tc.type : '', sid(r)].map(q).join(',') + '\n'; }); return s; }
 const sleep = ms => new Promise(r => setTimeout(r, ms));
 async function ensureOpen(r) { let im = st.imgs.find(x => x.sha1 === r.sha1); if (!im) { await libOpen(r.sha1); im = st.imgs.find(x => x.sha1 === r.sha1); } if (!im) return null;
   for (let t = 0; t < 300 && (im.busy || !im.res); t++) await sleep(200); return im.res ? im : null; }
@@ -1156,7 +1156,7 @@ function legend(ch, items) { let x = ch.L + 8; ch.o.font = '12px Arial'; ch.o.te
 const pct = (a, q) => { const i = q * (a.length - 1), lo = Math.floor(i), hi = Math.ceil(i); return a[lo] + (a[hi] - a[lo]) * (i - lo); };
 function distOf(v) { const a = Float64Array.from(v).filter(x => isFinite(x)).sort(); let m = 0; for (const x of a) m += x; return { mean: m / a.length, p5: pct(a, .05), p10: pct(a, .1), p25: pct(a, .25), p50: pct(a, .5), p75: pct(a, .75), p90: pct(a, .9), p95: pct(a, .95), max: a[a.length - 1], sd: Math.sqrt(a.reduce((s, x) => s + (x - m / a.length) ** 2, 0) / a.length) }; }
 function figTrend(S, k, fits, xl) { // Figure: mean ± SD, median, P10–P90 band, fits
-  const P = S.filter(s => s.d[k] && !isNaN(s.xv)); if (!P.length) return null; const xmax = Math.max(...P.map(s => s.xv)), ymax = Math.max(...P.map(s => Math.max(s.d[k].p90, s.d[k].mean + s.d[k].sd))) * 1.12;
+  const P = S.filter(s => s.d[k] && !isNaN(s.xv)).sort((p, q) => p.xv - q.xv); /* by X value, not list order (release check) */ if (!P.length) return null; const xmax = Math.max(...P.map(s => s.xv)), ymax = Math.max(...P.map(s => Math.max(s.d[k].p90, s.d[k].mean + s.d[k].sd))) * 1.12;
   const ch = chartCanvas(900, 440, [0, xmax * 1.06 || 1], [0, ymax], xl, k + ' thickness (µm)', P.map(s => [s.xv, String(s.xv)])), o = ch.o;
   o.fillStyle = 'rgba(31,95,168,.15)'; o.beginPath(); P.forEach((s, i) => (i ? o.lineTo : o.moveTo).call(o, ch.X(s.xv), ch.Y(s.d[k].p90))); P.slice().reverse().forEach(s => o.lineTo(ch.X(s.xv), ch.Y(s.d[k].p10))); o.closePath(); o.fill();
   const fc = ['#c1121f', '#2c9a4a', '#9b3fb5']; fits.forEach((f, i) => { o.strokeStyle = fc[i]; o.lineWidth = 1.6; o.setLineDash([7, 4]); o.beginPath(); let m = false; for (let j = 0; j <= 100; j++) { const x = xmax * 1.03 * j / 100; if (f.n != null && x <= 0) continue; const y = f.f(x); if (!isFinite(y)) continue; m ? o.lineTo(ch.X(x), ch.Y(Math.max(0, Math.min(ymax, y)))) : o.moveTo(ch.X(x), ch.Y(Math.max(0, Math.min(ymax, y)))); m = true; } o.stroke(); o.setLineDash([]); });
@@ -1172,10 +1172,10 @@ function figBox(S, k, xl) { // Figure: box P25–P75, median, whiskers P5–P95,
     o.fillStyle = '#c1121f'; o.beginPath(); const y = ch.Y(d.mean); o.moveTo(x, y - 6); o.lineTo(x + 6, y); o.lineTo(x, y + 6); o.lineTo(x - 6, y); o.closePath(); o.fill(); });
   legend(ch, [['P25–P75', '#1f5fa8', 'band'], ['Median', '#e07b00'], ['Mean', '#c1121f']]); return done(ch);
 }
-function figMean(S, k, xl, col) { const P = S.filter(s => s.d[k] && !isNaN(s.xv)); if (!P.length) return null; const xmax = Math.max(...P.map(s => s.xv)), ymax = Math.max(...P.map(s => s.d[k].mean + s.d[k].sd)) * 1.2;
+function figMean(S, k, xl, col) { const P = S.filter(s => s.d[k] && !isNaN(s.xv)).sort((p, q) => p.xv - q.xv); /* by X value, not list order (release check) */ if (!P.length) return null; const xmax = Math.max(...P.map(s => s.xv)), ymax = Math.max(...P.map(s => s.d[k].mean + s.d[k].sd)) * 1.2;
   const ch = chartCanvas(900, 340, [0, xmax * 1.06 || 1], [0, ymax], xl, k + ' thickness (µm)', P.map(s => [s.xv, String(s.xv)])), o = ch.o; o.strokeStyle = col; o.fillStyle = col; o.lineWidth = 1.5;
   o.beginPath(); P.forEach((s, i) => (i ? o.lineTo : o.moveTo).call(o, ch.X(s.xv), ch.Y(s.d[k].mean))); o.stroke();
-  P.forEach(s => { const d = s.d[k], x = ch.X(s.xv); o.beginPath(); o.moveTo(x, ch.Y(d.mean - d.sd)); o.lineTo(x, ch.Y(d.mean + d.sd)); o.stroke(); o.beginPath(); o.arc(x, ch.Y(d.mean), 5.5, 0, 7); o.fill(); });
+  P.forEach(s => { const d = s.d[k], x = ch.X(s.xv); o.beginPath(); o.moveTo(x, ch.Y(d.mean - d.sd)); o.lineTo(x, ch.Y(d.mean + d.sd)); o.stroke(); o.beginPath(); o.arc(x, ch.Y(d.mean), 5.5, 0, 7); if (d.weak >= 50) { o.save(); o.fillStyle = '#fff'; o.fill(); o.restore(); o.stroke(); } else o.fill(); }); // hollow = weak edge over half the width or more
   legend(ch, [['Mean ± 1 SD', col]]); return done(ch); }
 function figProfiles(S, layers) { // one panel per slice, all measured layers along the interface
   const n = S.length, ph = 150, w = 900, h = 40 + n * ph, c = document.createElement('canvas'); c.width = w * 2; c.height = h * 2; const o = c.getContext('2d'); o.scale(2, 2); o.fillStyle = '#fff'; o.fillRect(0, 0, w, h);
@@ -1232,7 +1232,7 @@ async function generateReport(preview) {
     const ann = annotatedCanvas(im); S.push({ r, im, xv: r.xv, lab: r.slice.label || r.name.replace(/\.[^.]+$/, ''), d, v, xUm: im.res.kind === 'builtin' ? im.res.xUm : Array.from({ length: im.res.W }, (_, i) => i / im.res.PX), raw: rawThumb(im), band: cropBand(im, ann), fc: await falseCrop(im) }); }
   if (!S.length) { setState('Done'); return; }
   const layers = []; S.forEach(s => Object.keys(s.d).forEach(q => { if (!/total/i.test(q) && !layers.includes(q)) layers.push(q); }));
-  const xl = CP.xName + (CP.xUnit ? ' (' + CP.xUnit + ')' : ''), P = S.filter(s => s.d[k] && !isNaN(s.xv)), fits = fitAll(P.map(s => s.xv), P.map(s => s.d[k].mean)), best = fits.slice().sort((a, b) => b.r2 - a.r2)[0], pw = fits.find(f => f.n != null);
+  const xl = CP.xName + (CP.xUnit ? ' (' + CP.xUnit + ')' : ''), P = S.filter(s => s.d[k] && !isNaN(s.xv)).sort((p, q) => p.xv - q.xv), fits = fitAll(P.map(s => s.xv), P.map(s => s.d[k].mean)), best = fits.slice().sort((a, b) => b.r2 - a.r2)[0], pw = fits.find(f => f.n != null);
   const now = new Date(), date = now.toLocaleDateString([], { day: 'numeric', month: 'long', year: 'numeric' }), f2_ = x => x.toFixed(2);
   const B = []; let fig = 0; const F = (img, cap) => { if (img) B.push({ img, cap: `Figure ${++fig} – ${cap}` }); };
   B.push({ p: `${date} · ${S.length} slices · generated by ${APP_NAME} (offline) from the processed images and the context entered.`, meta: true });
