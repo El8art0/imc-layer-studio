@@ -1,6 +1,6 @@
 # How the code works
 
-This page is for anyone who wants to read or change the code. To understand the method itself, see [How the measurement works](How-the-measurement-works). The maths of each method are in [Measurement methods](https://github.com/El8art0/microstrata/blob/main/docs/methods/README.md).
+This page is for anyone who wants to read or change the code. To understand the method itself, see [How the measurement works](How-the-measurement-works). The maths of each method are in [Measurement methods](Measurement-methods).
 
 ![Map of the code](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/code_map.svg)
 

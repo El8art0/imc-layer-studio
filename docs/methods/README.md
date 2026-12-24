@@ -14,6 +14,8 @@ It describes version **0.6.2**. The code is the reference: each section names th
 | [07-contours-thickness-statistics.md](07-contours-thickness-statistics.md) | Contour lines that turn back, thickness per column, statistics, outliers, false-colour views |
 | [08-crimp.md](08-crimp.md) | Crimp module: terminal, crimp cavity, void rate, strands |
 | [09-unet.md](09-unet.md) | U-Net: network engine, tiling, from probabilities to lines and contours |
+| [10-series-report.md](10-series-report.md) | Series report: least squares, growth laws, R², charts, worked example |
+| [11-derivations.md](11-derivations.md) | Where the formulas come from, step by step, with numbers to redo by hand |
 
 ## Notation
 - The picture is $`I(x,y)`$ with $`x`$ the column (left to right) and $`y`$ the row (**top to bottom**: $`y`$ grows downward). Layers are stacked along $`y`$.

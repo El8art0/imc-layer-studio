@@ -15,7 +15,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
   detection reads a filtered copy; the image saved, exported and put in reports stays the original.
 - The summary gives a 95 % interval of each mean, for one field of view, and layers under 0.8 µm are marked "thin"
   (1.2 µm under a grain contour; this limit was checked on synthetic images only).
-- [Measurement methods](docs/methods/README.md): every method with its maths, for experts.
+- [Measurement methods](docs/methods/README.md): every method with its maths, where the formulas come from, and worked examples. Also in the wiki.
 - **Edge search (test)**: three options for the IMC / solder line, in the toolbar and in Set up. Off by default.
 - Images can be reordered in the list on the left, or with the arrows in Compile. The report follows that order.
 

@@ -1,10 +1,10 @@
 name: Wiki
 
-# Copies docs/wiki/ to the GitHub wiki after each change on main.
+# Copies the guide (docs/wiki/) and the methods with their maths (docs/methods/) to the GitHub wiki after each change on main.
 on:
   push:
     branches: [main]
-    paths: ["docs/wiki/**", ".github/workflows/wiki.yml"]
+    paths: ["docs/wiki/**", "docs/methods/**", "scripts/build-wiki.mjs", ".github/workflows/wiki.yml"]
   workflow_dispatch:
 
 permissions:
@@ -27,7 +27,7 @@ jobs:
           gh auth setup-git
           git clone --depth 1 "https://github.com/${GITHUB_REPOSITORY}.wiki.git" wiki
           find wiki -maxdepth 1 -name '*.md' -delete
-          cp docs/wiki/*.md wiki/
+          node scripts/build-wiki.mjs wiki
           cd wiki
           git add -A
           git diff --cached --quiet && exit 0
