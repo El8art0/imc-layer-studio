@@ -15,11 +15,10 @@
   &nbsp;·&nbsp; <a href="CHANGELOG.md">Changelog</a>
 </p>
 
-MicroStrata measures metal and intermetallic (IMC) layers on optical cross-sections: Ni, Cu₆Sn₅, Cu₃Sn and others.
+MicroStrata measures metal and intermetallic (IMC) layers on optical cross-sections: Ni, Cu₆Sn₅, Cu₃Sn and others. It also measures the voids and strands of a crimp.
 Open a micrograph, and it finds the lines between the layers. Correct them where needed, then read and export the thicknesses.
 
-> **New name.** MicroStrata is the new name of IMC layer studio. It is the same app: your saved work, stacks and folders stay valid.
-> The versions published so far still show the old name, also in the file name.
+> **New name.** Up to version 0.6.1, MicroStrata was called IMC layer studio. It is the same app: your saved work, stacks and folders stay valid.
 
 ![Aged sample with the detected layer lines and measured thicknesses](docs/images/overview.jpg)
 
@@ -29,6 +28,7 @@ Open a micrograph, and it finds the lines between the layers. Correct them where
 - **Nothing to install.** One HTML file, which also works without internet.
 - **You keep control.** Every line can be redrawn, by snapping to the edge or exactly as you drew it.
 - **Your own layer stacks.** Describe the layers you expect and how to find each line, then share the stack as a file.
+- **A module for each domain.** Soldering and crimp today; PCB, adhesive, underfill, DBC and AMB images can be viewed and annotated.
 - **Bring your own U-Net.** Load a model you trained, and it traces the lines on your PC, without internet.
 - **Pick up where you left off.** Open the same image again and your corrections, annotations and settings come back.
 - **One folder per image.** The library lists every image you have processed, sorts and groups them, and can keep each one in its own folder.
@@ -46,7 +46,7 @@ The [user guide](https://github.com/El8art0/imc-layer-studio/wiki) explains each
 
 | | |
 |---|---|
-| ![Phase map](docs/images/phases.jpg) **Phases**: each layer in its own colour | ![False colour](docs/images/false_colour.jpg) **False colour**: small grey differences made visible |
+| ![Blend](docs/images/blend.jpg) **Blend**: the image with each layer in its own colour | ![False colour](docs/images/false_colour.jpg) **False colour**: small grey differences made visible |
 | ![Correcting a line](docs/images/fix_lines.jpg) **Fix lines**: draw over a line and snap it to the edge, or pull it into shape, undercuts included | ![Results](docs/images/results.jpg) **Results**: profile, spread and series table |
 | ![Library](docs/images/library.jpg) **Library**: every processed image in one table, to sort, group and reopen | ![Example stacks](docs/images/stack_examples.jpg) **Example stacks**: start from a common joint |
 | ![Compile](docs/images/compile.jpg) **Compile**: choose the images of a series and see the trend | ![Report](docs/images/report.jpg) **Report**: a Word file with figures, tables and room for your text |
@@ -79,11 +79,11 @@ To try a change, run `npm run build` and open the file in `dist/`.
 
 | Folder | Contents |
 |---|---|
-| `app/` | The app: `index.html`, `app.js` (interface), `core.js` (detection), `worker.js` (background calculation) |
-| `dist/` | The app built into one file, as in the release zip. **Generated**: do not edit it by hand |
+| `app/` | The app: `index.html`, `app.js` (interface), `core.js` (detection), `worker.js` (background calculation), `domains/` (one module for each domain) |
+| `dist/` | The app built into one file, as in the release. **Generated**: do not edit it by hand |
 | `samples/` | [9 sample micrographs](samples/README.md) with their expected values |
 | `docs/` | Screenshots, [wiki pages](docs/wiki), [measurement methods](docs/methods/README.md) and [design decisions](docs/adr/README.md) |
-| `scripts/`, `release/` | Offline build, maps and release zip |
+| `scripts/`, `release/` | Offline build, maps, release files and checks |
 | `tests/` | Detection tests |
 | `vendor/` | JSZip 3.10.1 |
 

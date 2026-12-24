@@ -8,7 +8,7 @@ There is nothing to install: the app is one HTML file.
 4. Double-click the file. It opens in Chrome or Edge and works without internet.
 5. Click **Choose folder…** in the note at the top right, and choose the folder of step 3.
 
-The app then keeps your work, your images and your exports in that folder: see [Library and saved work](Library-and-saved-work). Without it, the work stays in the browser and exports go to **Downloads**.
+The app then keeps your work, your images and your exports in that folder: see [Library and saved work](Library-and-saved-work). Without it, exports go to **Downloads**, and the app asks at the next opening what to do with the work left in the browser.
 
 ## Sample images
 
@@ -18,4 +18,4 @@ To try the app, also download the [sample pack](https://github.com/El8art0/imc-l
 
 To see if there is a newer version, click **Check for updates** at the top. This is the only time the app uses the internet, and it sends nothing about your work.
 
-Download the new file and open it in the same browser. Your saved work and layer stacks are kept in the browser, not in the app file, so Chrome and Edge show them again. As a precaution, first click **Export all** in the **Library** tab of the right panel, and export the stacks you made (see [Layer stacks](Layer-stacks)).
+Download the new file, open it in the same browser and choose the same main folder. Your work is in that folder. The stacks you made are in the browser, and Chrome and Edge show them again. As a precaution, export them first: see [Layer stacks](Layer-stacks).

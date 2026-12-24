@@ -2,7 +2,7 @@
 
 ![Validated image](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/training.jpg)
 
-To train a U-Net, you need images whose lines have been checked by a person. The app keeps them for you. The training itself happens outside the app.
+To train a U-Net, you need images whose lines have been checked by a person. The app keeps them for you. The training itself happens outside the app. For now, this works for the Soldering domain only.
 
 ## Validate an image
 
@@ -29,7 +29,7 @@ If you untick **Validated**, the files stay, but they are marked as not reviewed
 
 1. The other person exports their **Training data** zip and sends it to you.
 2. In **Library**, click **Import a contributor's zip…**
-3. The images appear with the mark **to check**, and their lines are loaded as corrections.
+3. The images go to your main folder and appear with the mark **to check**, and their lines are loaded as corrections.
 4. Open each one, check the lines, then tick **Validated**. Nothing goes to `training/` before that.
 
 > Only share images you are allowed to share. A training zip contains the full image.

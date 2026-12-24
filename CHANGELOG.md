@@ -16,6 +16,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 - The summary gives a 95 % interval of each mean, for one field of view, and layers under 0.8 µm are marked "thin"
   (1.2 µm under a grain contour; this limit was checked on synthetic images only).
 - [Measurement methods](docs/methods/README.md): every method with its maths, for experts.
+- **Edge search (test)**: three options for the IMC / solder line, in the toolbar and in Set up. Off by default.
 - Images can be reordered in the list on the left, or with the arrows in Compile. The report follows that order.
 
 ### Changed
@@ -28,6 +29,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
   leaves these slices out of the trend, names them, and marks the layers with weak edges (hollow points in the charts, a column in the series CSV).
 - The library shows the main folder only. When you open the app, work already in the folder is removed from the browser's memory. If some
   work is only in the browser, the app asks what to do with it first.
+- The **Phases** and **Edges** buttons are gone. **Blend** shows the phases, and the options for faint edges stay in 3 Fix.
 - Blend follows the contour lines, undercuts included.
 
 ### Fixed

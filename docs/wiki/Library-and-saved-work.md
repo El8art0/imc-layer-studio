@@ -4,7 +4,7 @@
 
 ## Your work is saved automatically
 
-Each image is recognised by the SHA-1 of its file, a kind of fingerprint. When you open the same file again, even renamed, everything comes back: corrections, annotations, spot checks, rotation, scale, layer stack, settings and results.
+Each image is recognised by the SHA-1 of its file, a kind of fingerprint. When you open the same file again, even renamed, and the main folder is connected, everything comes back: corrections, annotations, spot checks, rotation, scale, layer stack, settings and results.
 
 A cropped, converted or re-saved image has a different fingerprint, so it counts as a new image.
 
@@ -20,10 +20,10 @@ Strokes that you drew but did not apply are dropped when the image closes.
 
 ## The library
 
-Click **Library** at the top. The table lists every image you have processed, with its sample, condition, stack, date and thicknesses.
+Click **Library** at the top. The table lists the images of your main folder, with their sample, condition, domain, stack, date and thicknesses.
 
-- **Find**: search, or filter by stack, condition or status. Click a column title to sort.
-- **Group by**: puts the images of a sample, condition, stack or month together, with the mean of each layer.
+- **Find**: search, or filter by domain, stack, condition or status. Click a column title to sort.
+- **Group by**: puts the images of a sample, condition, domain, stack or month together, with the mean of each layer.
 - **Layers shown**: chooses the thickness columns.
 - **Open**: double-click a row, or tick several and click **Open selected**.
 - **Table as CSV**: saves the rows shown.
@@ -32,7 +32,7 @@ The **Library** tab of the right panel is a shorter list, with the choice of the
 
 ## One folder per image
 
-By default, the work is kept in your browser. To keep it on your PC as well:
+**Choose a main folder before you start.** Your work is then kept on your PC, and the library lists it.
 
 1. Click **Choose folder…** in the note at the top right, or **Choose main folder…** in the **Library** tab of the right panel.
 2. Choose a folder, for example the one that holds the app, and allow the browser to write to it. The browser refuses Downloads, Desktop and Documents themselves, but accepts a folder inside them.
@@ -58,6 +58,16 @@ If you rename an image and open it again, the app keeps using its existing folde
 
 If the folder already has other work for an open image, for example from another PC, a copy of the work that gets replaced is kept in `earlier_work/`, in the folder of that image.
 
+## What stays in the browser
+
+The browser keeps your work only for a short time, in case the page closes or the folder is not available. When you open the app again:
+
+- If the main folder already has all the work, the browser's copy is removed.
+- If some work is only in the browser, the app asks what to do: **Write to the folder, then empty**, **Export, then empty**, **Delete it** or **Not now**. The export holds your work, not the images.
+- If the folder needs your permission again, nothing is removed.
+
+## Other folders
+
 The main folder can also hold:
 
 | Folder | Contents |
@@ -74,7 +84,7 @@ Each new version opens what the earlier ones saved or exported: saved work, main
 
 ## Copy your work to another PC
 
-In **4 Results** or in the library, export one image or all of them as an `.imcwork` file, then import it on the other PC. The file holds the work and a small preview, not the full image, so copy the images too.
+In **4 Results** or in the library, export one image or all of them as an `.imcwork` file, then import it on the other PC, where it is written to the main folder at once. The file holds the work and a small preview, not the full image, so copy the images too.
 
 ## Remove saved work
 

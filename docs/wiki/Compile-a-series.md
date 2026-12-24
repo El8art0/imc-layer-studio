@@ -11,10 +11,11 @@
 3. Under **Slices**, tick the images. **Tick all open images** selects them in one click.
 4. For each image, check or type a label such as "R10", its value such as 10, and its context: sample, condition, remarks. If you set a [test condition](Set-up), they are already filled in.
 5. Choose the **Layer for the trend**. The chart shows the trend as you type.
-6. If you like, write your summary, discussion and conclusion. You can also write them later in Word.
-7. Click **Preview the report** to check the data, then **Build the report**.
+6. To change the order of the slices, use the arrows, or drag the images in the list on the left. **Order of the slices in the report** can also sort them by value.
+7. If you like, write your summary, discussion and conclusion. You can also write them later in Word.
+8. Click **Preview the report** to check the data, then **Build the report**.
 
-To try it, open the six `reflow_…` samples with the **Reflow series** stack.
+To try it, open the six `reflow_…` samples with the **Reflow series: grain contour** stack.
 
 ## Preview
 
@@ -33,6 +34,8 @@ To try it, open the six `reflow_…` samples with the **Reflow series** stack.
 - Each interface with its lines, and in false colour
 - The trend with three fits, the distribution and the profiles
 - Your discussion and conclusion
+
+A slice without a value for the chosen layer is left out of the trend, and the summary names it. Weak edges are marked in the tables, and a hollow point in a chart means that half of the width or more is weak.
 
 The app only writes what it can calculate. The interpretation is yours: the boxes left empty are marked "to be written".
 
