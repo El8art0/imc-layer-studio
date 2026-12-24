@@ -35,7 +35,7 @@ function grainContour(r, k, corr) {
   const O = T.mOpen(M, W, h, RO_UM * px);
   for (let x = 0; x < W; x++) for (let y = y0; y <= y1; y++) { const i = (y - y0) * W + x; if (hand[x]) O[i] = M[i]; if (y >= bot[x]) { In[i] = 1; q.push(i); } }
   while (q.length) { const i = q.pop(), x = i % W; for (const j of [i - W, i + W, x > 0 ? i - 1 : -1, x < W - 1 ? i + 1 : -1]) if (j >= 0 && j < W * h && !In[j] && O[j]) { In[j] = 1; q.push(j); } }
-  let cut = 0; for (let x = 0; x < W; x++) { const y = Math.max(0, bot[x] - band + 1 - y0); if (In[y * W + x]) cut++; } if (cut > 0.1 * W) return null;   // runs to the maximum thickness: the layer was not told from the solder
+  let cut = 0, nh = 0; for (let x = 0; x < W; x++) { if (hand[x]) { nh++; continue; } const y = Math.max(0, bot[x] - band + 1 - y0); if (In[y * W + x]) cut++; } if (cut > 0.1 * (W - nh)) return null; // hand-drawn columns may go beyond the maximum thickness (Core, test24)   // runs to the maximum thickness: the layer was not told from the solder
   return T.traceTop(In, W, h, y0);
 }
 // Called by worker.js after the line detection; the contours are applied before the ones drawn by the user.

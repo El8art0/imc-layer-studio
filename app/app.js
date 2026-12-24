@@ -486,7 +486,7 @@ function updateAll() {
   const im = cur(), r = im && im.res;
   $('resName').textContent = im ? im.name : 'No image yet'; $('resStack').textContent = im ? (DOMAINS[im.domain || 'soldering'] + (im.stackSnap ? ' · ' + short(im.stackSnap.name) : '')) : '';
   $('resMeta').innerHTML = !im ? 'Open a micrograph to start.' : im.err ? `<span class="est">${esc(im.err)}</span>` : !r ? 'Detecting…' :
-    esc([r.kind === 'builtin' ? (r.aged ? 'Aged' : 'As-made (T0)') : null, f2(r.pxumOrig) + ' px/µm', im.rot ? 'turned ' + im.rot.toFixed(2) + '°' : null, im.corr.length ? im.corr.length + ' correction' + (im.corr.length > 1 ? 's' : '') : 'no corrections'].filter(Boolean).join(' · '));
+    esc([r.kind === 'builtin' ? (r.aged ? 'Aged' : 'As-made (T0)') : null, f2(r.pxumOrig) + ' px/µm', im.rot ? 'turned ' + im.rot.toFixed(2) + '°' : null, im.corr.length ? im.corr.length + ' correction' + (im.corr.length > 1 ? 's' : '') : 'no corrections'].filter(Boolean).join(' · ')) + (r.beyond && r.beyond.some(Boolean) ? ` <span class="est">· hand line kept as drawn outside the layer's min–max thickness (${r.beyond.map((n, k) => n ? esc((im.stackSnap && im.stackSnap.layers && im.stackSnap.layers[k + 1] ? im.stackSnap.layers[k].name + ' / ' + im.stackSnap.layers[k + 1].name : 'line ' + (k + 1))) : '').filter(Boolean).join(', ')}): check the stack's limits</span>` : '');
   const OR = im && r ? outlierRows(im) : [], ex = !!(im && im.exclOut); st.outRows = OR;
   const DT = r && r.domain && DUI(r.domain).table ? DUI(r.domain).table(r, { esc }) : null;
   { const hc = DT ? DT.head : '<th>Layer</th><th>Mean ± SD (µm)</th><th>Median</th>'; if ($('rt').tHead.rows[0].innerHTML !== hc) $('rt').tHead.rows[0].innerHTML = hc; }
@@ -1270,7 +1270,7 @@ async function generateReport(preview) {
   setState('Writing the report…', true);
   const html = toHtml(CP.title, B), docx = await toDocx(CP.title, B), d = now, stamp = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
   let base = (CP.title.replace(/[^A-Za-z0-9_\- ]+/g, '').trim().replace(/ +/g, '_') || 'series') + '_' + stamp;
-  const sl2 = S.map(s => Object.assign({}, s.r, { results: { pxum: s.im.res.pxumOrig, rows: resultRows(s.im).filter(hasVal).map(x => ({ layer: x.name.replace(/\s+/g, ' '), mean: x.st[0], sd: x.st[1], median: x.st[2], p10: x.st[3], p90: x.st[4], estimate: x.est })) } }));
+  const sl2 = S.map(s => Object.assign({}, s.r, { results: { pxum: s.im.res.pxumOrig, rows: resultRows(s.im).filter(hasVal).map(x => ({ layer: x.name.replace(/\s+/g, ' '), mean: x.st[0], sd: x.st[1], median: x.st[2], p10: x.st[3], p90: x.st[4], estimate: x.est, weakPct: x.weakPct != null ? +x.weakPct.toFixed(1) : undefined })) } }));
   const csv = cpCsv(sl2), cfg = JSON.stringify({ app: 'IMC layer studio', kind: 'compilation', settings: CP, slices: S.map(s => ({ sha1: s.r.sha1, name: s.r.name, slice: s.r.slice, condition: s.r.cond || '', test_condition: s.r.tc || null, sample: s.r.sample || '', sn: s.r.sn || '' })) }, null, 1);
   if (LIB.dir && await dirOk(true)) { try { const comp = await LIB.dir.getDirectoryHandle('compilations', { create: true }); let nb = base;
     for (let i = 2; i < 100; i++) { try { await comp.getDirectoryHandle(nb); nb = base + '_' + i; } catch (e) { break; } } base = nb; const dd = await comp.getDirectoryHandle(base, { create: true });

@@ -545,6 +545,7 @@ function analyseStack(src, cfg, pxum, removeGreen, corr) {
     if (ln.cue === 'GREY_RANGE' && k !== a && (EO.colour || EO.dark)) t = stackEdgeOptions(EO, R, k, cost, t, ref, offs, G, AS, W, H, pxum, ln);
     if (ln.cue === 'GREY_RANGE' && k !== a) { const cf = edgeConf(R, k, ln.cue, cost, t, ref, offs, G, W, H, pxum); R.conf = R.conf || []; R.weak = R.weak || []; R.conf[k] = cf.conf; R.weak[k] = cf.weak;
       if (corr) for (const c of corr) if (c.boundary === k && c.xs && c.xs.length > 1) { const x0 = Math.max(0, Math.floor(Math.min(...c.xs))), x1 = Math.min(W - 1, Math.ceil(Math.max(...c.xs))); for (let x = x0; x <= x1; x++) cf.weak[x] = 0; } }
+    if (corr) keepDrawn(R, k, corr, W, H, pxum); // a line drawn 'as drawn' stays where it was drawn, even beyond the layer's min/max thickness (the search range)
 
   }
   const nL = cfg.layers.length; R.thick = []; R.xUm = new Float64Array(W); for (let x = 0; x < W; x++) R.xUm[x] = x / pxum;
@@ -602,6 +603,13 @@ function fillCost(cost, cue, ref, offs, down, G, RB, Y, W, H, px, tCu, R, k) {
       for (let t = 0; t < T; t++) { const yy = clampI(ref[x] + offs[t], 0, H - 1); const l = G[yy * W + x] - 0.5 * (G[clampI(yy - h2, 0, H - 1) * W + x] + G[clampI(yy + h2, 0, H - 1) * W + x]); cost[t * W + x] = l; mu += l; }
       mu /= T; for (let t = 0; t < T; t++) sd += (cost[t * W + x] - mu) ** 2; sd = Math.sqrt(sd / T) + 1e-3; for (let t = 0; t < T; t++) cost[t * W + x] = (cost[t * W + x] - mu) / sd; }
   }
+}
+function keepDrawn(R, k, corr, W, H, px) {
+  let out = 0; const y = R.b[k];
+  for (const c of corr) { if (c.boundary !== k || c.guided || !c.xs || c.xs.length < 2) continue; const n = c.xs.length, idx = [...Array(n).keys()].sort((p, q) => c.xs[p] - c.xs[q]), xs = idx.map(i => c.xs[i]), ys = idx.map(i => c.ys[i]);
+    let j = 0; for (let x = Math.max(0, Math.ceil(xs[0])), x1 = Math.min(W - 1, Math.floor(xs[n - 1])); x <= x1; x++) { while (j < n - 2 && xs[j + 1] < x) j++; const f = xs[j + 1] === xs[j] ? 0 : (x - xs[j]) / (xs[j + 1] - xs[j]), yc = clampI(jround(ys[j] + f * (ys[j + 1] - ys[j])), 0, H);
+      if (Math.abs(y[x] - yc) > Math.max(1, 0.2 * px)) out++; y[x] = yc; } }
+  if (out) { R.beyond = R.beyond || []; R.beyond[k] = out; }
 }
 function corrStack(cost, c, ref, offs, W, H, px, placeholder) {
   const n = c.xs.length; if (n < 2) return; const idx = [...Array(n).keys()].sort((p, q) => c.xs[p] - c.xs[q]); const xs = idx.map(i => c.xs[i]), ys = idx.map(i => c.ys[i]);
