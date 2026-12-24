@@ -36,7 +36,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 - Imported work (`.imcwork` and training zips from other people) is written to the main folder at once.
 - Report: the charts and the summary follow the value of each slice (number of reflows, time…), not the order of the list.
 - A line used **as drawn** stays where you drew it, even outside the thickness range of the stack. Before, it was cut at the limit: work saved
-  with such a line can show a new thickness when you open it again. The results say when a line is outside the range.
+  with such a line can show a new thickness when you open it again. It stops at the next line, so a thickness is never negative. The
+  results say when a line is outside the range or stopped.
+- A scale bar length or px/µm typed for one image no longer changes the other open images. **Apply scale to all open** does it when you ask.
 - Double-click on a row of the full-screen library opens the image.
 - Opening the app no longer contacts Google Fonts: the font is inside the file.
 

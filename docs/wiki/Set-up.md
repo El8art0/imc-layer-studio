@@ -30,6 +30,8 @@ The image must have the ceramic or solder at the top and the copper at the botto
 - With a green scale bar at the top left (or top right, for a crimp), the app reads it. Enter its length in **Scale bar (µm)**; the default is 7.5.
 - Without a bar, or if the value looks wrong, type the scale in **Or type px/µm**.
 
+The scale belongs to the image you see. **Apply scale to all open** copies the bar length and the typed px/µm to the other open images. Do not use it when they have different magnifications. The next image you open starts with the last bar length you entered.
+
 To compare with an earlier report, use the same px/µm as that report. A 1 % difference in scale gives a 1 % difference in every thickness.
 
 ## Sample type

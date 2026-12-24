@@ -10,7 +10,7 @@
 4. Draw more pieces if needed, even on other lines. You can move and zoom in between. **Undo stroke** removes the last one.
 5. Choose how to use them:
    - **Snap to the edge**: moves your strokes to the nearest edge within ±0.4 µm. A rough trace is enough.
-   - **Use as drawn**: keeps exactly what you drew. Use it where no edge is visible. The line stays where you drew it, even outside the thickness range of the stack; the results then say so.
+   - **Use as drawn**: keeps exactly what you drew. Use it where no edge is visible. The line stays where you drew it, even outside the thickness range of the stack; the results then say so. It stops at the next line, because lines cannot cross.
 
 The thicknesses update at once. **Undo** removes the last correction, and **Clear all** removes them all.
 

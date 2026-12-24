@@ -306,6 +306,7 @@ body.dom-none #tabs [data-tab=fix],body.dom-none #toolSeg [data-t=poly],body.dom
       <div class="grid2" style="margin-top:6px">
         <label class="hint">Scale bar (µm)<br><input type="number" id="barUm" value="7.5" step="0.1" min="0.1" style="width:100%"></label>
         <label class="hint">Or type px/µm<br><input type="number" id="pxTyped" step="0.01" min="0" placeholder="read from bar" style="width:100%"></label>
+        <button id="scaleAll" title="Use this image's scale bar length and typed px/µm on every open image">Apply scale to all open</button>
       </div>
     </section>
     <section>
@@ -1076,6 +1077,7 @@ function analyseStack(src, cfg, pxum, removeGreen, corr) {
     if (corr) keepDrawn(R, k, corr, W, H, pxum); // a line drawn 'as drawn' stays where it was drawn, even beyond the layer's min/max thickness (the search range)
 
   }
+  if (corr) stopAtNeighbours(R, corr, W); // an 'as drawn' line may go beyond min/max but never past the next line
   const nL = cfg.layers.length; R.thick = []; R.xUm = new Float64Array(W); for (let x = 0; x < W; x++) R.xUm[x] = x / pxum;
   for (let i = 0; i < nL; i++) { const t = new Float64Array(W); for (let x = 0; x < W; x++) t[x] = (i === 0 || i === nL - 1) ? NaN : (R.b[i][x] - R.b[i - 1][x]) / pxum; R.thick.push(t); }
   return R;
@@ -1131,6 +1133,13 @@ function fillCost(cost, cue, ref, offs, down, G, RB, Y, W, H, px, tCu, R, k) {
       for (let t = 0; t < T; t++) { const yy = clampI(ref[x] + offs[t], 0, H - 1); const l = G[yy * W + x] - 0.5 * (G[clampI(yy - h2, 0, H - 1) * W + x] + G[clampI(yy + h2, 0, H - 1) * W + x]); cost[t * W + x] = l; mu += l; }
       mu /= T; for (let t = 0; t < T; t++) sd += (cost[t * W + x] - mu) ** 2; sd = Math.sqrt(sd / T) + 1e-3; for (let t = 0; t < T; t++) cost[t * W + x] = (cost[t * W + x] - mu) / sd; }
   }
+}
+function stopAtNeighbours(R, corr, W) {
+  const B = R.b, n = B.length;
+  for (const c of corr) { const k = c.boundary; if (c.guided || !c.xs || c.xs.length < 2 || !B[k]) continue; let st = 0;
+    for (let x = Math.max(0, Math.ceil(Math.min(...c.xs))), x1 = Math.min(W - 1, Math.floor(Math.max(...c.xs))); x <= x1; x++) { let y = B[k][x];
+      if (k > 0 && B[k - 1] && y < B[k - 1][x]) y = B[k - 1][x]; if (k + 1 < n && B[k + 1] && y > B[k + 1][x]) y = B[k + 1][x]; if (y !== B[k][x]) { st++; B[k][x] = y; } }
+    if (st) { R.stopped = R.stopped || []; R.stopped[k] = (R.stopped[k] || 0) + st; } }
 }
 function keepDrawn(R, k, corr, W, H, px) {
   let out = 0; const y = R.b[k];
@@ -1857,7 +1866,7 @@ const store = {};
 function pack(r, isStack) {
   if (r.domainId && IMC.domains[r.domainId] && IMC.domains[r.domainId].pack) return Object.assign({ domain: r.domainId }, IMC.domains[r.domainId].pack(r)); // a domain module result
   const cont = r.cont ? r.cont.map(P => P ? Float32Array.from(P.flat()) : null) : null;
-  if (isStack) return { kind: 'stack', W: r.W, H: r.H, f: 1, PX: r.PX, pxumOrig: r.PX, b: r.b, placeholder: r.placeholder, thick: r.thick, xUm: r.xUm, lineTh: r.lineTh, cont, weak: r.weak || null, ratedCont: r.ratedCont == null ? null : r.ratedCont, conf: r.conf || null, beyond: r.beyond || null };
+  if (isStack) return { kind: 'stack', W: r.W, H: r.H, f: 1, PX: r.PX, pxumOrig: r.PX, b: r.b, placeholder: r.placeholder, thick: r.thick, xUm: r.xUm, lineTh: r.lineTh, cont, weak: r.weak || null, ratedCont: r.ratedCont == null ? null : r.ratedCont, conf: r.conf || null, beyond: r.beyond || null, stopped: r.stopped || null };
   return { kind: 'builtin', W: r.W, H: r.H, f: r.f, PX: r.PX, pxumOrig: r.pxumOrig, b: r.b, aged: r.aged, thick: r.thick, xUm: r.xUm, tCu: r.tCu, cer: r.cer, tNiB: r.tNiB, tIMC: r.tIMC,
     tVoid: r.tVoid, tDark: r.tDark, voidFrac: r.voidFrac, darkFrac: r.darkFrac, cu3snContrast: r.cu3snContrast, cont, weak: r.weak || null, range5: r.range5 || null };
 }
@@ -2491,6 +2500,7 @@ function analyseStack(src, cfg, pxum, removeGreen, corr) {
     if (corr) keepDrawn(R, k, corr, W, H, pxum); // a line drawn 'as drawn' stays where it was drawn, even beyond the layer's min/max thickness (the search range)
 
   }
+  if (corr) stopAtNeighbours(R, corr, W); // an 'as drawn' line may go beyond min/max but never past the next line
   const nL = cfg.layers.length; R.thick = []; R.xUm = new Float64Array(W); for (let x = 0; x < W; x++) R.xUm[x] = x / pxum;
   for (let i = 0; i < nL; i++) { const t = new Float64Array(W); for (let x = 0; x < W; x++) t[x] = (i === 0 || i === nL - 1) ? NaN : (R.b[i][x] - R.b[i - 1][x]) / pxum; R.thick.push(t); }
   return R;
@@ -2546,6 +2556,13 @@ function fillCost(cost, cue, ref, offs, down, G, RB, Y, W, H, px, tCu, R, k) {
       for (let t = 0; t < T; t++) { const yy = clampI(ref[x] + offs[t], 0, H - 1); const l = G[yy * W + x] - 0.5 * (G[clampI(yy - h2, 0, H - 1) * W + x] + G[clampI(yy + h2, 0, H - 1) * W + x]); cost[t * W + x] = l; mu += l; }
       mu /= T; for (let t = 0; t < T; t++) sd += (cost[t * W + x] - mu) ** 2; sd = Math.sqrt(sd / T) + 1e-3; for (let t = 0; t < T; t++) cost[t * W + x] = (cost[t * W + x] - mu) / sd; }
   }
+}
+function stopAtNeighbours(R, corr, W) {
+  const B = R.b, n = B.length;
+  for (const c of corr) { const k = c.boundary; if (c.guided || !c.xs || c.xs.length < 2 || !B[k]) continue; let st = 0;
+    for (let x = Math.max(0, Math.ceil(Math.min(...c.xs))), x1 = Math.min(W - 1, Math.floor(Math.max(...c.xs))); x <= x1; x++) { let y = B[k][x];
+      if (k > 0 && B[k - 1] && y < B[k - 1][x]) y = B[k - 1][x]; if (k + 1 < n && B[k + 1] && y > B[k + 1][x]) y = B[k + 1][x]; if (y !== B[k][x]) { st++; B[k][x] = y; } }
+    if (st) { R.stopped = R.stopped || []; R.stopped[k] = (R.stopped[k] || 0) + st; } }
 }
 function keepDrawn(R, k, corr, W, H, px) {
   let out = 0; const y = R.b[k];
@@ -3782,7 +3799,7 @@ function updateAll() {
   const im = cur(), r = im && im.res;
   $('resName').textContent = im ? im.name : 'No image yet'; $('resStack').textContent = im ? (DOMAINS[im.domain || 'soldering'] + (im.stackSnap ? ' · ' + short(im.stackSnap.name) : '')) : '';
   $('resMeta').innerHTML = !im ? 'Open a micrograph to start.' : im.err ? `<span class="est">${esc(im.err)}</span>` : !r ? 'Detecting…' :
-    esc([r.kind === 'builtin' ? (r.aged ? 'Aged' : 'As-made (T0)') : null, f2(r.pxumOrig) + ' px/µm', im.rot ? 'turned ' + im.rot.toFixed(2) + '°' : null, im.corr.length ? im.corr.length + ' correction' + (im.corr.length > 1 ? 's' : '') : 'no corrections'].filter(Boolean).join(' · ')) + (r.beyond && r.beyond.some(Boolean) ? ` <span class="est">· hand line kept as drawn outside the layer's min–max thickness (${r.beyond.map((n, k) => n ? esc((im.stackSnap && im.stackSnap.layers && im.stackSnap.layers[k + 1] ? im.stackSnap.layers[k].name + ' / ' + im.stackSnap.layers[k + 1].name : 'line ' + (k + 1))) : '').filter(Boolean).join(', ')}): check the stack's limits</span>` : '');
+    esc([r.kind === 'builtin' ? (r.aged ? 'Aged' : 'As-made (T0)') : null, f2(r.pxumOrig) + ' px/µm', im.rot ? 'turned ' + im.rot.toFixed(2) + '°' : null, im.corr.length ? im.corr.length + ' correction' + (im.corr.length > 1 ? 's' : '') : 'no corrections'].filter(Boolean).join(' · ')) + (r.beyond && r.beyond.some(Boolean) ? ` <span class="est">· hand line kept as drawn outside the layer's min–max thickness (${r.beyond.map((n, k) => n ? esc((im.stackSnap && im.stackSnap.layers && im.stackSnap.layers[k + 1] ? im.stackSnap.layers[k].name + ' / ' + im.stackSnap.layers[k + 1].name : 'line ' + (k + 1))) : '').filter(Boolean).join(', ')}): check the stack's limits</span>` : '') + (r.stopped && r.stopped.some(Boolean) ? ` <span class="est">· hand line stopped at the next line (${r.stopped.map((n, k) => n ? esc(im.stackSnap && im.stackSnap.layers && im.stackSnap.layers[k + 1] ? im.stackSnap.layers[k].name + ' / ' + im.stackSnap.layers[k + 1].name : 'line ' + (k + 1)) : '').filter(Boolean).join(', ')}): a line cannot pass its neighbour</span>` : '');
   const OR = im && r ? outlierRows(im) : [], ex = !!(im && im.exclOut); st.outRows = OR;
   const DT = r && r.domain && DUI(r.domain).table ? DUI(r.domain).table(r, { esc }) : null;
   { const hc = DT ? DT.head : '<th>Layer</th><th>Mean ± SD (µm)</th><th>Median</th>'; if ($('rt').tHead.rows[0].innerHTML !== hc) $('rt').tHead.rows[0].innerHTML = hc; }
@@ -3968,8 +3985,10 @@ $('edRem').onclick = () => { const s = ed.s; if (s.layers.length <= 2) return; s
 $('edUp').onclick = () => edMove(-1); $('edDown').onclick = () => edMove(1);
 $('edCancel').onclick = () => $('edModal').classList.remove('on'); $('edSave').onclick = edSave;
 $('edExport').onclick = () => { ed.s.name = $('edName').value.trim() || ed.s.name; saveFile(ed.s.name.replace(/[^A-Za-z0-9_\- ]+/g, '_').trim().replace(/ /g, '_') + '.imcstack', new Blob([IMC.stackToText(ed.s)], { type: 'text/plain' })); };
-$('barUm').onchange = e => { st.barUm = +e.target.value || 7.5; for (const im of st.imgs) { im.barUm = st.barUm; if (im.res) analyse(im); } };
-$('pxTyped').onchange = e => { st.pxTyped = +e.target.value || 0; for (const im of st.imgs) { im.pxTyped = st.pxTyped; if (im.res) analyse(im); } };
+// scale: the current image only; 'Apply to all open' copies it. The bar length is kept as the default for the next image; a typed px/µm is not.
+$('barUm').onchange = e => { const im = cur(); st.barUm = +e.target.value || 7.5; if (!im) return; im.barUm = st.barUm; if (im.res || im.err) analyse(im); };
+$('pxTyped').onchange = e => { const im = cur(); if (!im) return; im.pxTyped = +e.target.value || 0; if (im.res || im.err) analyse(im); };
+$('scaleAll').onclick = () => { const im = cur(); if (!im) return; let n = 0; for (const o of st.imgs) if (o !== im) { o.barUm = im.barUm; o.pxTyped = im.pxTyped; n++; if (o.res || o.err) analyse(o); } toast(n ? `Scale of this image applied to ${n} other open image${n > 1 ? 's' : ''}` : 'No other open image'); };
 $('mode').value = st.params.mode; $('mode').onchange = e => { st.params.mode = +e.target.value; saveParams(); schedule(); };
 $('removeGreen').onchange = e => { st.removeGreen = e.target.checked; schedule(); };
 $('normalise').checked = st.params.normalise; $('normalise').onchange = e => { st.params.normalise = e.target.checked; saveParams(); schedule(); };

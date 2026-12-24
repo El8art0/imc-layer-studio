@@ -548,6 +548,7 @@ function analyseStack(src, cfg, pxum, removeGreen, corr) {
     if (corr) keepDrawn(R, k, corr, W, H, pxum); // a line drawn 'as drawn' stays where it was drawn, even beyond the layer's min/max thickness (the search range)
 
   }
+  if (corr) stopAtNeighbours(R, corr, W); // an 'as drawn' line may go beyond min/max but never past the next line
   const nL = cfg.layers.length; R.thick = []; R.xUm = new Float64Array(W); for (let x = 0; x < W; x++) R.xUm[x] = x / pxum;
   for (let i = 0; i < nL; i++) { const t = new Float64Array(W); for (let x = 0; x < W; x++) t[x] = (i === 0 || i === nL - 1) ? NaN : (R.b[i][x] - R.b[i - 1][x]) / pxum; R.thick.push(t); }
   return R;
@@ -603,6 +604,13 @@ function fillCost(cost, cue, ref, offs, down, G, RB, Y, W, H, px, tCu, R, k) {
       for (let t = 0; t < T; t++) { const yy = clampI(ref[x] + offs[t], 0, H - 1); const l = G[yy * W + x] - 0.5 * (G[clampI(yy - h2, 0, H - 1) * W + x] + G[clampI(yy + h2, 0, H - 1) * W + x]); cost[t * W + x] = l; mu += l; }
       mu /= T; for (let t = 0; t < T; t++) sd += (cost[t * W + x] - mu) ** 2; sd = Math.sqrt(sd / T) + 1e-3; for (let t = 0; t < T; t++) cost[t * W + x] = (cost[t * W + x] - mu) / sd; }
   }
+}
+function stopAtNeighbours(R, corr, W) {
+  const B = R.b, n = B.length;
+  for (const c of corr) { const k = c.boundary; if (c.guided || !c.xs || c.xs.length < 2 || !B[k]) continue; let st = 0;
+    for (let x = Math.max(0, Math.ceil(Math.min(...c.xs))), x1 = Math.min(W - 1, Math.floor(Math.max(...c.xs))); x <= x1; x++) { let y = B[k][x];
+      if (k > 0 && B[k - 1] && y < B[k - 1][x]) y = B[k - 1][x]; if (k + 1 < n && B[k + 1] && y > B[k + 1][x]) y = B[k + 1][x]; if (y !== B[k][x]) { st++; B[k][x] = y; } }
+    if (st) { R.stopped = R.stopped || []; R.stopped[k] = (R.stopped[k] || 0) + st; } }
 }
 function keepDrawn(R, k, corr, W, H, px) {
   let out = 0; const y = R.b[k];
