@@ -24,7 +24,7 @@ All the pictures have the same weight, whatever their SD or their share of weak 
 ```math
 \frac{dt}{d\tau} = \frac{k}{t}\quad\Rightarrow\quad t\,dt = k\,d\tau\quad\Rightarrow\quad t^2 = t_0^2 + 2k\tau .
 ```
-For $`t_0 = 0`$, $`t = \sqrt{2k\tau}`$: the exponent is 1/2. If the reaction at the interface sets the pace instead, $`dt/d\tau`$ is constant and the exponent is 1.
+For $`t_0 = 0`$, $`t = \sqrt{2k\tau}`$: the exponent is 1/2. If the reaction at the interface sets the pace instead, $`dt/d\tau`$ is constant and the exponent is 1. In liquid solder, scallops that grow by ripening, the large ones at the expense of the small ones, follow an exponent of 1/3 (Kim and Tu, *Phys. Rev. B* 53, 16027, 1996, [doi:10.1103/PhysRevB.53.16027](https://doi.org/10.1103/PhysRevB.53.16027)).
 
 - The app fits $`t = a + b\sqrt x`$, not $`t^2 = t_0^2 + 2kx`$. The two are the same only when the first layer is negligible, so $`a`$ is a fitted offset and not the thickness of the first layer.
 - Using the number of reflows as $`x`$ assumes that each reflow adds the same time at the same temperature.
@@ -35,7 +35,7 @@ For $`t_0 = 0`$, $`t = \sqrt{2k\tau}`$: the exponent is 1/2. If the reaction at 
 ```math
 R^2 = 1 - \frac{\sum_i (y_i - \hat y_i)^2}{\sum_i (y_i - \bar y)^2}
 ```
-is computed in µm for the three laws, the power law included, so the three values can be compared. The report names the law with the highest $`R^2`$.
+is computed in µm for the three laws, the power law included, so the three values are in the same unit. The power law starts with a small handicap: it is fitted on logarithms, so it does not reach the highest $`R^2`$ it could have in µm. The report names the law with the highest $`R^2`$.
 
 *Limit.* The highest $`R^2`$ of three laws with two parameters, on a few points, does not prove a mechanism. $`R^2`$ says how close the points are to the curve, not which law is right.
 
@@ -54,11 +54,11 @@ $`\bar x = 4.5`$, $`\bar y = 2.835`$, $`\sum (x_i-\bar x)^2 = 57.5`$, $`\sum (x_
 ```math
 b \pm t_{0.975,\,N-2}\ \sqrt{\frac{\sum_i (y_i - \hat y_i)^2 / (N-2)}{\sum_i (u_i - \bar u)^2}},\qquad t_{0.975,\,4} = 2.776 .
 ```
-The three laws are close to each other, and with six points and one field of view per point the data do not choose between them.
+With an offset allowed, the linear and square-root laws are close to each other, and six points with one field of view each do not choose between them. The pure power law has no offset: its exponent lies between 0.08 and 0.29, which leaves out 1/2 and also 1/3. This does not rule out diffusion or ripening, because a pure power law ignores the layer already there after the first reflow.
 
 ## 10.5 Charts
 - **Trend**: mean ± 1 SD, median, and a band from P10 to P90. The bars show how uneven the layer is, not the uncertainty of the mean.
 - **Box plot**: box from P25 to P75, median, whiskers from **P5 to P95**, mean as a diamond. The box plot window of the app uses the fences of §7.3 instead.
 - **Profiles**: thickness of every column along the picture.
-- **Hollow points** mark means with weak edges (§6).
+- **Hollow points** mark means where the weak edge (§6) covers half of the width or more. A smaller share is given in the tables only.
 - `series.csv` holds every layer of every slice, without exclusions.
