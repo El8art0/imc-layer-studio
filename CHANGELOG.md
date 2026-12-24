@@ -38,6 +38,15 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 - A line used **as drawn** stays where you drew it, even outside the thickness range of the stack. Before, it was cut at the limit: work saved
   with such a line can show a new thickness when you open it again. The results say when a line is outside the range.
 - Double-click on a row of the full-screen library opens the image.
+- Opening the app no longer contacts Google Fonts: the font is inside the file.
+
+### Known limits
+- **Scale**: uncertain by about 5 % until it is checked with a picture of a stage micrometer. Every thickness and area depends on it.
+- **No independent reference**: no separate hand trace confirms the thicknesses yet.
+- **Reflow series**: one field of view per number of reflows, so the growth curves and fits are indicative.
+- **Crimp void rate**: its definition is not final. Today it covers the whole cavity, corners and folds included.
+- **Steady Cu6Sn5 line**: tested on one aged specimen only.
+- **Thin IMC under a grain contour**: below 1.2 µm the value is indicative. This limit comes from synthetic images only.
 
 ## [0.6.1] - 2026-12-23
 

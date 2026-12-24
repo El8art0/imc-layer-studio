@@ -1,6 +1,6 @@
 # Library and saved work
 
-![Library](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/library.jpg)
+![Library](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/library.jpg)
 
 ## Your work is saved automatically
 

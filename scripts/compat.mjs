@@ -23,10 +23,14 @@ const STACK = 'Compatibility stack', NOTE = 'compat note', CONDITION = 'compat c
 const tags = git('tag', '--list', 'v*', '--sort=v:refname').split('\n').filter(t => /^v\d+\.\d+\.\d+$/.test(t) && t !== 'v0.1.0');
 if (!tags.includes('v0.3.0') || !tags.includes('v0.4.0')) throw new Error('Git tags are missing: run "git fetch --tags" first');
 // The version being prepared is checked against its own work too, so that a problem shows before it is published, not after.
+// 0.6.0 and 0.6.1 were never released, so they have no tag: these commits hold them.
+const UNTAGGED = { 'v0.6.0': 'cd79c5a980c893b28810d9e913878bd0fd397b44', 'v0.6.1': '800c0fa58c2ee9ad38f3a35d5c78bf42e1e279a3' };
+const ref = tag => tags.tagged.has(tag) ? `refs/tags/${tag}` : UNTAGGED[tag];
+tags.tagged = new Set(tags); for (const t of Object.keys(UNTAGGED)) if (!tags.includes(t)) tags.push(t);
 const next = 'v' + JSON.parse(readFileSync(join(root, 'package.json'), 'utf8')).version; if (!tags.includes(next)) tags.push(next);
 
 // The file had another name up to 0.6.1
-const offline = tag => 'dist/' + git('ls-tree', '--name-only', `refs/tags/${tag}`, 'dist/').split('\n').map(f => f.replace('dist/', '')).find(f => /_offline\.html$/.test(f));
+const offline = tag => 'dist/' + git('ls-tree', '--name-only', ref(tag), 'dist/').split('\n').map(f => f.replace('dist/', '')).find(f => /_offline\.html$/.test(f));
 
 const pages = { '/new': readFileSync(appFile, 'utf8') };   // same origin, so the browser storage is shared as in real use
 const server = createServer((q, s) => { s.setHeader('content-type', 'text/html; charset=utf-8'); s.end(pages[q.url] || ''); });
@@ -193,7 +197,7 @@ async function builtInStack(tag, r, stack, image, dir) {
 const keep = arg('--keep'), folder = keep || mkdtempSync(join(tmpdir(), 'imc-compat-'));
 async function testVersion(tag) {
   const r = report(), dir = join(folder, tag); mkdirSync(dir, { recursive: true });
-  pages['/' + tag] = tag === next ? readFileSync(appFile, 'utf8') : git('show', `refs/tags/${tag}:${offline(tag)}`);
+  pages['/' + tag] = tag === next ? readFileSync(appFile, 'utf8') : git('show', `${ref(tag)}:${offline(tag)}`);
   const context = await newContext();
   await r.step(`${tag}: making work with this version`, async () => {
     const page = await start(context, tag, r), old = await makeWork(page, dir); await page.close(); old.context = context;

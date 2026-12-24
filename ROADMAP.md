@@ -5,7 +5,7 @@
 - A U-Net with a MicroNet encoder (pre-trained on microscopy images). It is added only if its error in µm is lower than that of
   the current detection, on images it has never seen. Otherwise the current detection stays the default.
 - Models released on their own, without a new version of the app: a `model-<stack>-vN` release with the `.onnx` file and a short
-  card (layers, error in µm, number of images). The procedure is ready; the first model comes when Nicolas finds it good enough. The card warns
+  card (layers, error in µm, number of images). The procedure is ready; the first model comes when the maintainer finds it good enough. The card warns
   if it is not better than the current detection.
 - Next version (0.6.3): regions marked with a brush, a U-Net per domain, and a Custom domain for other cross-sections.
 - More sample images: new versions of the sample pack (`samples-vN`), released apart from the app.

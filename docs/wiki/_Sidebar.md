@@ -19,7 +19,7 @@
 - [Layer stacks](Layer-stacks)
 - [How the measurement works](How-the-measurement-works)
 - [How the code works](How-the-code-works)
-- [Measurement methods (maths)](https://github.com/El8art0/imc-layer-studio/blob/main/docs/methods/README.md)
+- [Measurement methods (maths)](https://github.com/El8art0/microstrata/blob/main/docs/methods/README.md)
 - [FAQ](FAQ)
 
-[⬇ Download](https://github.com/El8art0/imc-layer-studio/releases/latest)
+[⬇ Download](https://github.com/El8art0/microstrata/releases/latest)

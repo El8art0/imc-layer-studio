@@ -44,7 +44,7 @@ function loadStacks() {
   st.stacks = [IMC.stackSample3()];
   const ref = IMC.stackReflow(); st.stacks.push(local[ref.id] ? fromText(local[ref.id], ref.id) : ref); st.stacks[1].ready = true; for (const d of IMC.domainOrder) for (const x of IMC.domains[d].stacks || []) st.stacks.push(Object.assign({ domain: d }, x)); // stacks of the domain modules: read-only, never stored
   for (const id of Object.keys(local)) if (id !== ref.id) { const s = fromText(local[id], id); if (s) st.stacks.push(s); }
-  // a module stack may replace an older one as the default (Nicolas, Dec 23: grain contour for the reflows): listed before it, and taken once instead of it for new images. Saved work keeps its own stack.
+  // a module stack may replace an older one as the default: listed before it, and taken once instead of it for new images. Saved work keeps its own stack.
   for (let s of st.stacks.filter(x => x.replaces)) { st.stacks.splice(st.stacks.indexOf(s), 1);
     const own = st.stacks.findIndex(x => x.id === s.id); if (own >= 0) s = Object.assign(st.stacks.splice(own, 1)[0], { replaces: s.replaces, domain: s.domain }); s.ready = true;   // edited by the user (Edit…)
     const i = st.stacks.findIndex(x => x.id === s.replaces); st.stacks.splice(i < 0 ? 1 : i, 0, s);
@@ -158,7 +158,7 @@ async function edSave() {
 }
 
 // ------------------------------------------------------------------ images
-// ------------------------------------------------------------------ domain (0.6.2, Nicolas): asked when files are opened; adapts the right panel
+// ------------------------------------------------------------------ domain (0.6.2): asked when files are opened; adapts the right panel
 // the list comes from the domain modules (domains/<id>/detect.js + ui.js, registered in IMC.domains)
 const DOMAINS = Object.fromEntries(IMC.domainOrder.map(d => [d, IMC.domains[d].name])), DETECT = d => !!(IMC.domains[d] && IMC.domains[d].detect);
 const DOM_NOTE = Object.fromEntries(IMC.domainOrder.map(d => [d, IMC.domains[d].note || ''])), DUI = d => (IMC.domains[d] && IMC.domains[d].ui) || {};
@@ -252,7 +252,7 @@ let viewTimer = null; const refreshSoon = () => { clearTimeout(viewTimer); viewT
 // ------------------------------------------------------------------ drawing
 const base = $('base'), ov = $('ov'), stage = $('stage');
 function fit() { const im = cur(); if (!im) return; const w = stage.clientWidth, h = stage.clientHeight, iw = im.work.width, ih = im.work.height; st.z = Math.min(w / iw, h / ih) * 0.98; st.ox = (w - iw * st.z) / 2; st.oy = (h - ih * st.z) / 2; }
-// Colour legend band under the image (0.6.1, Nicolas): follows the view, the stack and the shown lines. Display only.
+// Colour legend band under the image (0.6.1): follows the view, the stack and the shown lines. Display only.
 const TURBO_CSS = 'linear-gradient(90deg,#30123b,#4686fb,#1ae4b6,#a2fc3c,#fabb39,#e4460a,#7a0403)';
 function legendHtml() { const im = cur(), m = st.view.mode, r = im && im.res; if (!r) return '';
   const sw = (c, t) => `<span class="lg"><span class="sw" style="background:${c}"></span>${esc(t)}</span>`, ln = (c, t) => `<span class="lg"><span class="ln" style="background:${c}"></span>${esc(t)}</span>`, gr = (g, t) => `<span class="lg"><span class="gr" style="background:${g}"></span>${esc(t)}</span>`, hx = v => '#' + (v >>> 0).toString(16).padStart(6, '0').slice(-6), f0 = v => Math.round(v);
@@ -425,8 +425,8 @@ function renderMeasures() { const im = cur(), ms = im ? im.measures : []; if (im
     (ms.filter(m => m.auto).length > 1 ? `<tr><td><b>Mean</b></td><td></td><td></td><td><b>${f2(ms.filter(m => m.auto).reduce((s, m) => s + m.auto.um - m.len, 0) / ms.filter(m => m.auto).length)}</b></td></tr>` : '') : ''; }
 
 // ------------------------------------------------------------------ results
-const THIN_UM = 0.8; // AUD-001 F6: optical measurement of thinner layers is indicative only (ASTM B487)
-const GRAIN_THIN_UM = 1.2; // layer under a grain-contour line: after contour-borders (test22) synthetic sections give -0.07 to +0.18 µm error at 1.2 µm (Soldering + audit threads, AUD-001 F1); synthetic pictures only, no hand trace of a thin IMC
+const THIN_UM = 0.8; // optical measurement of thinner layers is indicative only (ASTM B487)
+const GRAIN_THIN_UM = 1.2; // layer under a grain-contour line: after contour-borders (test22) synthetic sections give -0.07 to +0.18 µm error at 1.2 µm; synthetic pictures only, no hand trace of a thin IMC
 function resultRows(im) {
   const r = im && im.res; if (!r || r.domain) return []; // domain modules give their own table
   const S = v => IMC.stats(v.every(Number.isFinite) ? v : Array.from(v).filter(Number.isFinite)); // columns without a value do not count
@@ -526,7 +526,7 @@ function updateSeries() {
 function seriesCsv() { const t = $('seriesTable'); const rows = [...t.rows].map(r => [...r.cells].map(c => { const v = c.textContent; return /[",\n]/.test(v) ? '"' + v.replace(/"/g, '""') + '"' : v; }).join(',')); return rows.join('\n') + '\n'; }
 
 // ------------------------------------------------------------------ exports
-// Working folder (0.6.0, Nicolas): exports go to <main folder>/exports/ and Open starts in the main folder. Browsers cannot reach the html's own
+// Working folder (0.6.0): exports go to <main folder>/exports/ and Open starts in the main folder. Browsers cannot reach the html's own
 // folder by themselves, so the app asks once to pick it (its path is shown) and keeps it as the main folder.
 const HTML_DIR = (() => { if (location.protocol !== 'file:') return ''; const p = decodeURIComponent(location.pathname), win = /^\/[A-Za-z]:/.test(p); return (win ? p.slice(1).replace(/\//g, '\\') : p).replace(/[\\/][^\\/]*$/, ''); })();
 // an export never replaces an earlier one: name.csv, then name_2.csv… (the same content again keeps its name)
@@ -944,7 +944,7 @@ async function dirOk(ask) { const d = LIB.dir; if (!d) return false; try { const
 async function writeFile(dir, path, data) { const parts = path.split('/'); let d = dir; for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p, { create: true });
   const fh = await d.getFileHandle(parts[parts.length - 1], { create: true }), w = await fh.createWritable(); await w.write(data); await w.close(); }
 async function readFile(dir, path) { const parts = path.split('/'); let d = dir; for (const p of parts.slice(0, -1)) d = await d.getDirectoryHandle(p); return (await d.getFileHandle(parts[parts.length - 1])).getFile(); }
-// Image folders (0.6.1, Nicolas): new ones go in <main folder>/library/; folders made by 0.5–0.6.0 at the root are still found and used where they are.
+// Image folders (0.6.1): new ones go in <main folder>/library/; folders made by 0.5–0.6.0 at the root are still found and used where they are.
 const LIB_SUB = 'library', LIB_RESERVED = new Set(['library', 'exports', 'training', 'models', 'compilations', 'earlier_work', 'deleted']);
 async function* imgFolders() { // yields [name, handle, parent, path]
   try { const L = await LIB.dir.getDirectoryHandle(LIB_SUB); for await (const [n, h] of L.entries()) if (h.kind === 'directory') yield [n, h, L, LIB_SUB + '/' + n]; } catch (e) { }
@@ -995,7 +995,7 @@ async function scanFolder() {
   return out;
 }
 async function libItems() {
-  // 0.6.2 (Nicolas): the Library lists the main folder only; the browser memory is a short-lived buffer, emptied at the next opening
+  // 0.6.2: the Library lists the main folder only; the browser memory is a short-lived buffer, emptied at the next opening
   // without a usable folder (none chosen, or a browser without folder access) the browser records are listed instead, so imported work stays visible
   const src = LIB.dir && LIB.canFolder ? await scanFolder() : (await wkAll()).map(r => Object.assign({ _browser: true }, r));
   const map = new Map(); for (const r of src) { const o = map.get(r.sha1); if (!o || (r.savedAt || '') > (o.savedAt || '')) map.set(r.sha1, r); }
@@ -1043,7 +1043,7 @@ async function recToFolder(rec) { // write a browser record (and its image when 
   let has = false; try { for await (const _ of (await d.getDirectoryHandle('image')).keys()) { has = true; break; } } catch (e) { } if (!has) { const ib = await imgGet(sha1); if (ib && ib.blob) await writeFile(d, 'image/' + (ib.name || rec.name), ib.blob); }
   const c = Object.assign({}, rec); delete c._folder; delete c._browser; await writeFile(d, 'work.json', JSON.stringify(c, null, 1)); await markInFolder(rec); return true; }
 async function markInFolder(rec) { if (!rec || !rec.sha1 || LIB.external) return; const m = (await metaGet('inFolder')) || {}; m[rec.sha1] = rec.savedAt || ''; await metaPut('inFolder', m); } // what the folder already holds, to check at the next opening without folder access
-// 0.6.2 (Nicolas: "empty the browser at opening and use only the folders"): at opening, work found only in the browser (folder access lost, no folder yet,
+// 0.6.2: at opening, work found only in the browser (folder access lost, no folder yet,
 // older versions) is never dropped silently: write it to the folder or export it first. The folder link (meta 'dir') is kept.
 async function browserEmpty() { await wkReady; WK.mem.clear(); if (WK.db) for (const n of ['work', 'img']) await idbReq(n, 'readwrite', s => s.clear()); await metaPut('folderPending', []); await metaPut('inFolder', {}); }
 async function browserOnlyRecs() { const all = (await wkAll()).filter(r => r && r.sha1), out = [], ok = await dirOk(false);
@@ -1282,7 +1282,7 @@ for (const k of ['title', 'xName', 'xUnit', 'summary', 'discussion', 'conclusion
 $('cp_xName').addEventListener('change', () => renderCompile());
 $('cp_layer').onchange = e => { CP.layer = e.target.value; saveCP(); cpChart(); };
 $('cp_order').value = CP.order || 'list'; $('cp_order').onchange = e => { CP.order = e.target.value; saveCP(); cpChart(); };
-// Reorder the open images (0.6.2, Nicolas: "slices can be reordered from the left pane"): drag in the image list, or ↑ ↓ in Compile. Compile lists open images in this order.
+// Reorder the open images (0.6.2): drag in the image list, or ↑ ↓ in Compile. Compile lists open images in this order.
 function moveImg(from, to) { if (from === to || from < 0 || to < 0 || from >= st.imgs.length || to >= st.imgs.length) return; const curIm = st.imgs[st.cur], [im] = st.imgs.splice(from, 1); st.imgs.splice(to, 0, im); st.cur = st.imgs.indexOf(curIm); renderThumbs(); if (!$('tab-comp').closest('#compPage') && !$('tab-comp').classList.contains('on')) return; renderCompile(); }
 $('cpList').addEventListener('click', e => { const b = e.target.closest('.mv'), row = e.target.closest('.cps'); if (!b || !row) return; const i = st.imgs.findIndex(im => im.sha1 === row.dataset.s); moveImg(i, i + +b.dataset.mv); });
 { let dragI = -1; const T = $('thumbs'), clr = () => T.querySelectorAll('.dropA,.dropB').forEach(t => t.classList.remove('dropA', 'dropB'));
@@ -1292,7 +1292,7 @@ $('cpList').addEventListener('click', e => { const b = e.target.closest('.mv'), 
   T.addEventListener('drop', e => { if (dragI < 0) return; const b = e.target.closest('.thumb'); e.preventDefault(); e.stopPropagation(); clr(); if (!b) return; const r = b.getBoundingClientRect(); let to = +b.dataset.i + (e.clientY < r.top + r.height / 2 ? 0 : 1); if (to > dragI) to--; moveImg(dragI, to); dragI = -1; }); }
 $('cpAllOpen').onclick = async () => { for (const im of st.imgs) if (im.sha1) await cpSetSlice(im.sha1, { on: true }); renderCompile(); };
 $('cpGen').onclick = () => generateReport();
-// Report preview (0.6.1, Nicolas: "make a preview of the report like the docx, without conclusion, only data"). Writes nothing; same blocks as the Word file minus your own text.
+// Report preview (0.6.1). Writes nothing; same blocks as the Word file minus your own text.
 const CPV = { stale: true, busy: false };
 function cpPrevShow(html) { const f = $('cpPrevFrame'), y = f.contentWindow ? f.contentWindow.scrollY || 0 : 0;
   const css = '<style>html{background:#5b5e63}body{background:#fff;width:210mm;max-width:none;box-sizing:border-box;min-height:297mm;margin:18px auto!important;padding:20mm 18mm!important;box-shadow:0 2px 14px rgba(0,0,0,.45);background-image:repeating-linear-gradient(to bottom,transparent 0,transparent calc(297mm - 1px),#c9ccd1 calc(297mm - 1px),#c9ccd1 297mm)}img{max-width:100%}</style>';
@@ -1512,7 +1512,7 @@ $('closeModal').addEventListener('keydown', e => { if (e.key === 'Escape') $('cl
 // Check for updates (0.6.1, on click only): asks the public GitHub repo for its releases; nothing about the user's work is sent.
 const vNum = v => String(v || '').replace(/^v/, '').replace(/-test\d+$/, '').split('.').map(n => parseInt(n, 10) || 0), vCmp = (a, b) => { const x = vNum(a), y = vNum(b); for (let i = 0; i < 3; i++) if ((x[i] || 0) !== (y[i] || 0)) return (x[i] || 0) - (y[i] || 0); return 0; };
 $('updBtn').onclick = async () => { const b = $('updBtn'); b.disabled = true; b.textContent = 'Checking…';
-  try { let r; try { r = await fetch('https://api.github.com/repositories/1507761559/releases?per_page=50', { headers: { Accept: 'application/vnd.github+json' } }); if (!r.ok) throw 0; } catch (e) { r = await fetch('https://api.github.com/repos/El8art0/imc-layer-studio/releases?per_page=50', { headers: { Accept: 'application/vnd.github+json' } }); } if (!r.ok) throw new Error('GitHub answered ' + r.status); // repository id first (survives a rename), name as fallback
+  try { let r; try { r = await fetch('https://api.github.com/repositories/1507761559/releases?per_page=50', { headers: { Accept: 'application/vnd.github+json' } }); if (!r.ok) throw 0; } catch (e) { r = await fetch('https://api.github.com/repos/El8art0/microstrata/releases?per_page=50', { headers: { Accept: 'application/vnd.github+json' } }); } if (!r.ok) throw new Error('GitHub answered ' + r.status); // repository id first (survives a rename), name as fallback
     const L = (await r.json()).filter(x => !x.draft && !x.prerelease), apps = L.filter(x => /^v?\d+\.\d+\.\d+$/.test(x.tag_name)).sort((p, q) => vCmp(q.tag_name, p.tag_name)), models = L.filter(x => /^model-/.test(x.tag_name)).sort((p, q) => (q.published_at || '').localeCompare(p.published_at || ''));
     const a = apps[0], m = models[0], cmp = a ? vCmp(a.tag_name, APP_VERSION) : 0, isTest = /-test\d+$/.test(APP_VERSION);
     const appLine = !a ? 'No app release found.' : cmp > 0 ? `<b>New app version ${esc(a.tag_name)}</b> (${esc(fmtDate(a.published_at))}): <a href="${esc(a.html_url)}" target="_blank" rel="noopener">download</a>.` : cmp === 0 && isTest ? `You use a test build of ${esc(a.tag_name)}, which is now published: <a href="${esc(a.html_url)}" target="_blank" rel="noopener">download the release</a>.` : `The app is up to date (latest release ${esc(a.tag_name)}).`;
@@ -1521,13 +1521,13 @@ $('updBtn').onclick = async () => { const b = $('updBtn'); b.disabled = true; b.
   } catch (e) { toast('Could not reach GitHub: ' + (e.message || e)); }
   b.disabled = false; b.textContent = 'Check for updates'; };
 $('updClose').onclick = () => $('updModal').classList.remove('on'); $('modelsLink').onclick = e => { e.preventDefault(); $('updBtn').click(); };
-// ------------------------------------------------------------------ full-page Library (0.6.1, Nicolas: hundreds of analyses → a better module in its own tab)
+// ------------------------------------------------------------------ full-page Library (0.6.1)
 const LP = Object.assign({ sort: 'saved', dir: -1, cols: null, group: '' }, LS.get('imc.lp', {})); LP.sel = new Set(); let lpRows = [];
 const lpKey = n => String(n || '').replace(/^\S*\d\S*\s+/, '').trim(); // "5+6  Cu-Sn IMC total" -> "Cu-Sn IMC total"
 const lpCond = r => r.tc && r.tc.type ? tcSummary(r.tc) : (r.cond || ''), lpType = r => r.tc && r.tc.type ? r.tc.type : '-';
 const lpVal = (r, L) => { const x = (r.results && r.results.rows || []).find(q => lpKey(q.layer) === L); return x ? +x.mean : NaN; };
 function lpSaveCfg() { LS.set('imc.lp', { sort: LP.sort, dir: LP.dir, cols: LP.cols, group: LP.group }); }
-// Compile has its own full screen (0.6.1, Nicolas): the same #tab-comp node moves into #compPage and back, ids unchanged.
+// Compile has its own full screen (0.6.1): the same #tab-comp node moves into #compPage and back, ids unchanged.
 function setMode(m) { const lib = m === 'lib', comp = m === 'comp', tc = $('tab-comp'); $('app').classList.toggle('libmode', lib); $('app').classList.toggle('compmode', comp); $('libPage').hidden = !lib; $('compPage').hidden = !comp; $('modeSeg').querySelectorAll('button').forEach(b => b.classList.toggle('on', b.dataset.m === m));
   if (comp) { if (tc.parentNode !== $('compPage')) $('compPage').appendChild(tc); tc.classList.add('on'); renderCompile(); }
   else if (tc.parentNode === $('compPage')) { document.querySelector('aside.side').appendChild(tc); tc.classList.toggle('on', !!document.querySelector('#tabs button.on[data-tab=comp]')); }
@@ -1562,7 +1562,7 @@ function lpRender() {
   const ns = [...LP.sel].filter(s => libCache.some(r => r.sha1 === s)).length; $('lpInfo').textContent = `${rows.length} of ${libCache.length} analyses shown${ns ? ` · ${ns} selected` : ''}${LIB.dir ? ` · main folder: ${LIB.dirName}` : ' · kept in this browser (no main folder)'}. Click a row to select, double-click to open; click a column title to sort.`;
   $('lpOpen').disabled = $('lpExp').disabled = $('lpDel').disabled = !ns; const all = $('lpAll'); if (all) all.checked = rows.length > 0 && rows.every(r => LP.sel.has(r.sha1)); }
 $('lpT').addEventListener('click', e => { const h = e.target.closest('th[data-k]'); if (h) { const key = h.dataset.k; if (LP.sort === key) LP.dir = -LP.dir; else { LP.sort = key; LP.dir = key === 'saved' || key.startsWith('L:') ? -1 : 1; } lpSaveCfg(); lpRender(); return; }
-  { const tr = e.target.closest('tr.lr'); if (tr && e.detail === 2 && !e.target.closest('input,button,a')) { setMode('an'); libOpen(tr.dataset.s); return; } } // double click opens: the first click re-renders the row, so no dblclick event arrives (Soldering thread, test13)
+  { const tr = e.target.closest('tr.lr'); if (tr && e.detail === 2 && !e.target.closest('input,button,a')) { setMode('an'); libOpen(tr.dataset.s); return; } } // double click opens: the first click re-renders the row, so no dblclick event arrives
   if (e.target.id === 'lpAll') { const on = e.target.checked; lpRows.forEach(r => on ? LP.sel.add(r.sha1) : LP.sel.delete(r.sha1)); lpRender(); return; }
   const tr = e.target.closest('tr.lr'); if (!tr) return; const s = tr.dataset.s; LP.sel.has(s) ? LP.sel.delete(s) : LP.sel.add(s); lpRender(); });
 // double click is handled in the click listener (e.detail === 2)
@@ -1570,7 +1570,7 @@ $('lpT').addEventListener('click', e => { const h = e.target.closest('th[data-k]
 $('lpGroup').onchange = () => { LP.group = $('lpGroup').value; lpSaveCfg(); lpRender(); };
 $('lpColList').onchange = () => { LP.cols = [...$('lpColList').querySelectorAll('input:checked')].map(i => i.value); lpSaveCfg(); lpRender(); };
 $('lpRef').onclick = lpLoad;
-// Delete (0.6.1, Nicolas): removes the analyses from this browser; in the main folder their folders go to deleted/ (move them back to restore).
+// Delete (0.6.1): removes the analyses from this browser; in the main folder their folders go to deleted/ (move them back to restore).
 // training/ is not touched: a validated image stays in the training data until it is unvalidated.
 async function copyDir(src, dst) { for await (const [n, h] of src.entries()) { if (h.kind === 'directory') await copyDir(h, await dst.getDirectoryHandle(n, { create: true })); else { const fh = await dst.getFileHandle(n, { create: true }), w = await fh.createWritable(); await w.write(await h.getFile()); await w.close(); } } }
 $('lpDel').onclick = async () => { const L = libCache.filter(r => LP.sel.has(r.sha1)); if (!L.length) return; const fo = LIB.dir && await dirOk(true), nf = L.filter(r => r._folder).length;
@@ -1595,7 +1595,7 @@ $('lpCsv').onclick = () => { const cols = LP.cols || [], q = v => { const t = St
   saveFile(`IMC_library_${new Date().toISOString().slice(0, 10)}.csv`, new Blob([s], { type: 'text/csv' })); };
 libItems().then(L => { $('libN').textContent = L.length ? `(${L.length})` : ''; });
 
-// Side panel width (0.6.1, Nicolas: "no need so much space for image"): wider by default on large screens, and a drag handle on its left edge (remembered).
+// Side panel width (0.6.1): wider by default on large screens, and a drag handle on its left edge (remembered).
 (() => { const g = $('sideGrip'), R = document.documentElement, apply = w => { if (w) R.style.setProperty('--sideW', w + 'px'); else R.style.removeProperty('--sideW'); dispatchEvent(new Event('resize')); };
   const w0 = LS.get('imc.sideW', 0); if (w0) apply(Math.min(w0, innerWidth - 480)); let d = false;
   g.addEventListener('pointerdown', e => { d = true; g.classList.add('on'); g.setPointerCapture(e.pointerId); e.preventDefault(); });

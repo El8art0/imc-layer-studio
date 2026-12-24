@@ -1,8 +1,8 @@
 # How the code works
 
-This page is for anyone who wants to read or change the code. To understand the method itself, see [How the measurement works](How-the-measurement-works). The maths of each method are in [Measurement methods](https://github.com/El8art0/imc-layer-studio/blob/main/docs/methods/README.md).
+This page is for anyone who wants to read or change the code. To understand the method itself, see [How the measurement works](How-the-measurement-works). The maths of each method are in [Measurement methods](https://github.com/El8art0/microstrata/blob/main/docs/methods/README.md).
 
-![Map of the code](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/code_map.svg)
+![Map of the code](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/code_map.svg)
 
 The app is plain JavaScript, with no framework. The interface runs in the page. The calculation runs in a Web Worker, a background thread of the browser, so the page stays responsive.
 
@@ -60,7 +60,7 @@ The app is plain JavaScript, with no framework. The interface runs in the page. 
 
 ## Compatibility
 
-A new version must open everything made by the earlier ones. `npm run compat` checks it: it runs each published version, makes real work with it, then opens that work with the new app. The rules are in [CONTRIBUTING](https://github.com/El8art0/imc-layer-studio/blob/main/CONTRIBUTING.md).
+A new version must open everything made by the earlier ones. `npm run compat` checks it: it runs each published version, makes real work with it, then opens that work with the new app. The rules are in [CONTRIBUTING](https://github.com/El8art0/microstrata/blob/main/CONTRIBUTING.md).
 
 ## From the source to the download
 

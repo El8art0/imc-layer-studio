@@ -35,7 +35,7 @@ onmessage = e => {
       if (DM && DM.analyse) { r = DM.analyse(det, px, m); r.domainId = DM.id; r.isStack = false; if (m.noStore) { postMessage({ id, ok: true, res: pack(r) }); return; } s.res = r; const out = pack(r), tr = workOut ? [workOut.buf] : []; postMessage({ id, ok: true, res: out, work: workOut }, tr); return; }
       if (isStack) r = IMC.analyseStack(det, m.stack, px, m.removeGreen, cc);
       else { const p = Object.assign(IMC.defaultParams(), m.params, { pxum: px }); r = IMC.analyse(det, p, cc); }
-      const ac = isStack && DM && DM.autoContours ? DM.autoContours(r, cc) : []; // contours found by the domain module, before the user's (Soldering thread patch)
+      const ac = isStack && DM && DM.autoContours ? DM.autoContours(r, cc) : []; // contours found by the domain module, before the user's
       if (ac.length || ct.length) IMC.applyContours(r, ac.concat(ct), isStack, det);
       if (isStack && DM && DM.finish) DM.finish(r, m.corr); // the module's last word on the values (no contour found: no value)
       r.isStack = isStack; if (m.noStore) { postMessage({ id, ok: true, res: pack(r, isStack) }); return; } s.res = r;
@@ -46,7 +46,7 @@ onmessage = e => {
     if (m.op === 'render') {
       const r = s.res; if (!r) throw new Error('No result'); let img;
       if (r.domainId && IMC.domains[r.domainId].render) img = IMC.domains[r.domainId].render(r, m.view, s.work, m);
-      else if (m.view === 'phase' && r.cont && r.cont.some(Boolean)) { // follow the contour lines (folds, pockets), not one band per column (0.6.2, Nicolas)
+      else if (m.view === 'phase' && r.cont && r.cont.some(Boolean)) { // follow the contour lines (folds, pockets), not one band per column (0.6.2)
         const w = s.work.w, h = s.work.h, lab = IMC.contourLabels(r, r.isStack, w, h), o = new Int32Array(w * h);
         const cols = r.isStack ? r.cfg.layers.map(l => parseInt(String(l.colour).replace('#', ''), 16) | 0) : [0, 1, 2, 3, 6, 8, 7].map(i => IMC.PHASE_COL[i]);
         for (let i = 0; i < o.length; i++) o[i] = cols[Math.min(cols.length - 1, lab[i])]; img = { w, h, px: o };

@@ -37,7 +37,7 @@ export function checkModel(bytes, stackText, tag) {
 }
 
 const number = x => typeof x === 'number' && isFinite(x);
-// Accuracy never blocks a model: Nicolas decides. Every weak point is written on the card instead.
+// Accuracy never blocks a model: the maintainer decides. Every weak point is written on the card instead.
 export function warnings(info) {
   const pct = regions(info), e = pct ? info.test_error_pct : info.test_error_um, d = pct ? info.detector_error_pct : info.detector_error_um, unit = pct ? '%' : 'µm', n = +info.n_test || 0, w = [];
   if (info.status === 'trial') w.push('This is a trial model.');
@@ -51,7 +51,7 @@ export function warnings(info) {
 export function card(info, tag, file, sha256, stackFile) {
   const pct = regions(info), err = x => number(x) ? x.toFixed(2) + (pct ? ' %' : ' µm') : 'not measured', weak = warnings(info);
   const needs = pct ? `, in a version that has the ${info.domain || 'matching'} domain` : ' 0.5.0 or later';
-  return `A U-Net model for [IMC layer studio](https://github.com/El8art0/imc-layer-studio/releases/latest)${needs}. This is not a new version of the app.
+  return `A U-Net model for [MicroStrata](https://github.com/El8art0/microstrata/releases/latest)${needs}. This is not a new version of the app.
 ${weak.length ? '\n> [!WARNING]\n' + weak.map(x => '> - ' + x).join('\n') + '\n' : ''}
 | | |
 |---|---|
@@ -60,7 +60,7 @@ ${info.domain ? `| Domain | ${info.domain} |\n` : ''}| ${pct ? 'Regions' : 'Laye
 | Images | ${info.n_train} for training, ${+info.n_test || 0} for the test |
 | Scale | ${info.px_per_um} px/µm (the app resizes your image by itself) |${info.network ? `\n| Network | ${info.network} |` : ''}
 
-**Use it**: under **Assets**, download \`${file}\`${stackFile ? ` and \`${stackFile}\` (import it as a layer stack in **1 Set up**)` : ''}. Put the model in the \`models\` folder of your main folder, or load it in **1 Set up** with **Detection method: U-Net model**. See [U-Net detection](https://github.com/El8art0/imc-layer-studio/wiki/U-Net-detection).
+**Use it**: under **Assets**, download \`${file}\`${stackFile ? ` and \`${stackFile}\` (import it as a layer stack in **1 Set up**)` : ''}. Put the model in the \`models\` folder of your main folder, or load it in **1 Set up** with **Detection method: U-Net model**. See [U-Net detection](https://github.com/El8art0/microstrata/wiki/U-Net-detection).
 
 Check every ${pct ? 'region' : 'line'}: your images may give a different error.
 

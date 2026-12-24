@@ -45,4 +45,4 @@ Choose **Pick strand** in the toolbar, then:
 - Strands of the same metal as the terminal can only be separated if their plating is visible.
 - The Compile report and the training data do not cover crimps yet.
 
-The formulas are in [Measurement methods](https://github.com/El8art0/imc-layer-studio/blob/main/docs/methods/08-crimp.md).
+The formulas are in [Measurement methods](https://github.com/El8art0/microstrata/blob/main/docs/methods/08-crimp.md).

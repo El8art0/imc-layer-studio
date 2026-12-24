@@ -17,9 +17,9 @@ function stats(v) { // mean, sd, median, p10, p90, min, max
   let m = 0; for (const a of v) m += a; m /= n; let q = 0; for (const a of v) q += (a - m) * (a - m);
   return [m, Math.sqrt(q / n), s[n >> 1], s[trunc(0.1 * n)], s[Math.min(n - 1, trunc(0.9 * n))], s[0], s[n - 1]];
 }
-// Mean with a 95 % interval that accounts for neighbouring columns being correlated (AUD-001 F5). Integrated autocorrelation time
+// Mean with a 95 % interval that accounts for neighbouring columns being correlated. Integrated autocorrelation time
 // tau = 1 + 2 * sum_{k>=1} rho_k, summed up to the first negative rho_k (lags <= n/3); n_eff = n / tau; half-width = t(0.975, n_eff - 1) * SD / sqrt(n_eff).
-// (test12 used AR(1) from rho_1, which is far too pessimistic on smooth profiles; Soldering thread review.) Within one field of view only.
+// (AR(1) from rho_1 alone is far too pessimistic on smooth profiles.) Within one field of view only.
 function meanCI(v) { const a = Array.from(v).filter(Number.isFinite), n = a.length; if (n < 3) return null; let m = 0; for (const x of a) m += x; m /= n; let q = 0; for (const x of a) q += (x - m) ** 2;
   const sd = Math.sqrt(q / (n - 1)); let tau = 1; if (q > 0) for (let k = 1; k <= Math.floor(n / 3); k++) { let c = 0; for (let i = k; i < n; i++) c += (a[i] - m) * (a[i - k] - m); const r = c / q; if (r <= 0) break; tau += 2 * r; }
   const ne = Math.max(2, Math.min(n, n / tau)), df = ne - 1, t = 1.96 + 2.37 / df + 2.8 / (df * df);
@@ -313,7 +313,7 @@ function spanResult(r, corr) {
   r.range5 = [a / W / r.PX, b / W / r.PX];
 }
 
-// 0.6.2 experiment, options off by default (Nicolas: "use the image + false colour to improve the edge search").
+// 0.6.2 experiment, options off by default.
 // colour: adds the a* (red-green) step to the grey step, sign and scale learned from the first line.
 // dark: pores (darkest grey class) give no edge reward; on weak stretches the line follows a smooth curve through the clear stretches instead of the shape of the line below.
 function edgeOptions(EO, y0, lo, hi, F12, flat, astar, W, H, PX, p, y3F, hpw) { if (hpw == null) hpw = p.hp6;
@@ -340,7 +340,7 @@ function edgeOptions(EO, y0, lo, hi, F12, flat, astar, W, H, PX, p, y3F, hpw) { 
   if (EO.fc) yt = fcPass(yt, lo, hi, F12, W, H, PX, p, y3F, hpw);
   return yt;
 }
-// Second pass with the false-colour windows (0.6.2, Nicolas: "use a second pass to improve with false colour"): the grey window of the layer
+// Second pass with the false-colour windows (0.6.2): the grey window of the layer
 // below the line (between it and the next line) and of the layer above are learned from the first line, as the false-colour view does; each pixel
 // is then classed by the nearer window, pores (far below both) are left out, and the line is placed where the classes change, over ±1 µm.
 function fcPass(y0, lo, hi, F12, W, H, PX, p, yB, hpw) {
@@ -925,7 +925,7 @@ function scaleBarAnyCorner(img, um) { // green bar in the top-left corner (usual
   for (let y = 0; y < hTop; y++) for (let x = 0; x < w; x++) o[y * w + x] = img.px[y * w + (w - 1 - x)];
   return scaleBar({ w, h: img.h, px: o }, um); }
 
-// ------------------------------------------------------------------ optional pre-filters before detection (0.6.2 test10, Nicolas: "add colour, brightness & contrast enhancement filters prior to the calculation, activable or not")
+// ------------------------------------------------------------------ optional pre-filters before detection (0.6.2)
 // o = { on, denoise (0|1|2: median 3x3 / 5x5), flat (µm, 0 = off: uneven lighting removed by dividing by a wide blur), wb (grey-world white balance), auto (stretch P0.5–P99.5),
 //       bright (-100..100), contrast (-100..100), gamma (0.3..3), sat (0..3), clahe (0 = off, else clip limit), sharpen (0..3) }. Green scale-bar pixels are never changed.
 // Order: denoise, flat, white balance, auto levels, brightness/contrast/gamma, saturation, CLAHE, sharpen. Geometry never changes, so lines and corrections stay valid.

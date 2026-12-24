@@ -1,6 +1,6 @@
 # Sample images, pack v1
 
-[Download the pack (zip, 67 MB)](https://github.com/El8art0/imc-layer-studio/releases/download/samples-v1/IMC_layer_studio_samples_v1.zip)
+[Download the pack (zip, 67 MB)](https://github.com/El8art0/microstrata/releases/download/samples-v1/IMC_layer_studio_samples_v1.zip)
 
 Real micrographs for trying the app. Scale bar: 7.5 µm.
 The values below are what the app gives **without corrections**, with the scale read from the bar.

@@ -23,8 +23,10 @@ for (const [name, src] of Object.entries({ core, app, worker, jszip, detect, ui 
   if (/<\/script/i.test(src)) throw new Error(`${name} contains </script: it cannot be inlined as is`);
 
 let html = read('app/index.html');
+// The font is inside the file, so that opening the app contacts no server.
+html = replaceOnce(html, '../vendor/archivo-latin-wdth-normal.woff2', 'data:font/woff2;base64,' + readFileSync(join(root, 'vendor/archivo-latin-wdth-normal.woff2')).toString('base64'));
 // The app is released as this single file, so the license goes inside it.
-html = replaceOnce(html, '<head>', `<head>\n<!--\nMicroStrata - https://github.com/El8art0/imc-layer-studio\n\n${read('LICENSE').trim()}\n-->`);
+html = replaceOnce(html, '<head>', `<head>\n<!--\nMicroStrata - https://github.com/El8art0/microstrata\n\n${read('LICENSE').trim()}\n\nFont Archivo: Copyright 2020 The Archivo Project Authors (https://github.com/Omnibus-Type/Archivo), SIL Open Font License 1.1, https://openfontlicense.org\n-->`);
 html = replaceOnce(html, '<title>MicroStrata</title>', '<title>MicroStrata (offline)</title>');
 html = replaceOnce(html, '<script src="https://cdnjs.cloudflare.com/ajax/libs/jszip/3.10.1/jszip.min.js"></script>',
   `<script type="text/plain" id="workerSrc">${core}\n${detect}\n${worker}</script>\n<script>${jszip}</script>`);

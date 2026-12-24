@@ -1,6 +1,6 @@
 # 4 Results and exports
 
-![Results](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/results.jpg)
+![Results](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/results.jpg)
 
 ## Reading the results
 
@@ -25,6 +25,17 @@ On aged Sample 3 joints, the top of the Cu₆Sn₅ is hard to see, and the line 
 Where a line has no clear edge to follow, the table shows **weak**, with the share of the width concerned. To see where, tick **Show weak edges** in **2 View**: a soft band appears behind the line. The thickness there is a guess. The mean on the clear edges only is given under the table and in the summary file, so you can compare the two.
 
 The warning covers lines found by a grey range in a layer stack, the grain contour, and the Cu₆Sn₅ / solder line of Sample 3. A contour you draw or find with **Find contour on this line** is not checked. It does not change the values. To settle a weak stretch, draw the line there: see [Fix lines](Fix-lines).
+
+## Known limits
+
+Read these before you use the values, in version 0.6.2:
+
+- **Scale**: uncertain by about 5 % until it is checked with a picture of a stage micrometer. Every thickness and area depends on it.
+- **No independent reference**: no separate hand trace confirms the thicknesses yet.
+- **Reflow series**: one field of view per number of reflows, so the growth curves and fits are indicative.
+- **Crimp void rate**: its definition is not final. Today it covers the whole cavity, corners and folds included.
+- **Steady Cu6Sn5 line**: tested on one aged specimen only.
+- **Thin IMC under a grain contour**: below 1.2 µm the value is indicative. This limit comes from synthetic images only.
 
 ## Outliers
 

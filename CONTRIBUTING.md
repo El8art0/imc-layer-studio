@@ -9,7 +9,7 @@ The aim is for every change to be small, reviewed, tested and reversible.
 |---|---|---|
 | **Lead / architect** | Keeps `ROADMAP.md`, splits the work into issues, writes the ADRs (`docs/adr/`). | Code without an issue. |
 | **Developer** | One issue → one branch → one small, tested PR. | Commit directly to `main`. |
-| **Review / QA** | Reviews each PR, checks the CI, and compares measurements on real images if the detection changes. | Merge: that is Nicolas's decision. |
+| **Review / QA** | Reviews each PR, checks the CI, and compares measurements on real images if the detection changes. | Merge: that is the maintainer's decision. |
 
 ## Workflow
 
@@ -18,11 +18,11 @@ The aim is for every change to be small, reviewed, tested and reversible.
 3. **PR** to `main`, with the template filled in: `Closes #<number>`, checks, rollback,
    and `CHANGELOG.md` ("Unreleased" section) and `README.md` up to date.
 4. **Review**: green CI and a read-through. Comments are handled in the same PR.
-5. **Merge**: by Nicolas only (squash).
+5. **Merge**: by the maintainer only (squash).
 
 ## Code rules
 
-- **No new real data without Nicolas's agreement**: no micrographs, measurements or reports. The repository is public;
+- **No new real data without the maintainer's agreement**: no micrographs, measurements or reports. The repository is public;
   only the images in `samples/` are published. Tests use synthetic images (`tests/synthetic.mjs`).
 - **Anonymous by default**: before sharing an image, cover printed labels (company, customer, tool or part names), use a neutral
   file name and remove the metadata. Keep the original untouched, and check that the measured values stay the same.
@@ -66,15 +66,15 @@ The user guide is written in `docs/wiki/`. Edit it there, not on the wiki itself
 ## Versions
 
 `CHANGELOG.md` follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). A version is a `vX.Y.Z` tag on `main`,
-made when Nicolas decides, once `package.json` and `CHANGELOG.md` have the same number
+made when the maintainer decides, once `package.json` and `CHANGELOG.md` have the same number
 with the version and date set in `app/index.html` (`imc-version`, `imc-release-date`), and the version added to `HISTORY` in `scripts/build-maps.mjs` (`npm run check` fails otherwise).
-Nicolas publishes the release on GitHub; `.github/workflows/release.yml` then adds the app to it, as the single file
+The maintainer publishes the release on GitHub; `.github/workflows/release.yml` then adds the app to it, as the single file
 `MicroStrata_vX.Y.Z.html`.
 
 ## Sample pack
 
 The images of `samples/` are released apart from the app, as `samples-vN`. To make a new version, change the images and the
-version in the title of `samples/README.md`. When Nicolas agrees to publish these images, publish a release with the tag
+version in the title of `samples/README.md`. When the maintainer agrees to publish these images, publish a release with the tag
 `samples-vN` and the label **None** instead of **Latest**. `.github/workflows/samples.yml` adds the zip.
 Then update the links to the pack in `README.md`, `samples/README.md` and `docs/wiki/`.
 
@@ -85,12 +85,12 @@ A trained U-Net can be released on its own, without a new version of the app. It
 
 1. **Prepare**: a folder with one `.onnx` file, and the `.imcstack` file of its layers unless it uses the built-in sample 3 stack.
 2. **Check**: `node scripts/check-model.mjs <folder> <tag>`. The model must open in the app and carry no image name
-   or folder; anything else in its description is refused. Accuracy does not block it, because Nicolas decides when a model is
+   or folder; anything else in its description is refused. Accuracy does not block it, because the maintainer decides when a model is
    good enough. If it is not better than the automatic detection, or was tested on fewer than 3 images it has never seen, the
    card shows a warning. The command prints the card.
 3. **Upload**: from `main`, create the branch `model-upload/<tag>` with the files in `model/`. GitHub Actions checks them again.
    Never merge this branch: the model would stay in the git history.
-4. **Publish**: only when Nicolas agrees. The release has the same tag, `main` as target, the card as text, and the label
+4. **Publish**: only when the maintainer agrees. The release has the same tag, `main` as target, the card as text, and the label
    **None** instead of **Latest**. `.github/workflows/model.yml` adds the files, deletes the branch, and makes sure that
    the latest release is still the app.
 

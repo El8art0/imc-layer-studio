@@ -8,9 +8,9 @@ These views help you check the lines. They never change the measurement.
 | **False col.** | Small grey differences as colours | Tell the IMC from the alloy |
 | **Blend** | The image mixed with the colour of each layer, or with the voids and strands of a crimp | Compare the result with the image |
 
-![Blend](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/blend.jpg)
+![Blend](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/blend.jpg)
 
-![False colour](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/false_colour.jpg)
+![False colour](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/false_colour.jpg)
 
 To find a faint edge, see [When the edge is hard to see](Fix-lines#when-the-edge-is-hard-to-see).
 

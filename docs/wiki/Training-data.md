@@ -1,6 +1,6 @@
 # Training data
 
-![Validated image](https://raw.githubusercontent.com/El8art0/imc-layer-studio/main/docs/images/training.jpg)
+![Validated image](https://raw.githubusercontent.com/El8art0/microstrata/main/docs/images/training.jpg)
 
 To train a U-Net, you need images whose lines have been checked by a person. The app keeps them for you. The training itself happens outside the app. For now, this works for the Soldering domain only.
 
