@@ -30,7 +30,7 @@ SOFTWARE.
 <title>MicroStrata (offline)</title>
 <meta name="app-name" content="MicroStrata">
 <meta name="imc-version" content="0.6.2">
-<meta name="imc-release-date" content="2026-12-23">
+<meta name="imc-release-date" content="2026-12-24">
 <meta name="claude:search" content="A browser tool that measures intermetallic and metal layer thicknesses on optical cross-section micrographs, such as Ni, IMC, Cu6Sn5 and Cu3Sn on copper. You open micrographs, the layer lines are detected, you correct them by drawing, and you read and export the thickness statistics. It looks like a compact image-analysis workstation with a dark image stage, coloured boundary lines and a results sidebar; similar to an ImageJ or Fiji plugin panel.">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -735,7 +735,7 @@ function analyse(src, p, corr) {
   if (!(pxum > 0)) throw new Error('Scale bar not found: type the px/µm value.');
   if (p.removeGreen) inpaintGreen(cp);
   const f = Math.max(1, jround(pxum / p.targetPx)); if (f > 1) cp = downsample(cp, f);
-  const bstar = labB(cp.px), EO = p.edge || {}, astar = EO.colour ? labA(cp.px) : null;
+  const bstar = labB(cp.px), EO = p.edge || {}, astar = EO.colour || EO.steady ? labA(cp.px) : null;
   if (p.normalise) normaliseLevels(cp);
   r.f = f; r.PX = pxum / f; const W = cp.w, H = cp.h; r.W = W; r.H = H; const PX = r.PX; r.work = cp;
   const n = W * H, gray = new Float32Array(n), RB = new Float32Array(n);
@@ -781,7 +781,10 @@ function analyse(src, p, corr) {
     yt = dpBand(W, H, lo, hi, 1, Math.max(p.sm, p.sm6), (x, y) => { if (y < 3 || y > H - 3) return 1e6;
       const dg = F12[(y - 2) * W + x] - F12[(y + 2) * W + x]; const e = Math.min(Math.max(dg, -p.dk * dg), p.cap); return -e + p.hp6 * (y3F[x] - y) / PX; });
     yt = medFilt(yt, 3);
-    if (EO.colour || EO.dark || EO.fc) yt = edgeOptions(EO, yt, lo, hi, F12, flat, astar, W, H, PX, p, y3F);
+    if (EO.steady) { // audit F3: with one pull the weak Cu6Sn5 / Sn line can jump between two positions; take both (weak and strong pull, colour edge) and their middle
+      const at = k => edgeOptions({ colour: true }, yt, lo, hi, F12, flat, astar, W, H, PX, p, y3F, k * p.hp6), up = at(0.5), dn = at(1.5);
+      r.span3 = [up, dn]; yt = Int32Array.from(up, (v, x) => jround((v + dn[x]) / 2)); }
+    else if (EO.colour || EO.dark || EO.fc) yt = edgeOptions(EO, yt, lo, hi, F12, flat, astar, W, H, PX, p, y3F);
   } else { y3 = Int32Array.from(yc); if (EO.colour || EO.dark || EO.fc) { const lo0 = new Int32Array(W), hi0 = new Int32Array(W); for (let x = 0; x < W; x++) { lo0[x] = yc[x] - hiC; hi0[x] = yc[x] - loC; } yt = edgeOptions(EO, yt, lo0, hi0, F12, flat, astar, W, H, PX, p, yc, p.hp); } }
   const ba = [], ga = [];
   for (let x = 0; x < W; x += 3) for (let y = ya[x] + 4; y < Math.min(H, ya[x] + trunc(4 * PX)); y++) if (FL[y * W + x] > 140) { ba.push(BS[y * W + x]); ga.push(FL[y * W + x]); }
@@ -823,8 +826,18 @@ function analyse(src, p, corr) {
   const av = []; for (let x = 0; x < W; x += 3) for (let y = r.b[2][x] + 5; y < r.b[3][x] - 5; y += 2) av.push(FL[y * W + x]);
   const t3 = otsu3(av); r.tVoid = isNaN(p.tVoid) ? t3[0] : p.tVoid; r.tDark = isNaN(p.tDark) ? t3[1] : p.tDark;
   r.weak = []; r.weak[3] = lineWeak(r.FL, r.b[3], W, H, PX, r.tVoid, corr, 3, f);
+  if (r.span3) spanResult(r, corr);
   computeThickness(r, p);
   return r;
+}
+// The two positions of the Cu6Sn5 / Sn line (edge option "steady"): columns where they are more than 0.5 µm apart are weak (the image does not
+// decide), and the mean thickness is given for both. Hand-corrected columns count as drawn.
+function spanResult(r, corr) {
+  const W = r.W, [up, dn] = r.span3, y = r.b[3], hand = new Uint8Array(W); let a = 0, b = 0;
+  for (const c of corr || []) if (c.boundary === 3 && c.xs && c.xs.length > 1) for (let x = Math.max(0, Math.floor(Math.min(...c.xs) / r.f)), e = Math.min(W - 1, Math.ceil(Math.max(...c.xs) / r.f)); x <= e; x++) hand[x] = 1;
+  for (let x = 0; x < W; x++) { const u = hand[x] ? y[x] : Math.min(up[x], y[x]), d = hand[x] ? y[x] : Math.max(dn[x], y[x]);
+    if (Math.abs(d - u) > 0.5 * r.PX) r.weak[3][x] = 1; a += r.b[5][x] - Math.min(d, r.b[5][x]); b += r.b[5][x] - u; }
+  r.range5 = [a / W / r.PX, b / W / r.PX];
 }
 
 // 0.6.2 experiment, options off by default (Nicolas: "use the image + false colour to improve the edge search").
@@ -1494,6 +1507,10 @@ const T = IMC.tools, LO = 0.35, RO_UM = 0.25;   // RO_UM: necks and specks thinn
 function grainStack() { const s = IMC.stackReflow(); s.id = 'soldering-reflow-grain'; s.name = 'Reflow series: grain contour'; s.replaces = 'reflow';   // the default for the reflows since 0.6.2
   s.description = 'Solder / IMC / Ni / Cu, as Reflow series, but the solder/IMC line follows the outline of the IMC grains and may turn back.';
   s.lines[0].contour = 'grain'; Object.assign(s.lines[1], { smooth: 4, abs: true }); return s; }
+// Sample 3 with the steady Cu6Sn5 / Sn line (audit F3): same built-in detector, the line half-way between its two possible positions.
+// Only the aged mode changes; as-made (T0) images give the same lines.
+function agedStack() { const s = IMC.stackSample3(); s.id = 'soldering-aged-steady'; s.name = 'Sample 3, steady Cu6Sn5 line'; s.edge = { steady: true }; s.replaces = 'builtin-sample3';
+  s.description = 'As Sample 3; on aged joints the top of Cu6Sn5 is drawn half-way between its two possible positions, and both values are given.'; return s; }
 // Grey limits of the layer under line k, from two levels: the layer just above the line below (0.3 to 0.5 µm, so that a thin layer does not
 // learn the solder as GREY_RANGE does) and the solder (bright class beyond the search band). hi = half-way, where a blurred edge really is.
 function greyLimits(r, k) {
@@ -1522,9 +1539,9 @@ function grainContour(r, k, corr) {
 function autoContours(r, corr) { const k = r.cfg.lines.findIndex(l => l.contour === 'grain'); if (k < 0) return []; const pts = grainContour(r, k, corr); if (!pts && r.weak && r.weak[k]) r.weak[k].fill(1);   // no contour: the whole line is shown as a guess
   return pts ? [{ boundary: k, contour: true, auto: true, xs: pts.map(p => p[0]), ys: pts.map(p => p[1]) }] : []; }
 IMC.registerDomain({ id: 'soldering', name: 'Soldering', note: 'Solder joints, IMC layers (sample 3, reflow, your stacks)', detect: true, version: 2,
-  stacks: [grainStack()],   // in addition to the stacks of core.js (Sample 3, Reflow, the user's own stacks)
+  stacks: [grainStack(), agedStack()],   // in addition to the stacks of core.js (Sample 3, Reflow, the user's own stacks)
   analyse: null,            // null = core.js engine (IMC.analyse / IMC.analyseStack), called by worker.js as before
-  autoContours, api: { grainStack, grainContour, greyLimits },
+  autoContours, api: { grainStack, agedStack, grainContour, greyLimits },
   lines: true });           // layer lines, Fix tab, contours, training export
 })(typeof IMC !== 'undefined' ? IMC : typeof self !== 'undefined' && self.IMC ? self.IMC : require('../../core.js'));
 
@@ -1807,7 +1824,7 @@ function pack(r, isStack) {
   const cont = r.cont ? r.cont.map(P => P ? Float32Array.from(P.flat()) : null) : null;
   if (isStack) return { kind: 'stack', W: r.W, H: r.H, f: 1, PX: r.PX, pxumOrig: r.PX, b: r.b, placeholder: r.placeholder, thick: r.thick, xUm: r.xUm, lineTh: r.lineTh, cont, weak: r.weak || null, conf: r.conf || null };
   return { kind: 'builtin', W: r.W, H: r.H, f: r.f, PX: r.PX, pxumOrig: r.pxumOrig, b: r.b, aged: r.aged, thick: r.thick, xUm: r.xUm, tCu: r.tCu, cer: r.cer, tNiB: r.tNiB, tIMC: r.tIMC,
-    tVoid: r.tVoid, tDark: r.tDark, voidFrac: r.voidFrac, darkFrac: r.darkFrac, cu3snContrast: r.cu3snContrast, cont, weak: r.weak || null };
+    tVoid: r.tVoid, tDark: r.tDark, voidFrac: r.voidFrac, darkFrac: r.darkFrac, cu3snContrast: r.cu3snContrast, cont, weak: r.weak || null, range5: r.range5 || null };
 }
 onmessage = e => {
   const m = e.data, id = m.id;
@@ -2098,7 +2115,7 @@ function analyse(src, p, corr) {
   if (!(pxum > 0)) throw new Error('Scale bar not found: type the px/µm value.');
   if (p.removeGreen) inpaintGreen(cp);
   const f = Math.max(1, jround(pxum / p.targetPx)); if (f > 1) cp = downsample(cp, f);
-  const bstar = labB(cp.px), EO = p.edge || {}, astar = EO.colour ? labA(cp.px) : null;
+  const bstar = labB(cp.px), EO = p.edge || {}, astar = EO.colour || EO.steady ? labA(cp.px) : null;
   if (p.normalise) normaliseLevels(cp);
   r.f = f; r.PX = pxum / f; const W = cp.w, H = cp.h; r.W = W; r.H = H; const PX = r.PX; r.work = cp;
   const n = W * H, gray = new Float32Array(n), RB = new Float32Array(n);
@@ -2144,7 +2161,10 @@ function analyse(src, p, corr) {
     yt = dpBand(W, H, lo, hi, 1, Math.max(p.sm, p.sm6), (x, y) => { if (y < 3 || y > H - 3) return 1e6;
       const dg = F12[(y - 2) * W + x] - F12[(y + 2) * W + x]; const e = Math.min(Math.max(dg, -p.dk * dg), p.cap); return -e + p.hp6 * (y3F[x] - y) / PX; });
     yt = medFilt(yt, 3);
-    if (EO.colour || EO.dark || EO.fc) yt = edgeOptions(EO, yt, lo, hi, F12, flat, astar, W, H, PX, p, y3F);
+    if (EO.steady) { // audit F3: with one pull the weak Cu6Sn5 / Sn line can jump between two positions; take both (weak and strong pull, colour edge) and their middle
+      const at = k => edgeOptions({ colour: true }, yt, lo, hi, F12, flat, astar, W, H, PX, p, y3F, k * p.hp6), up = at(0.5), dn = at(1.5);
+      r.span3 = [up, dn]; yt = Int32Array.from(up, (v, x) => jround((v + dn[x]) / 2)); }
+    else if (EO.colour || EO.dark || EO.fc) yt = edgeOptions(EO, yt, lo, hi, F12, flat, astar, W, H, PX, p, y3F);
   } else { y3 = Int32Array.from(yc); if (EO.colour || EO.dark || EO.fc) { const lo0 = new Int32Array(W), hi0 = new Int32Array(W); for (let x = 0; x < W; x++) { lo0[x] = yc[x] - hiC; hi0[x] = yc[x] - loC; } yt = edgeOptions(EO, yt, lo0, hi0, F12, flat, astar, W, H, PX, p, yc, p.hp); } }
   const ba = [], ga = [];
   for (let x = 0; x < W; x += 3) for (let y = ya[x] + 4; y < Math.min(H, ya[x] + trunc(4 * PX)); y++) if (FL[y * W + x] > 140) { ba.push(BS[y * W + x]); ga.push(FL[y * W + x]); }
@@ -2186,8 +2206,18 @@ function analyse(src, p, corr) {
   const av = []; for (let x = 0; x < W; x += 3) for (let y = r.b[2][x] + 5; y < r.b[3][x] - 5; y += 2) av.push(FL[y * W + x]);
   const t3 = otsu3(av); r.tVoid = isNaN(p.tVoid) ? t3[0] : p.tVoid; r.tDark = isNaN(p.tDark) ? t3[1] : p.tDark;
   r.weak = []; r.weak[3] = lineWeak(r.FL, r.b[3], W, H, PX, r.tVoid, corr, 3, f);
+  if (r.span3) spanResult(r, corr);
   computeThickness(r, p);
   return r;
+}
+// The two positions of the Cu6Sn5 / Sn line (edge option "steady"): columns where they are more than 0.5 µm apart are weak (the image does not
+// decide), and the mean thickness is given for both. Hand-corrected columns count as drawn.
+function spanResult(r, corr) {
+  const W = r.W, [up, dn] = r.span3, y = r.b[3], hand = new Uint8Array(W); let a = 0, b = 0;
+  for (const c of corr || []) if (c.boundary === 3 && c.xs && c.xs.length > 1) for (let x = Math.max(0, Math.floor(Math.min(...c.xs) / r.f)), e = Math.min(W - 1, Math.ceil(Math.max(...c.xs) / r.f)); x <= e; x++) hand[x] = 1;
+  for (let x = 0; x < W; x++) { const u = hand[x] ? y[x] : Math.min(up[x], y[x]), d = hand[x] ? y[x] : Math.max(dn[x], y[x]);
+    if (Math.abs(d - u) > 0.5 * r.PX) r.weak[3][x] = 1; a += r.b[5][x] - Math.min(d, r.b[5][x]); b += r.b[5][x] - u; }
+  r.range5 = [a / W / r.PX, b / W / r.PX];
 }
 
 // 0.6.2 experiment, options off by default (Nicolas: "use the image + false colour to improve the edge search").
@@ -2857,6 +2887,10 @@ const T = IMC.tools, LO = 0.35, RO_UM = 0.25;   // RO_UM: necks and specks thinn
 function grainStack() { const s = IMC.stackReflow(); s.id = 'soldering-reflow-grain'; s.name = 'Reflow series: grain contour'; s.replaces = 'reflow';   // the default for the reflows since 0.6.2
   s.description = 'Solder / IMC / Ni / Cu, as Reflow series, but the solder/IMC line follows the outline of the IMC grains and may turn back.';
   s.lines[0].contour = 'grain'; Object.assign(s.lines[1], { smooth: 4, abs: true }); return s; }
+// Sample 3 with the steady Cu6Sn5 / Sn line (audit F3): same built-in detector, the line half-way between its two possible positions.
+// Only the aged mode changes; as-made (T0) images give the same lines.
+function agedStack() { const s = IMC.stackSample3(); s.id = 'soldering-aged-steady'; s.name = 'Sample 3, steady Cu6Sn5 line'; s.edge = { steady: true }; s.replaces = 'builtin-sample3';
+  s.description = 'As Sample 3; on aged joints the top of Cu6Sn5 is drawn half-way between its two possible positions, and both values are given.'; return s; }
 // Grey limits of the layer under line k, from two levels: the layer just above the line below (0.3 to 0.5 µm, so that a thin layer does not
 // learn the solder as GREY_RANGE does) and the solder (bright class beyond the search band). hi = half-way, where a blurred edge really is.
 function greyLimits(r, k) {
@@ -2885,9 +2919,9 @@ function grainContour(r, k, corr) {
 function autoContours(r, corr) { const k = r.cfg.lines.findIndex(l => l.contour === 'grain'); if (k < 0) return []; const pts = grainContour(r, k, corr); if (!pts && r.weak && r.weak[k]) r.weak[k].fill(1);   // no contour: the whole line is shown as a guess
   return pts ? [{ boundary: k, contour: true, auto: true, xs: pts.map(p => p[0]), ys: pts.map(p => p[1]) }] : []; }
 IMC.registerDomain({ id: 'soldering', name: 'Soldering', note: 'Solder joints, IMC layers (sample 3, reflow, your stacks)', detect: true, version: 2,
-  stacks: [grainStack()],   // in addition to the stacks of core.js (Sample 3, Reflow, the user's own stacks)
+  stacks: [grainStack(), agedStack()],   // in addition to the stacks of core.js (Sample 3, Reflow, the user's own stacks)
   analyse: null,            // null = core.js engine (IMC.analyse / IMC.analyseStack), called by worker.js as before
-  autoContours, api: { grainStack, grainContour, greyLimits },
+  autoContours, api: { grainStack, agedStack, grainContour, greyLimits },
   lines: true });           // layer lines, Fix tab, contours, training export
 })(typeof IMC !== 'undefined' ? IMC : typeof self !== 'undefined' && self.IMC ? self.IMC : require('../../core.js'));
 
@@ -3413,7 +3447,7 @@ async function analyse(im) {
   const s = stack(); im.stackId = s.id;
   try {
     const out = await call({ op: 'analyse', key: im.key, rot: im.rot, pxTyped: im.pxTyped, barUm: im.barUm, removeGreen: st.removeGreen, pre: im.pre || null, wantWork: im.rot !== 0 && im.work === im.src,
-      params: s.builtin ? Object.assign({}, st.params, { edge: st.edge }) : null, domain: im.domain || 'soldering', stack: s.builtin ? null : { name: s.name, layers: s.layers, lines: s.lines, edge: st.edge, crimp: !!s.crimp }, corr: (im.unetCorr || []).concat(im.corr) });
+      params: s.builtin ? Object.assign({}, st.params, { edge: s.edge || st.edge }) : null, domain: im.domain || 'soldering', stack: s.builtin ? null : { name: s.name, layers: s.layers, lines: s.lines, edge: st.edge, crimp: !!s.crimp }, corr: (im.unetCorr || []).concat(im.corr) });
     if (out.work) { if (im.rot === 0) im.work = im.src; else im.work = toCanvas(out.work.w, out.work.h, new Int32Array(out.work.buf)); }
     im.res = out.res; im.stackSnap = JSON.parse(JSON.stringify(s));
     im.preCanvas = null; if (IMC.preActive(im.pre) && st.preShow) { const pv = await call({ op: 'prePreview', key: im.key }); im.preCanvas = toCanvas(pv.w, pv.h, new Int32Array(pv.buf)); }
@@ -3624,7 +3658,7 @@ function resultRows(im) {
     const nm = ['2  Ni', '3  Ni-side IMC', '4  Sn-rich alloy', r.aged ? '5+6  Cu-Sn IMC total' : '5  Cu-Sn IMC', 'Total Al2O3 – Cu', '5  Cu6Sn5', '6  Cu3Sn'];
     const wk = weakOf(r, 3), step = r.xUm.length > 1 ? Math.max(1, Math.round((r.xUm[1] - r.xUm[0]) * r.PX)) : 1;
     return order.map(L => { const o = { bnd: [[0, 1], [1, 2], [2, 3], r.aged ? null : [3, 4], null, [3, 5], [5, 4]][L], name: nm[L], col: pc[L] >= 0 && pc[L] != null ? hex6(IMC.PHASE_COL[pc[L]]) : null, st: S(r.thick[L]), v: r.thick[L], key: ['Ni', 'Ni_side_IMC', 'Sn_alloy', 'CuSn_IMC_total', 'total', 'Cu6Sn5', 'Cu3Sn'][L], est: false };
-      if (wk && (L === 2 || L === 3 || L === 5)) { const v = r.thick[L], keep = [], m = v.length; let nw = 0; for (let i = 0; i < m; i++) { if (wk[Math.min(r.W - 1, i * step)]) nw++; else if (Number.isFinite(v[i])) keep.push(v[i]); } o.weakPct = 100 * nw / m; o.stStrong = keep.length ? S(keep) : null; } return o; }); }
+      if (wk && (L === 2 || L === 3 || L === 5)) { const v = r.thick[L], keep = [], m = v.length; let nw = 0; for (let i = 0; i < m; i++) { if (wk[Math.min(r.W - 1, i * step)]) nw++; else if (Number.isFinite(v[i])) keep.push(v[i]); } o.weakPct = 100 * nw / m; o.stStrong = keep.length ? S(keep) : null; } if (L === 5 && r.range5 && !(r.cont && r.cont[3])) o.range = r.range5; return o; }); }
   const s = im.stackSnap, nL = s.layers.length, out = [];
   const est = i => [i - 1, i].some(k => k >= 0 && k < r.b.length && r.placeholder[k].some(v => v));
   for (let i = 1; i < nL - 1; i++) { const wm = weakRow(r, i), o = { bnd: [i - 1, i], name: (i + 1) + '  ' + s.layers[i].name, col: s.layers[i].colour, st: S(r.thick[i]), v: r.thick[i], key: s.layers[i].name.replace(/[^A-Za-z0-9]+/g, '_'), est: est(i) };
@@ -3678,7 +3712,7 @@ function updateAll() {
   const OR = im && r ? outlierRows(im) : [], ex = !!(im && im.exclOut); st.outRows = OR;
   const DT = r && r.domain && DUI(r.domain).table ? DUI(r.domain).table(r, { esc }) : null;
   { const hc = DT ? DT.head : '<th>Layer</th><th>Mean ± SD (µm)</th><th>Median</th>'; if ($('rt').tHead.rows[0].innerHTML !== hc) $('rt').tHead.rows[0].innerHTML = hc; }
-  $('rt').tBodies[0].innerHTML = OR.map(x => { const S2 = ex ? x.stIn : x.st; return `<tr><td><span class="sw" style="background:${x.col || 'transparent'};${x.col ? '' : 'border-color:transparent'}"></span>${esc(x.name)}${x.est ? ' <span class="est">≈ trace line</span>' : ''}${x.st[2] < THIN_UM ? ` <span class="est" title="Median below ${THIN_UM} µm: near the limit of optical microscopy (about 0.8 µm, ASTM B487). Treat as indicative.">thin</span>` : ''}${x.weakPct >= 1 ? ` <span class="est" title="The line has no clear edge over ${x.weakPct.toFixed(0)} % of the width (View › Show weak edges marks it): the thickness there is a guess. Value on the clear part only: ${x.stStrong ? f2(x.stStrong[0]) + ' ± ' + f2(x.stStrong[1]) + ' µm' : '–'}">weak ${x.weakPct.toFixed(0)} %</span>` : ''}${x.nOut && ex ? ` <span class="hint" title="Outside 1.5 × IQR of the box plot">without ${x.pctOut.toFixed(0)} % outliers</span>` : ''}</td><td class="${x.est ? 'est' : ''}" title="${(c => c ? `Mean ${f2(c.mean)} µm, 95 % interval ± ${f2(c.half)} µm within this field (about ${Math.round(c.nEff)} independent values out of ${c.n}). ± after the mean is the SD of the profile.` : '')(IMC.meanCI(x.v))}">${x.est ? '≈ ' : ''}${f2(S2[0])} ± ${f2(S2[1])}${x.nOut && ex ? `<br><span class="hint">all: ${f2(x.st[0])}</span>` : ''}</td><td>${f2(S2[2])}</td></tr>`; }).join('');
+  $('rt').tBodies[0].innerHTML = OR.map(x => { const S2 = ex ? x.stIn : x.st; return `<tr><td><span class="sw" style="background:${x.col || 'transparent'};${x.col ? '' : 'border-color:transparent'}"></span>${esc(x.name)}${x.est ? ' <span class="est">≈ trace line</span>' : ''}${x.st[2] < THIN_UM ? ` <span class="est" title="Median below ${THIN_UM} µm: near the limit of optical microscopy (about 0.8 µm, ASTM B487). Treat as indicative.">thin</span>` : ''}${x.weakPct >= 1 ? ` <span class="est" title="The line has no clear edge over ${x.weakPct.toFixed(0)} % of the width (View › Show weak edges marks it): the thickness there is a guess. Value on the clear part only: ${x.stStrong ? f2(x.stStrong[0]) + ' ± ' + f2(x.stStrong[1]) + ' µm' : '–'}">weak ${x.weakPct.toFixed(0)} %</span>` : ''}${x.nOut && ex ? ` <span class="hint" title="Outside 1.5 × IQR of the box plot">without ${x.pctOut.toFixed(0)} % outliers</span>` : ''}${x.range ? `<br><span class="hint" title="The top of this layer has two possible positions where it looks like the solder. The line is drawn half-way; these are the means for the lower and the upper position. Correct the line by hand where you can see the edge.">between ${f2(x.range[0])} and ${f2(x.range[1])} µm</span>` : ''}</td><td class="${x.est ? 'est' : ''}" title="${(c => c ? `Mean ${f2(c.mean)} µm, 95 % interval ± ${f2(c.half)} µm within this field (about ${Math.round(c.nEff)} independent values out of ${c.n}). ± after the mean is the SD of the profile.` : '')(IMC.meanCI(x.v))}">${x.est ? '≈ ' : ''}${f2(S2[0])} ± ${f2(S2[1])}${x.nOut && ex ? `<br><span class="hint">all: ${f2(x.st[0])}</span>` : ''}</td><td>${f2(S2[2])}</td></tr>`; }).join('');
   if (DT) { $('rt').tBodies[0].innerHTML = DT.body; $('rtMini').innerHTML = DT.mini || ''; }
   drawBox(OR); $('exclOut').checked = ex; { const WR = OR.filter(x => x.weakPct >= 1 && !/total/i.test(x.name)); $('exclNote').innerHTML = [ex && OR.some(x => x.nOut) ? 'Outliers excluded.' : '', WR.length ? 'Weak edge = no clear edge, the line is a guess there (View › Show weak edges). On clear edges only: ' + WR.map(x => `${esc(x.name.replace(/^\S+\s+/, ''))} <b>${x.stStrong ? f2(x.stStrong[0]) : '–'}</b>`).join(', ') + ' µm' : ''].filter(Boolean).join(' '); }
   $('rtMini').innerHTML = OR.filter(x => !/total/i.test(x.name)).map(x => { const S2 = ex ? x.stIn : x.st; return `<span style="white-space:nowrap"><span class="sw" style="background:${x.col || 'transparent'}"></span>${esc(x.name.replace(/^\S+\s+/, ''))} <b>${x.est ? '≈' : ''}${f2(S2[0])}</b></span>`; }).join(' · ');
@@ -3741,6 +3775,7 @@ function summaryText(im) { const r = im.res, rows = resultRows(im); let s = `${A
   s += 'The interval covers this field of view only; differences between fields or specimens are not included.\n';
   const OR = outlierRows(im).filter(x => x.nOut); if (OR.length) { s += `Outliers (beyond 1.5 × IQR)${im.exclOut ? ', excluded in the app' : ''}:\n`; OR.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}\t${x.pctOut.toFixed(1)} % of positions\tmean without ${f2(x.stIn[0])} ± ${f2(x.stIn[1])}\tmedian without ${f2(x.stIn[2])}\n`); }
   const WR = rows.filter(x => x.weakPct >= 1); if (WR.length) { s += 'Weak edges (no clear edge; thickness there is a guess):\n'; WR.forEach(x => s += `${x.name.replace(/\s+/g, ' ')}\t${x.weakPct.toFixed(1)} % of positions\tmean on clear edges only ${x.stStrong ? f2(x.stStrong[0]) + ' ± ' + f2(x.stStrong[1]) : '–'}\tmedian ${x.stStrong ? f2(x.stStrong[2]) : '–'}\n`); }
+  rows.filter(x => x.range).forEach(x => s += `${x.name.replace(/\s+/g, ' ')}: two possible positions of the upper line, mean between ${f2(x.range[0])} and ${f2(x.range[1])} µm (line drawn half-way)\n`);
   if (im.res && im.res.cont && im.res.cont.some(Boolean)) s += 'Contours: some lines turn back (undercuts); thickness = total height of the layer in each column.\n';
   s += `Corrections: ${im.corr.length}\n`; return s; }
 async function annotatedBlob(im) { const c = document.createElement('canvas'); c.width = im.work.width; c.height = im.work.height; const o = c.getContext('2d'); o.drawImage(im.work, 0, 0);
@@ -3786,7 +3821,7 @@ async function trainingAdd(z, im) {
   await z.file('boundaries/' + id + '.csv', bcsv(r));
   const polyOf = (rr, k) => { const f = rr.f || 1; if (rr.cont && rr.cont[k]) { const C = rr.cont[k], o = []; for (let i = 0; i < C.length; i += 2) if (C[i] >= 0 && C[i] < rr.W) o.push([+((C[i] + 0.5) * f).toFixed(2), +((C[i + 1] + 0.5) * f).toFixed(2)]); return o; } return Array.from(rr.b[k], (y, x) => [+((x + 0.5) * f).toFixed(2), +((y + 0.5) * f).toFixed(2)]); };
   let autoRes = null;
-  try { const s0 = sn, a = await call({ op: 'analyse', key: im.key, rot: im.rot, pxTyped: im.pxTyped, barUm: im.barUm, removeGreen: st.removeGreen, pre: im.pre || null, noStore: true, params: s0.builtin ? st.params : null, stack: s0.builtin ? null : { name: s0.name, layers: s0.layers, lines: s0.lines }, corr: [] }); await z.file('boundaries/' + id + '_auto.csv', bcsv(a.res)); autoRes = a.res; } catch (e) { }
+  try { const s0 = sn, a = await call({ op: 'analyse', key: im.key, rot: im.rot, pxTyped: im.pxTyped, barUm: im.barUm, removeGreen: st.removeGreen, pre: im.pre || null, noStore: true, params: s0.builtin ? Object.assign({}, st.params, { edge: s0.edge || st.edge }) : null, stack: s0.builtin ? null : { name: s0.name, layers: s0.layers, lines: s0.lines }, corr: [] }); await z.file('boundaries/' + id + '_auto.csv', bcsv(a.res)); autoRes = a.res; } catch (e) { }
   await z.file('contours/' + id + '.json', JSON.stringify({ format: 1, id, coords: 'work image pixels, x right, y down; one polyline per boundary, top to bottom; a polyline may turn back (undercut)', boundaries: ord.map((k, j) => ({ name: names[j], final: polyOf(r, k), auto: autoRes ? polyOf(autoRes, k) : null, contour: !!(r.cont && r.cont[k]) })) }));
   const classes = builtin ? ['Al2O3', 'Ni', 'Ni-side IMC', 'Sn-rich alloy', 'Cu6Sn5', 'Cu3Sn', 'Cu'] : sn.layers.map(l => l.name), now = new Date(), date = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')} ${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
   const cond = (im.cond || '').trim() || (builtin ? (r.aged ? 'aged' : 'T0') : ''), rev = !!im.reviewed; if (rev && !im.validatedAt) im.validatedAt = now.toISOString();
@@ -4067,7 +4102,7 @@ function wkRecord(im) {
     rot: im.rot, barUm: im.barUm, pxTyped: im.pxTyped, pre: im.pre || null, removeGreen: st.removeGreen, domain: im.domain || 'soldering', stackId: s.id, stackName: s.name, stackText: s.builtin ? null : IMC.stackToText(s),
     params: s.builtin ? st.params : null, corr: im.corr, ann: im.ann || [], measures: im.measures.map(m => ({ x1: m.x1, y1: m.y1, x2: m.x2, y2: m.y2, len: m.len, auto: m.auto })),
     cond: im.cond || '', tc: im.tc || null, sample: im.sample || '', sn: im.sn || '', reviewed: !!im.reviewed, validatedAt: im.validatedAt || null, toCheck: !!im.toCheck, exclOut: !!im.exclOut, stackChosen: !!im.stackChosen, contributor: im.contributor || null, slice: im.slice || null, unetCorr: im.unetCorr || null, unetModel: im.unetModel || null,
-    results: im.res ? { pxum: im.res.pxumOrig, aged: im.res.kind === 'builtin' ? im.res.aged : undefined, rows: rows.map(r => ({ layer: r.name.replace(/\s+/g, ' '), mean: +r.st[0].toFixed(3), sd: +r.st[1].toFixed(3), median: +r.st[2].toFixed(3), p10: +r.st[3].toFixed(3), p90: +r.st[4].toFixed(3), estimate: r.est })) } : null };
+    results: im.res ? { pxum: im.res.pxumOrig, aged: im.res.kind === 'builtin' ? im.res.aged : undefined, rows: rows.map(r => ({ layer: r.name.replace(/\s+/g, ' '), mean: +r.st[0].toFixed(3), sd: +r.st[1].toFixed(3), median: +r.st[2].toFixed(3), p10: +r.st[3].toFixed(3), p90: +r.st[4].toFixed(3), estimate: r.est, range: r.range ? r.range.map(v => +v.toFixed(3)) : undefined })) } : null };
 }
 function wkSave(im) { if (!im || !im.sha1 || !im.restored) return; clearTimeout(WK.timers.get(im.sha1)); WK.timers.set(im.sha1, setTimeout(async () => { im.saved = wkRecord(im); im.saved.thumb = im.thumb; await wkPut(im.saved); await folderSave(im, im.saved, false); await trainingSync(im); if (im === cur()) wkStatus(); if ($('tab-lib').classList.contains('on')) renderLibrary(); }, 800)); }
 function fmtDate(iso) { const d = new Date(iso); return isNaN(d) ? '' : d.toLocaleString([], { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }); }
@@ -4597,7 +4632,7 @@ async function importContrib(file) {
     const blob = new Blob([buf], { type: 'image/png' }), bmp = await createImageBitmap(blob), w = bmp.width, h = bmp.height;
     const t = document.createElement('canvas'), k = 160 / Math.max(w, h); t.width = Math.round(w * k); t.height = Math.round(h * k); t.getContext('2d').drawImage(bmp, 0, 0, t.width, t.height);
     let stackId = null, stackText = null; const bi = st.stacks.find(x => x.builtin && x.name === meta.stack);
-    if (bi || meta.aged_mode !== undefined) stackId = (bi || st.stacks.find(x => x.builtin)).id;
+    if (bi || meta.aged_mode !== undefined) stackId = (bi || st.stacks.find(x => x.id === 'builtin-sample3')).id;
     else { const same = st.stacks.find(x => x.name === meta.stack); const sf = z.file(root + 'meta/' + id + '.imcstack'); if (same) stackId = same.id; else if (sf) { stackText = await sf.async('string'); stackId = 'c' + sha1.slice(0, 10); } }
     const builtin = !!(stackId && st.stacks.find(x => x.id === stackId && x.builtin)), corr = [], bf = z.file(root + 'boundaries/' + id + '.csv'), kf = z.file(root + 'contours/' + id + '.json');
     let contours = []; if (kf) try { contours = JSON.parse(await kf.async('string')).boundaries || []; } catch (e) { }

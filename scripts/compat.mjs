@@ -10,7 +10,7 @@ import { createRequire } from 'node:module';
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { fileURLToPath } from 'node:url';
-import { dirname, join } from 'node:path';
+import { basename, dirname, join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
@@ -18,7 +18,7 @@ const arg = name => { const i = process.argv.indexOf(name); return i < 0 ? null 
 const git = (...a) => execFileSync('git', a, { cwd: root, encoding: 'utf8', maxBuffer: 1 << 26 });
 const IMC = createRequire(import.meta.url)('../app/core.js');
 const appFile = arg('--app') || join(root, 'dist', 'MicroStrata_offline.html');
-const IMAGE = join(root, 'samples', 'reflow_10.png'), NAME = 'reflow_10.png';
+const IMAGE = join(root, 'samples', 'reflow_10.png'), NAME = 'reflow_10.png', AGED = join(root, 'samples', 'sample3_aged_150d_125C.jpg');
 const STACK = 'Compatibility stack', NOTE = 'compat note', CONDITION = 'compat condition';
 const tags = git('tag', '--list', 'v*', '--sort=v:refname').split('\n').filter(t => /^v\d+\.\d+\.\d+$/.test(t) && t !== 'v0.1.0');
 if (!tags.includes('v0.3.0') || !tags.includes('v0.4.0')) throw new Error('Git tags are missing: run "git fetch --tags" first');
@@ -62,7 +62,7 @@ const measured = async p => { await p.waitForFunction(() => /\d\.\d\d/.test(docu
 // "weak N %" (since 0.6.0) and "thin" (since 0.6.2) are warnings next to the layer name, not values: the thicknesses themselves must be equal
 const values = p => p.$$eval('#rt tbody tr', rows => rows.map(r => r.innerText.replace(/\s+/g, ' ').replace(/ weak \d+ %/, '').replace(/ thin\b/, '').trim()));
 // Since 0.6.2 the app asks for the domain when images are opened
-const openImage = async p => { await p.setInputFiles('#fileIn', IMAGE); if (await p.locator('#domModal').count()) await p.click('#domBtns [data-d=soldering]'); await measured(p); };
+const openImage = async (p, image = IMAGE) => { await p.setInputFiles('#fileIn', image); if (await p.locator('#domModal').count()) await p.click('#domBtns [data-d=soldering]'); await measured(p); };
 const stackName = p => p.$eval('#stackSel', s => s.selectedOptions[0].textContent);
 const stored = (p, key) => p.evaluate(k => JSON.parse(localStorage.getItem(k)), key);
 async function work(p, has) { // what the user sees of the work on the open image
@@ -172,14 +172,21 @@ async function openWork(tag, old, r) {
   }));
 }
 
-// ---- 3. work measured with the built-in reflow stack keeps that stack, whatever the default becomes
-async function reflowStack(tag, r) {
+// ---- 3. work measured with a built-in stack keeps that stack, whatever the default becomes
+async function builtInStack(tag, r, stack, image, dir) {
   const c = await newContext(), id = p => p.inputValue('#stackSel');
   try {
     const p = await start(c, tag, r); if (!await p.locator('#tab-lib').count()) return;
-    await tab(p, 'lib'); await p.click('#libChoose'); await tab(p, 'setup'); await p.selectOption('#stackSel', 'reflow'); await openImage(p);
-    const before = { id: await id(p), values: await values(p) }; await p.waitForTimeout(2000); await p.close();
-    const q = await start(c, 'new', r); await openFromLibrary(q); r.same('built-in reflow stack and its values', { id: await id(q), values: await values(q) }, before);
+    await tab(p, 'lib'); await p.click('#libChoose'); await tab(p, 'setup'); await p.selectOption('#stackSel', stack); await openImage(p, image);
+    const before = { id: await id(p), values: await values(p) }; await p.waitForTimeout(2000);
+    const zip = await p.locator('#trainBtn').count() ? (await tab(p, 'save'), await download(p, '#trainBtn', dir)) : null; await p.close();
+    const q = await start(c, 'new', r); await openFromLibrary(q, basename(image)); r.same('same stack and values', { id: await id(q), values: await values(q) }, before);
+    if (zip) { // the training zip, opened by another person
+      const c2 = await newContext(); try {
+        const t = await start(c2, 'new', r); await tab(t, 'lib'); await t.click('#libChoose'); await t.waitForTimeout(500);
+        await t.setInputFiles('#contribIn', zip); await openFromLibrary(t, new RegExp(basename(image).replace(/\.\w+$/, ''))); const num = v => v.map(x => +/(\d+\.\d+)/.exec(x)[1]), a = num(await values(t)), b = num(before.values);
+        r.check('training zip: same thicknesses (0.05 µm)', a.length === b.length && a.every((x, i) => Math.abs(x - b[i]) <= 0.05), `${a} instead of ${b}, stack ${await id(t)}`);
+      } finally { await c2.close(); } }
   } finally { await c.close(); }
 }
 
@@ -193,7 +200,8 @@ async function testVersion(tag) {
     if (keep && old.main) for (const [k, v] of Object.entries(old.main)) { const f = join(dir, 'main_folder', k); mkdirSync(dirname(f), { recursive: true }); writeFileSync(f, Buffer.from(v, 'base64')); }
     await openWork(tag, old, r);
   });
-  await r.step(`${tag}: built-in reflow stack`, () => reflowStack(tag, r));
+  await r.step(`${tag}: built-in reflow stack`, () => builtInStack(tag, r, 'reflow', IMAGE, dir));
+  await r.step(`${tag}: built-in sample 3 stack`, () => builtInStack(tag, r, 'builtin-sample3', AGED, dir));
   await context.close(); console.log(r.lines.join('\n')); return r.failed;
 }
 let failed = 0;

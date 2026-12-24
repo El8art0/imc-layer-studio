@@ -10,6 +10,10 @@ const T = IMC.tools, LO = 0.35, RO_UM = 0.25;   // RO_UM: necks and specks thinn
 function grainStack() { const s = IMC.stackReflow(); s.id = 'soldering-reflow-grain'; s.name = 'Reflow series: grain contour'; s.replaces = 'reflow';   // the default for the reflows since 0.6.2
   s.description = 'Solder / IMC / Ni / Cu, as Reflow series, but the solder/IMC line follows the outline of the IMC grains and may turn back.';
   s.lines[0].contour = 'grain'; Object.assign(s.lines[1], { smooth: 4, abs: true }); return s; }
+// Sample 3 with the steady Cu6Sn5 / Sn line (audit F3): same built-in detector, the line half-way between its two possible positions.
+// Only the aged mode changes; as-made (T0) images give the same lines.
+function agedStack() { const s = IMC.stackSample3(); s.id = 'soldering-aged-steady'; s.name = 'Sample 3, steady Cu6Sn5 line'; s.edge = { steady: true }; s.replaces = 'builtin-sample3';
+  s.description = 'As Sample 3; on aged joints the top of Cu6Sn5 is drawn half-way between its two possible positions, and both values are given.'; return s; }
 // Grey limits of the layer under line k, from two levels: the layer just above the line below (0.3 to 0.5 µm, so that a thin layer does not
 // learn the solder as GREY_RANGE does) and the solder (bright class beyond the search band). hi = half-way, where a blurred edge really is.
 function greyLimits(r, k) {
@@ -38,8 +42,8 @@ function grainContour(r, k, corr) {
 function autoContours(r, corr) { const k = r.cfg.lines.findIndex(l => l.contour === 'grain'); if (k < 0) return []; const pts = grainContour(r, k, corr); if (!pts && r.weak && r.weak[k]) r.weak[k].fill(1);   // no contour: the whole line is shown as a guess
   return pts ? [{ boundary: k, contour: true, auto: true, xs: pts.map(p => p[0]), ys: pts.map(p => p[1]) }] : []; }
 IMC.registerDomain({ id: 'soldering', name: 'Soldering', note: 'Solder joints, IMC layers (sample 3, reflow, your stacks)', detect: true, version: 2,
-  stacks: [grainStack()],   // in addition to the stacks of core.js (Sample 3, Reflow, the user's own stacks)
+  stacks: [grainStack(), agedStack()],   // in addition to the stacks of core.js (Sample 3, Reflow, the user's own stacks)
   analyse: null,            // null = core.js engine (IMC.analyse / IMC.analyseStack), called by worker.js as before
-  autoContours, api: { grainStack, grainContour, greyLimits },
+  autoContours, api: { grainStack, agedStack, grainContour, greyLimits },
   lines: true });           // layer lines, Fix tab, contours, training export
 })(typeof IMC !== 'undefined' ? IMC : typeof self !== 'undefined' && self.IMC ? self.IMC : require('../../core.js'));

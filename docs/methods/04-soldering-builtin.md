@@ -69,5 +69,5 @@ A freehand stroke replaces the line between its first and last column (linear in
 
 ## Limits
 - Tuned on one sample (sample 3, as-made and aged 150 d at 125 °C). The ceramic band position (rows 10–16 %) and grey levels are assumptions about that layout.
-- Cu6Sn5 and the Sn alloy overlap in grey, so the Cu6Sn5 top is the least certain line. Its automatic value also depends strongly on the pull $`h_{p6}`$.
+- Cu6Sn5 and the Sn alloy overlap in grey, so the Cu6Sn5 top is the least certain line. Its automatic value also depends strongly on the pull $`h_{p6}`$. The stack *Sample 3, steady Cu6Sn5 line* answers this: $`y_3`$ is searched with $`0.5\,h_{p6}`$ and with $`1.5\,h_{p6}`$ (grey step plus colour step), which gives an upper line $`u`$ and a lower line $`l`$, and $`y_3 = (u + l)/2`$. Columns with $`|u - l| \gt  0.5P`$ are weak, and the mean Cu6Sn5 thickness is given for both lines. On the aged picture: 4.30 µm, between 3.82 and 4.80; mirrored 4.34 (3.59 with the single search). Hand-corrected columns count as drawn. $`y_3`$ then lies between two candidate edges, so it is a compromise and not an edge of its own.
 - The aged test uses a fixed contrast of 12 grey levels.

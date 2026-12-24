@@ -4,7 +4,7 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 
 ## [Unreleased]
 
-## [0.6.2] - 2026-12-23
+## [0.6.2] - 2026-12-24
 
 ### Added
 - **Domains**: when you open images, choose Soldering, Crimp, PCB, Adhesive, Underfill, DBC, AMB or Custom. The domain is saved with the
@@ -21,6 +21,8 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 - The app is now called **MicroStrata** (before: IMC layer studio). Work saved with earlier versions stays valid.
 - **Reflow series**: a new stack, "grain contour", is the default. The solder/IMC line follows the outline of the IMC grains, undercuts
   included. Images measured before keep the earlier stack, now marked "(earlier method)", and their values.
+- **Sample 3**: a new stack, "steady Cu6Sn5 line", is the default for new images. On aged joints the top of the Cu6Sn5 is drawn half-way
+  between its two possible positions, and the results give the mean for both. Images measured before keep their stack and values.
 - The library shows the main folder only. When you open the app, work already in the folder is removed from the browser's memory. If some
   work is only in the browser, the app asks what to do with it first.
 - Blend follows the contour lines, undercuts included.

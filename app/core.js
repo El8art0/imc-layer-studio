@@ -208,7 +208,7 @@ function analyse(src, p, corr) {
   if (!(pxum > 0)) throw new Error('Scale bar not found: type the px/µm value.');
   if (p.removeGreen) inpaintGreen(cp);
   const f = Math.max(1, jround(pxum / p.targetPx)); if (f > 1) cp = downsample(cp, f);
-  const bstar = labB(cp.px), EO = p.edge || {}, astar = EO.colour ? labA(cp.px) : null;
+  const bstar = labB(cp.px), EO = p.edge || {}, astar = EO.colour || EO.steady ? labA(cp.px) : null;
   if (p.normalise) normaliseLevels(cp);
   r.f = f; r.PX = pxum / f; const W = cp.w, H = cp.h; r.W = W; r.H = H; const PX = r.PX; r.work = cp;
   const n = W * H, gray = new Float32Array(n), RB = new Float32Array(n);
@@ -254,7 +254,10 @@ function analyse(src, p, corr) {
     yt = dpBand(W, H, lo, hi, 1, Math.max(p.sm, p.sm6), (x, y) => { if (y < 3 || y > H - 3) return 1e6;
       const dg = F12[(y - 2) * W + x] - F12[(y + 2) * W + x]; const e = Math.min(Math.max(dg, -p.dk * dg), p.cap); return -e + p.hp6 * (y3F[x] - y) / PX; });
     yt = medFilt(yt, 3);
-    if (EO.colour || EO.dark || EO.fc) yt = edgeOptions(EO, yt, lo, hi, F12, flat, astar, W, H, PX, p, y3F);
+    if (EO.steady) { // audit F3: with one pull the weak Cu6Sn5 / Sn line can jump between two positions; take both (weak and strong pull, colour edge) and their middle
+      const at = k => edgeOptions({ colour: true }, yt, lo, hi, F12, flat, astar, W, H, PX, p, y3F, k * p.hp6), up = at(0.5), dn = at(1.5);
+      r.span3 = [up, dn]; yt = Int32Array.from(up, (v, x) => jround((v + dn[x]) / 2)); }
+    else if (EO.colour || EO.dark || EO.fc) yt = edgeOptions(EO, yt, lo, hi, F12, flat, astar, W, H, PX, p, y3F);
   } else { y3 = Int32Array.from(yc); if (EO.colour || EO.dark || EO.fc) { const lo0 = new Int32Array(W), hi0 = new Int32Array(W); for (let x = 0; x < W; x++) { lo0[x] = yc[x] - hiC; hi0[x] = yc[x] - loC; } yt = edgeOptions(EO, yt, lo0, hi0, F12, flat, astar, W, H, PX, p, yc, p.hp); } }
   const ba = [], ga = [];
   for (let x = 0; x < W; x += 3) for (let y = ya[x] + 4; y < Math.min(H, ya[x] + trunc(4 * PX)); y++) if (FL[y * W + x] > 140) { ba.push(BS[y * W + x]); ga.push(FL[y * W + x]); }
@@ -296,8 +299,18 @@ function analyse(src, p, corr) {
   const av = []; for (let x = 0; x < W; x += 3) for (let y = r.b[2][x] + 5; y < r.b[3][x] - 5; y += 2) av.push(FL[y * W + x]);
   const t3 = otsu3(av); r.tVoid = isNaN(p.tVoid) ? t3[0] : p.tVoid; r.tDark = isNaN(p.tDark) ? t3[1] : p.tDark;
   r.weak = []; r.weak[3] = lineWeak(r.FL, r.b[3], W, H, PX, r.tVoid, corr, 3, f);
+  if (r.span3) spanResult(r, corr);
   computeThickness(r, p);
   return r;
+}
+// The two positions of the Cu6Sn5 / Sn line (edge option "steady"): columns where they are more than 0.5 µm apart are weak (the image does not
+// decide), and the mean thickness is given for both. Hand-corrected columns count as drawn.
+function spanResult(r, corr) {
+  const W = r.W, [up, dn] = r.span3, y = r.b[3], hand = new Uint8Array(W); let a = 0, b = 0;
+  for (const c of corr || []) if (c.boundary === 3 && c.xs && c.xs.length > 1) for (let x = Math.max(0, Math.floor(Math.min(...c.xs) / r.f)), e = Math.min(W - 1, Math.ceil(Math.max(...c.xs) / r.f)); x <= e; x++) hand[x] = 1;
+  for (let x = 0; x < W; x++) { const u = hand[x] ? y[x] : Math.min(up[x], y[x]), d = hand[x] ? y[x] : Math.max(dn[x], y[x]);
+    if (Math.abs(d - u) > 0.5 * r.PX) r.weak[3][x] = 1; a += r.b[5][x] - Math.min(d, r.b[5][x]); b += r.b[5][x] - u; }
+  r.range5 = [a / W / r.PX, b / W / r.PX];
 }
 
 // 0.6.2 experiment, options off by default (Nicolas: "use the image + false colour to improve the edge search").
