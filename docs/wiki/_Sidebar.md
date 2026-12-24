@@ -20,4 +20,18 @@
 - [How the code works](How-the-code-works)
 - [FAQ](FAQ)
 
+**The maths**
+- [Overview and notation](Measurement-methods)
+- [1 Image preparation](Maths-1-Image-preparation)
+- [2 Shared tools](Maths-2-Toolbox)
+- [3 Finding a line](Maths-3-Dynamic-programming)
+- [4 Sample 3 detector](Maths-4-Soldering-builtin)
+- [5 Layer stacks](Maths-5-Layer-stacks)
+- [6 Weak edges](Maths-6-Edge-quality)
+- [7 Thickness and statistics](Maths-7-Contours-thickness-statistics)
+- [8 Crimp](Maths-8-Crimp)
+- [9 U-Net](Maths-9-Unet)
+- [10 Series report and fits](Maths-10-Series-report)
+- [11 Derivations and examples](Maths-11-Derivations)
+
 [⬇ Download](https://github.com/El8art0/microstrata/releases/latest)

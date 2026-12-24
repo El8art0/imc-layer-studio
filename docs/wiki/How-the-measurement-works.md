@@ -23,3 +23,7 @@ Where a line turns back, such as at an undercut, the thickness is the total heig
 ## Same numbers as Fiji
 
 The detection is a JavaScript port of the Fiji IMC Layer Panel 1.7. Both give the same thicknesses when the image, stack, scale and settings are the same.
+
+## The maths
+
+[Measurement methods](Measurement-methods) gives every formula, chapter by chapter. To see where the formulas come from, with examples to redo by hand, read [Derivations and worked examples](Maths-11-Derivations).
