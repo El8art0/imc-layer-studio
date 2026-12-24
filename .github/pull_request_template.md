@@ -12,7 +12,7 @@ Closes #
 ## Upgrade and rollback
 
 - [ ] Older `.imcstack` files and settings stay readable
-- [ ] No new real micrograph, measurement or report without Nicolas's agreement
+- [ ] No new real micrograph, measurement or report without the maintainer's agreement
 - Rollback:
 
 ## Documentation
