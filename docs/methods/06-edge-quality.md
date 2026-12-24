@@ -17,6 +17,8 @@ r(x) = \max\!\left(0,\ \frac{\#\{\text{in-range in the last } w \text{ px of the
 ```
 For other cues: margin of the chosen offset over the best offset at least 0.5 µm away, $`m(x) = \min_{|u - t_x| \ge 0.5p} C(x,u) - C(x,t_x)`$, scaled by 1.5 (DARK_LINE, z-score) or 0.5 (others), clipped to [0, 1]. Then mean over ±0.5 µm; weak when below 0.35.
 
+**Lines with a contour.** Where a line has a contour (hand contour, automatic contour, or the grain-contour stack, which is the reflow default since test 13), the weak-edge test is not applied to it: the results then show no weak share for that line, which means *not tested*, not *clear edge*. In series.csv the weak-edge column is 0 when the line was tested and clear, empty when it was not tested.
+
 ## 6.3 Edge options (0.6.2, off by default) — `edgeOptions`, `stackEdgeOptions`, `fcPass`
 They act on $`y_3`$ (built-in) and on GREY_RANGE stack lines.
 
