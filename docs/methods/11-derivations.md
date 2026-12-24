@@ -42,6 +42,8 @@ and its largest value is reached where $`\sum C + \sum\Phi`$ is smallest: the pa
 - $`\Phi = s\,\Delta^2`$ is a Gaussian law for the steps, with $`\sigma = 1/\sqrt{2s}`$ px. Large steps are very unlikely: *Smooth*.
 - $`\Phi = \lambda|\Delta|`$ is a Laplace law. Rare large steps stay possible: *Rough*, for scalloped IMC.
 
+Here $`s`$ and $`\lambda`$ are the factors of the formulas, not the *Smooth* value of the stack editor. In a stack, with *Smooth* $`= S`$, the penalty is $`\Phi = 0.3\,S\,(15/p)^2\,\Delta t^2`$ on the change of thickness, with steps of at most $`\max(2, p/10)`$ px (§3.2). For $`S = 1`$ at 30.4 px/µm, $`\sigma \approx 2.6`$ px and the steps stop at 3 px.
+
 This is an interpretation: the costs are tuned, they are not measured probabilities.
 
 **Why the recursion gives the exact minimum.** Let $`A(x,y)`$ be the lowest cost of a line that ends at $`(x,y)`$. Its previous point is some $`(x-1,y')`$, and the part before it must itself be the cheapest line ending there; if not, replacing it would lower the total. So
@@ -91,7 +93,7 @@ Two layers have medians $`m_a \lt m_b`$ and spreads $`s_a, s_b`$ (MAD). The fair
 ```
 With equal spreads it is the middle. A layer with a large spread pushes the boundary away from itself. Example: 80 ± 4 and 100 ± 12 give $`\tau = (80\times12 + 100\times4)/16 = 85`$, which is 1.25 spreads from each.
 
-**Region cost.** If a pixel is on the wrong side of $`\tau`$ with the same probability everywhere, the most likely line is the one with the fewest wrong pixels. That is why the region cues (§5.3) count misclassified pixels on both sides. The count is divided by $`p`$ to be in µm, so the same settings work at any magnification.
+**Region cost.** If a pixel is on the wrong side of $`\tau`$ with the same probability everywhere, the most likely line is the one with the fewest wrong pixels. That is why the region cues (§5.3) count misclassified pixels on both sides. The count is divided by $`p`$ to be in µm, so the cost of one column does not depend on the magnification. The balance with the smoothness still does: a finer picture has more columns per µm, and for the same shape the smoothness weighs less against the picture, as $`1/p^2`$ for *Smooth* and $`1/p`$ for *Rough*.
 
 ## 11.7 Thickness with a line that turns back
 In a column, each line crosses at one or more heights. Going down, every crossing of line $`k`$ changes the parity of its count; an odd count means "below line $`k`$". The layer index is the number of lines with an odd count.
@@ -129,6 +131,8 @@ Published samples, IMC with the grain contour, 2560 columns (84.2 µm) at 30.4 p
 Reflow 10 in full: $`n_{eff} = 2560/90.07 = 28.4`$, $`\nu = 27.4`$, $`t = 1.96 + 2.37/27.4 + 2.8/27.4^2 = 2.050`$, half-width $`= 2.050 \times 1.259/\sqrt{28.4} = 0.48`$ µm. Treating the 2560 columns as independent would give ±0.05 µm, ten times too narrow.
 
 The intervals of reflows 1 to 4 overlap widely: these four pictures do not show a growth. The interval covers one field of view only (§7.2), and neither the scale error (§11.1) nor the choice of the edge is in it.
+
+**The 95 % is nominal.** The $`\rho_k`$ are estimated from the same profile, which makes the interval slightly too narrow. In a simulation of 3000 correlated profiles of 2560 columns, it held the true mean 93 % of the time for $`\tau = 60`$, 92 % for $`\tau = 100`$ and 90 % for $`\tau = 220`$ (the case of reflow 2).
 
 **The formula for $`t`$.** $`1.96 + 2.37/\nu + 2.8/\nu^2`$ replaces a table of Student's law. It gives 2.177 for $`\nu = 12`$ (exact 2.179) and 2.728 for $`\nu = 4`$ (exact 2.776).
 
