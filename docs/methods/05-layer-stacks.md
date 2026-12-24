@@ -57,7 +57,7 @@ Default for the reflows since 2026-12-23; the earlier stack stays available. The
 1. Two grey levels: $`g_L`$ = median 0.3–0.5 µm above the IMC/Ni line; $`g_S = P_{70}`$ over 3 µm beyond the maximum thickness; $`\Delta = g_S - g_L`$.
 2. Pixels with $`g_L - 0.35\Delta \le g \le g_L + 0.5\Delta`$ are candidates; within 0.4 µm of the IMC/Ni line the lower limit is dropped (dark contact line).
 3. Opening with a disc of radius 0.25 µm, then only what is connected to the IMC/Ni line is kept. Its upper outline is the line and may turn back; thickness as in §7.
-4. No contour, and the whole line marked weak, if $`\Delta \le 3`$ grey levels or if the region reaches the maximum thickness in more than 10 % of the columns.
+4. No contour, and the whole line marked weak, if $`\Delta \le 3`$ grey levels or if the region reaches the maximum thickness in more than 10 % of the columns. The layer then has no value, except where its line is drawn by hand, and the layer below is marked weak.
 
 Hand corrections are kept as drawn.
 

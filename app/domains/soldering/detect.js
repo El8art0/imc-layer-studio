@@ -39,11 +39,16 @@ function grainContour(r, k, corr) {
   return T.traceTop(In, W, h, y0);
 }
 // Called by worker.js after the line detection; the contours are applied before the ones drawn by the user.
-function autoContours(r, corr) { const k = r.cfg.lines.findIndex(l => l.contour === 'grain'); if (k < 0) return []; const pts = grainContour(r, k, corr); if (!pts && r.weak && r.weak[k]) r.weak[k].fill(1);   // no contour: the whole line is shown as a guess
+function autoContours(r, corr) { const k = r.cfg.lines.findIndex(l => l.contour === 'grain'); if (k < 0) return []; const pts = grainContour(r, k, corr); if (!pts) r.noContour = k;
   return pts ? [{ boundary: k, contour: true, auto: true, xs: pts.map(p => p[0]), ys: pts.map(p => p[1]) }] : []; }
+// Called by worker.js last. No contour found: the thickness of the layer has no value, except in the columns where the user drew the line.
+function finish(r, corr) { const k = r.noContour; if (k == null) return; if (!r.weak) r.weak = [];
+  const drawn = b => { const d = new Uint8Array(r.W); for (const c of corr || []) if (c.boundary === b && c.xs && c.xs.length > 1) for (let x = Math.max(0, Math.floor(Math.min(...c.xs))), e = Math.min(r.W - 1, Math.ceil(Math.max(...c.xs))); x <= e; x++) d[x] = 1; return d; };
+  const top = drawn(k); r.weak[k] = top.map(v => 1 - v); r.weak[k + 1] = drawn(k + 1).map(v => 1 - v);   // the line below may be misplaced too: its layer keeps a value, marked weak
+  r.thick[k + 1] = Float64Array.from(r.thick[k + 1], (v, x) => top[x] ? v : NaN); }
 IMC.registerDomain({ id: 'soldering', name: 'Soldering', note: 'Solder joints, IMC layers (sample 3, reflow, your stacks)', detect: true, version: 2,
   stacks: [grainStack(), agedStack()],   // in addition to the stacks of core.js (Sample 3, Reflow, the user's own stacks)
   analyse: null,            // null = core.js engine (IMC.analyse / IMC.analyseStack), called by worker.js as before
-  autoContours, api: { grainStack, agedStack, grainContour, greyLimits },
+  autoContours, finish, api: { grainStack, agedStack, grainContour, greyLimits },
   lines: true });           // layer lines, Fix tab, contours, training export
 })(typeof IMC !== 'undefined' ? IMC : typeof self !== 'undefined' && self.IMC ? self.IMC : require('../../core.js'));

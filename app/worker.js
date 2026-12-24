@@ -37,6 +37,7 @@ onmessage = e => {
       else { const p = Object.assign(IMC.defaultParams(), m.params, { pxum: px }); r = IMC.analyse(det, p, cc); }
       const ac = isStack && DM && DM.autoContours ? DM.autoContours(r, cc) : []; // contours found by the domain module, before the user's (Soldering thread patch)
       if (ac.length || ct.length) IMC.applyContours(r, ac.concat(ct), isStack, det);
+      if (isStack && DM && DM.finish) DM.finish(r, m.corr); // the module's last word on the values (no contour found: no value)
       r.isStack = isStack; if (m.noStore) { postMessage({ id, ok: true, res: pack(r, isStack) }); return; } s.res = r;
       const out = pack(r, isStack), tr = workOut ? [workOut.buf] : [];
       postMessage({ id, ok: true, res: out, work: workOut }, tr); return;

@@ -22,7 +22,9 @@ Format: [Keep a Changelog](https://keepachangelog.com/en/1.1.0/). Versions: `vX.
 - **Reflow series**: a new stack, "grain contour", is the default. The solder/IMC line follows the outline of the IMC grains, undercuts
   included. Images measured before keep the earlier stack, now marked "(earlier method)", and their values.
 - **Sample 3**: a new stack, "steady Cu6Sn5 line", is the default for new images. On aged joints the top of the Cu6Sn5 is drawn half-way
-  between its two possible positions, and the results give the mean for both. Images measured before keep their stack and values.
+  between its two possible positions, and the results give the mean for both. These two values are not an uncertainty. Images measured before keep their stack and values.
+- When no IMC outline is found with the grain contour, the results say "not found: no value". Draw the line by hand to get one. The report
+  leaves these slices out of the trend, names them, and marks the layers with weak edges.
 - The library shows the main folder only. When you open the app, work already in the folder is removed from the browser's memory. If some
   work is only in the browser, the app asks what to do with it first.
 - Blend follows the contour lines, undercuts included.

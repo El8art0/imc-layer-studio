@@ -28,7 +28,7 @@ Neighbouring columns are strongly correlated (lines are smoothed), so $`n`$ is *
 ```
 with $`s`$ the SD ($`1/(n-1)`$) and $`t \approx 1.96 + 2.37/\nu + 2.8/\nu^2`$ ($`\nu = n_{eff} - 1`$). On the reflow profiles $`n_{eff}`$ is typically 13–44. The interval covers **one field of view**: the scatter between fields, specimens or sections is not in it and needs several pictures per condition.
 
-**Thin layers**: a layer whose median is below 0.8 µm is tagged "thin" (near the resolution of optical microscopy, ASTM B487); its value is indicative.
+**Thin layers**: a layer whose median is below 0.8 µm is tagged "thin" (near the resolution of optical microscopy, ASTM B487); its value is indicative. For the layer under a grain-contour line the limit is 1.7 µm, the thickness from which that method was checked on synthetic sections (up to +0.33 µm error at 1.2 µm). Where no contour is found the layer shows no value (statistics skip those columns).
 
 ## 7.3 Outliers (box-plot rule)
 Quartiles with linear interpolation, $`Q(q) = s_l + (s_h - s_l)(i - l)`$ with $`i = q(n-1)`$. Fences
