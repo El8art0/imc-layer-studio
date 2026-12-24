@@ -26,7 +26,7 @@ It describes version **0.6.2**. The code is the reference: each section names th
 
 ## What is measured
 - **Layers** (Soldering): thickness of each layer per column, $`t_k(x) = (y_k(x) - y_{k-1}(x))/P`$ in µm, then mean, SD, median, P10, P90, min, max over the columns, plus outliers.
-- **Crimp**: void rate inside the crimp cavity, compaction, number of strands and their areas.
+- **Crimp**: void rate inside the crimp cavity, fill ratio, number of strands and their areas.
 
 ## Limits that apply everywhere
 - Every threshold that is "found automatically" is learned from the picture itself. Two pictures with different lighting can give different thresholds; the values used are written in the results (`tCu`, `tNiB`, `tIMC`, line thresholds).

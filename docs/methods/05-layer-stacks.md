@@ -59,7 +59,7 @@ Default for the reflows since 2026-12-23; the earlier stack stays available. The
 3. Opening with a disc of radius 0.25 µm, then only what is connected to the IMC/Ni line is kept. Its upper outline is the line and may turn back; thickness as in §7.
 4. No contour, and the whole line marked weak, if $`\Delta \le 3`$ grey levels or if the region reaches the maximum thickness in more than 10 % of the columns. The layer then has no value, except where its line is drawn by hand, and the layer below is marked weak.
 
-Hand corrections are kept as drawn.
+Hand corrections are kept as drawn. An IMC under 1.2 µm is indicative only (synthetic pictures only, no hand trace of a thin IMC: error up to +0.18 µm at 1.2 µm, 0.13 µm from 1.7 µm up). Weak columns: with $`\bar g_a`$, $`\bar g_b`$ the mean grey 0.25–1 µm above and below the top crossing and $`q`$ the share of the 0.5 µm above darker than the lower limit, $`r = \mathrm{clip}((\bar g_a - \bar g_b)/\Delta, 0, 1)\,(1-q)`$; weak where its ±0.5 µm mean is below 0.35. All columns are weak if the GREY_RANGE line found first is weak over more than half the width.
 
 ## Limits
 - The quality depends on the choice of cue and on the thickness ranges, which the user sets. The templates offered under "New…" are starting values; only the reflow stack has been compared to measurements (reflow report v2).

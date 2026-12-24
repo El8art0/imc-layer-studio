@@ -39,12 +39,33 @@ function grainContour(r, k, corr) {
   return T.traceTop(In, W, h, y0);
 }
 // Called by worker.js after the line detection; the contours are applied before the ones drawn by the user.
-function autoContours(r, corr) { const k = r.cfg.lines.findIndex(l => l.contour === 'grain'); if (k < 0) return []; const pts = grainContour(r, k, corr); if (!pts) r.noContour = k;
-  return pts ? [{ boundary: k, contour: true, auto: true, xs: pts.map(p => p[0]), ys: pts.map(p => p[1]) }] : []; }
-// Called by worker.js last. No contour found: the thickness of the layer has no value, except in the columns where the user drew the line.
-function finish(r, corr) { const k = r.noContour; if (k == null) return; if (!r.weak) r.weak = [];
-  const drawn = b => { const d = new Uint8Array(r.W); for (const c of corr || []) if (c.boundary === b && c.xs && c.xs.length > 1) for (let x = Math.max(0, Math.floor(Math.min(...c.xs))), e = Math.min(r.W - 1, Math.ceil(Math.max(...c.xs))); x <= e; x++) d[x] = 1; return d; };
-  const top = drawn(k); r.weak[k] = top.map(v => 1 - v); r.weak[k + 1] = drawn(k + 1).map(v => 1 - v);   // the line below may be misplaced too: its layer keeps a value, marked weak
+function autoContours(r, corr) { const k = r.cfg.lines.findIndex(l => l.contour === 'grain'); if (k < 0) return []; const pts = grainContour(r, k, corr); if (!pts) { r.noContour = k; return []; }
+  const w = r.weak && r.weak[k]; r.grain = { k, g: greyLimits(r, k), lineWeak: w ? w.reduce((a, b) => a + b, 0) / w.length : 0 };
+  // The contour replaces the whole line. applyContours joins it to the line at the nearest points, so the line must first be on the contour: otherwise
+  // pieces of a line lying far off at the picture borders stay in the result (up to +0.6 µm on thin IMC).
+  const y = r.b[k], top = new Float64Array(r.W).fill(Infinity); for (const p of pts) { const x = Math.min(r.W - 1, Math.max(0, Math.floor(p[0]))); if (p[1] < top[x]) top[x] = p[1]; }
+  for (let x = 1; x < r.W; x++) if (top[x] === Infinity) top[x] = top[x - 1];
+  for (let x = r.W - 2; x >= 0; x--) if (top[x] === Infinity) top[x] = top[x + 1];   // the traced points start and end one or two columns inside the picture
+  for (let x = 0; x < r.W; x++) y[x] = Math.round(top[x] - 0.5);
+  return [{ boundary: k, contour: true, auto: true, xs: pts.map(p => p[0]), ys: pts.map(p => p[1]) }]; }
+// Weak columns of the grain contour, rated on its top edge: grey step across it (0.25 to 1 µm on each side) against the solder/layer step, times the
+// share of the 0.5 µm above that is not a dark particle; weak where its ±0.5 µm mean is below 0.35. If the line found before the contour is weak over
+// more than half the width, as happens when the layer is thin, the contour rests on doubtful grey limits and is weak everywhere.
+function contourWeak(r) { const { k, g, lineWeak } = r.grain, W = r.W, G = r.grey, y = r.b[k], bot = r.b[k + 1], a0 = Math.round(0.25 * r.PX), a1 = Math.round(r.PX), h = Math.round(0.5 * r.PX), raw = new Float64Array(W), out = new Uint8Array(W);
+  if (lineWeak > 0.5 || !g) return out.fill(1);
+  for (let x = 0; x < W; x++) { let a = 0, na = 0, b = 0, nb = 0, dark = 0;
+    for (let d = a0; d <= a1; d++) { if (y[x] - d >= 0) { a += G[(y[x] - d) * W + x]; na++; } if (y[x] + d < bot[x] - 2) { b += G[(y[x] + d) * W + x]; nb++; } }
+    for (let d = 1; d <= h; d++) if (y[x] - d >= 0 && G[(y[x] - d) * W + x] < g.lo) dark++;
+    raw[x] = na ? Math.max(0, Math.min(1, (a / na - (nb > 3 ? b / nb : g.layer)) / (g.solder - g.layer))) * (1 - dark / h) : 0; }
+  for (let x = 0; x < W; x++) { let s = 0, n = 0; for (let i = Math.max(0, x - h); i <= Math.min(W - 1, x + h); i++) { s += raw[i]; n++; } out[x] = s / n < 0.35 ? 1 : 0; }
+  return out; }
+// Called by worker.js last. Contour found: its weak columns (r.ratedCont tells the app that this contour is rated). No contour: the thickness of the
+// layer has no value. Columns where the user drew the line count as drawn in both cases.
+function finish(r, corr) { const drawn = b => { const d = new Uint8Array(r.W); for (const c of corr || []) if (c.boundary === b && c.xs && c.xs.length > 1) for (let x = Math.max(0, Math.floor(Math.min(...c.xs))), e = Math.min(r.W - 1, Math.ceil(Math.max(...c.xs))); x <= e; x++) d[x] = 1; return d; };
+  if (!r.weak) r.weak = [];
+  if (r.grain) { const k = r.grain.k, d = drawn(k); r.weak[k] = contourWeak(r).map((v, x) => d[x] ? 0 : v); r.ratedCont = k; return; }
+  const k = r.noContour; if (k == null) return; const top = drawn(k);
+  r.weak[k] = top.map(v => 1 - v); r.weak[k + 1] = drawn(k + 1).map(v => 1 - v);   // the line below may be misplaced too: its layer keeps a value, marked weak
   r.thick[k + 1] = Float64Array.from(r.thick[k + 1], (v, x) => top[x] ? v : NaN); }
 IMC.registerDomain({ id: 'soldering', name: 'Soldering', note: 'Solder joints, IMC layers (sample 3, reflow, your stacks)', detect: true, version: 2,
   stacks: [grainStack(), agedStack()],   // in addition to the stacks of core.js (Sample 3, Reflow, the user's own stacks)
